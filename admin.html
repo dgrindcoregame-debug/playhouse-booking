@@ -40,6 +40,9 @@
       <button class="tab-btn" data-tab="tabSettings" onclick="switchTab('tabSettings')">
         🔧 Pengaturan
       </button>
+      <button class="tab-btn" data-tab="tabOnlineBooking" onclick="switchTab('tabOnlineBooking'); renderOnlineBookingsTab()">
+        📱 Booking Online
+      </button>
     </div>
 
     <!-- Right info & actions -->
@@ -608,6 +611,60 @@
           </div>
         </div>
 
+      </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- TAB: BOOKING ONLINE PELANGGAN                  -->
+    <!-- ============================================== -->
+    <div class="tab-content" id="tabOnlineBooking" style="display: none;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+        <div>
+          <h2 style="font-size: 1.25rem; font-weight: 700; margin: 0;">📱 Booking Online Pelanggan</h2>
+          <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0.25rem 0 0 0;">Kelola semua pesanan booking dari halaman web pelanggan.</p>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="renderOnlineBookingsTab()">🔄 Refresh</button>
+      </div>
+
+      <!-- Filter bar -->
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem;">
+        <button class="btn btn-sm btn-primary" id="obFilterAll" onclick="filterOnlineBookings('all')">Semua</button>
+        <button class="btn btn-sm btn-outline" id="obFilterPending" onclick="filterOnlineBookings('Pending')">⏳ Pending</button>
+        <button class="btn btn-sm btn-outline" id="obFilterConfirmed" onclick="filterOnlineBookings('Confirmed')">✅ Dikonfirmasi</button>
+        <button class="btn btn-sm btn-outline" id="obFilterCancelled" onclick="filterOnlineBookings('Cancelled')">❌ Dibatalkan</button>
+      </div>
+
+      <!-- Loading / Empty state -->
+      <div id="obLoadingState" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+        ⏳ Memuat data booking...
+      </div>
+
+      <!-- Table wrapper -->
+      <div id="obTableWrapper" style="display: none; overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem;">
+          <thead>
+            <tr style="background: var(--bg-secondary); border-bottom: 2px solid var(--border-color);">
+              <th style="padding: 0.65rem 0.75rem; text-align: left; white-space: nowrap;">#</th>
+              <th style="padding: 0.65rem 0.75rem; text-align: left; white-space: nowrap;">Kode</th>
+              <th style="padding: 0.65rem 0.75rem; text-align: left; white-space: nowrap;">Nama & No. HP</th>
+              <th style="padding: 0.65rem 0.75rem; text-align: left; white-space: nowrap;">Layanan & Konsol</th>
+              <th style="padding: 0.65rem 0.75rem; text-align: left; white-space: nowrap;">Jadwal</th>
+              <th style="padding: 0.65rem 0.75rem; text-align: left; white-space: nowrap;">Durasi & Harga</th>
+              <th style="padding: 0.65rem 0.75rem; text-align: left; white-space: nowrap;">Bayar</th>
+              <th style="padding: 0.65rem 0.75rem; text-align: left; white-space: nowrap;">Detail Tambahan</th>
+              <th style="padding: 0.65rem 0.75rem; text-align: left; white-space: nowrap;">Status</th>
+              <th style="padding: 0.65rem 0.75rem; text-align: left; white-space: nowrap;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="obTableBody">
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty state after load -->
+      <div id="obEmptyState" style="display: none; text-align: center; padding: 3rem; color: var(--text-muted);">
+        <div style="font-size: 2.5rem; margin-bottom: 0.75rem;">📭</div>
+        <p style="font-size: 0.95rem;">Belum ada booking online.</p>
       </div>
     </div>
 
@@ -1454,6 +1511,6 @@
   <!-- Application Script -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="app.js?v=20261127f"></script>
+  <script src="app.js?v=20261128b"></script>
 </body>
 </html>

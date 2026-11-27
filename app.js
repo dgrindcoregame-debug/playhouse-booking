@@ -5311,6 +5311,182 @@ async function checkUpcomingOnlineBookings() {
   }
 }
 
+// ============================================
+// ONLINE BOOKINGS TAB — Render & Filter
+// ============================================
+
+let _allOnlineBookings = [];
+let _currentObFilter = 'all';
+
+async function renderOnlineBookingsTab() {
+  const loadingEl = document.getElementById('obLoadingState');
+  const tableWrapper = document.getElementById('obTableWrapper');
+  const emptyEl = document.getElementById('obEmptyState');
+  const tbody = document.getElementById('obTableBody');
+
+  if (!loadingEl || !tbody) return;
+
+  // Show loading
+  loadingEl.style.display = 'block';
+  if (tableWrapper) tableWrapper.style.display = 'none';
+  if (emptyEl) emptyEl.style.display = 'none';
+
+  if (typeof supabaseClient === 'undefined' || !supabaseClient) {
+    loadingEl.textContent = '⚠️ Hanya tersedia saat online. Jalankan via Vercel untuk melihat booking online.';
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from('online_bookings')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    loadingEl.textContent = '❌ Gagal memuat data: ' + error.message;
+    return;
+  }
+
+  _allOnlineBookings = data || [];
+  loadingEl.style.display = 'none';
+  _renderObTable(_currentObFilter);
+}
+
+function filterOnlineBookings(status) {
+  _currentObFilter = status;
+  // Update active button styles
+  ['all', 'Pending', 'Confirmed', 'Cancelled'].forEach(s => {
+    const btn = document.getElementById('obFilter' + (s === 'all' ? 'All' : s));
+    if (btn) {
+      btn.className = 'btn btn-sm ' + (s === status ? 'btn-primary' : 'btn-outline');
+    }
+  });
+  _renderObTable(status);
+}
+
+function _renderObTable(statusFilter) {
+  const tableWrapper = document.getElementById('obTableWrapper');
+  const emptyEl = document.getElementById('obEmptyState');
+  const tbody = document.getElementById('obTableBody');
+  if (!tbody) return;
+
+  const now = Date.now();
+  let list = _allOnlineBookings;
+  if (statusFilter !== 'all') {
+    list = list.filter(b => b.status === statusFilter);
+  }
+
+  if (list.length === 0) {
+    if (tableWrapper) tableWrapper.style.display = 'none';
+    if (emptyEl) emptyEl.style.display = 'block';
+    return;
+  }
+
+  if (emptyEl) emptyEl.style.display = 'none';
+  if (tableWrapper) tableWrapper.style.display = 'block';
+
+  tbody.innerHTML = list.map((b, idx) => {
+    const statusColor = b.status === 'Confirmed' ? '#10b981' : b.status === 'Cancelled' ? '#ef4444' : '#f59e0b';
+    const statusLabel = b.status === 'Confirmed' ? '✅ Dikonfirmasi' : b.status === 'Cancelled' ? '❌ Dibatalkan' : '⏳ Pending';
+    const isBawaPulang = (b.service_type || '').toLowerCase().includes('bawa') || (b.service_type || '').toLowerCase().includes('harian');
+
+    const startDate = b.start_time ? new Date(b.start_time) : null;
+    const jadwalStr = startDate
+      ? startDate.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) +
+        ' ' + startDate.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+      : '-';
+
+    const totalFormatted = b.total_price
+      ? 'Rp ' + Number(b.total_price).toLocaleString('id-ID')
+      : '-';
+
+    // Detail tambahan (bawa pulang only)
+    let detailHtml = '-';
+    if (isBawaPulang) {
+      const jaminan2 = b.jaminan2 || b.jaminan_2 || b.second_guarantee || '-';
+      const alamat = b.address || b.alamat || '-';
+      const pickup = b.pickup_option || '-';
+      detailHtml = `
+        <div style="font-size:0.78rem; line-height:1.6;">
+          <div>🏠 <b>Alamat:</b> ${escapeHtml(alamat)}</div>
+          <div>🚗 <b>Pengambilan:</b> ${escapeHtml(pickup)}</div>
+          <div>🪪 <b>Jaminan:</b> KTP + ${escapeHtml(jaminan2)}</div>
+        </div>`;
+    }
+
+    // Payment info
+    const payMethod = b.payment_method || '-';
+    const payStatus = b.payment_status || '-';
+    const payColor = payStatus === 'LUNAS' ? '#10b981' : '#f59e0b';
+
+    // Expired check for Pending
+    const isExpired = b.status === 'Pending' && b.expires_at && b.expires_at < now;
+    const rowStyle = isExpired ? 'opacity:0.55;' : '';
+
+    // Action buttons
+    let actionBtns = '';
+    if (b.status === 'Pending') {
+      actionBtns = `
+        <button class="btn btn-sm" style="background:#10b981;color:#fff;padding:0.3rem 0.6rem;font-size:0.75rem;margin-bottom:0.3rem;" onclick="confirmOnlineBooking('${b.id}')">✅ Konfirmasi</button>
+        <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:rgba(239,68,68,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="cancelOnlineBooking('${b.id}')">❌ Batalkan</button>`;
+    } else if (b.status === 'Confirmed') {
+      actionBtns = `
+        <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:rgba(239,68,68,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="cancelOnlineBooking('${b.id}')">❌ Batalkan</button>`;
+    }
+
+    return `
+      <tr style="border-bottom: 1px solid var(--border-color); ${rowStyle}">
+        <td style="padding:0.65rem 0.75rem; color: var(--text-muted);">${idx + 1}</td>
+        <td style="padding:0.65rem 0.75rem; font-family: monospace; font-size:0.78rem; white-space:nowrap;">${escapeHtml(b.booking_code || b.id || '-')}</td>
+        <td style="padding:0.65rem 0.75rem; min-width:140px;">
+          <div style="font-weight:600;">${escapeHtml(b.customer_name || '-')}</div>
+          <div style="font-size:0.75rem; color: var(--text-muted);">${escapeHtml(b.customer_phone || b.phone_number || '-')}</div>
+        </td>
+        <td style="padding:0.65rem 0.75rem; white-space:nowrap;">
+          <div>${escapeHtml(b.service_type || '-')}</div>
+          <div style="font-size:0.75rem; color: var(--text-muted);">${escapeHtml(b.console_type || '-')}</div>
+        </td>
+        <td style="padding:0.65rem 0.75rem; white-space:nowrap; font-size:0.78rem;">${jadwalStr}${isExpired ? '<br><span style="color:#ef4444;font-size:0.7rem;">⏰ Kadaluarsa</span>' : ''}</td>
+        <td style="padding:0.65rem 0.75rem; white-space:nowrap;">
+          <div>${escapeHtml(String(b.duration_hours || '-'))} jam</div>
+          <div style="font-weight:700; color:#3b82f6;">${totalFormatted}</div>
+        </td>
+        <td style="padding:0.65rem 0.75rem; white-space:nowrap;">
+          <div style="font-size:0.78rem;">${escapeHtml(payMethod)}</div>
+          <div style="font-size:0.78rem; font-weight:700; color:${payColor};">${escapeHtml(payStatus)}</div>
+        </td>
+        <td style="padding:0.65rem 0.75rem; min-width:180px;">${detailHtml}</td>
+        <td style="padding:0.65rem 0.75rem; white-space:nowrap;">
+          <span style="display:inline-block; padding:0.2rem 0.6rem; border-radius:9999px; font-size:0.75rem; font-weight:700; background:${statusColor}22; color:${statusColor}; border:1px solid ${statusColor}55;">${statusLabel}</span>
+        </td>
+        <td style="padding:0.65rem 0.75rem; white-space:nowrap;">
+          <div style="display:flex; flex-direction:column; gap:0.3rem;">${actionBtns || '<span style="color:var(--text-muted);font-size:0.75rem;">-</span>'}</div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+async function confirmOnlineBooking(id) {
+  if (!confirm('Konfirmasi booking ini?')) return;
+  const { error } = await supabaseClient
+    .from('online_bookings')
+    .update({ status: 'Confirmed' })
+    .eq('id', id);
+  if (error) { showToast('❌ Gagal konfirmasi: ' + error.message, 'error'); return; }
+  showToast('✅ Booking dikonfirmasi!', 'success');
+  renderOnlineBookingsTab();
+}
+
+async function cancelOnlineBooking(id) {
+  if (!confirm('Batalkan booking ini?')) return;
+  const { error } = await supabaseClient
+    .from('online_bookings')
+    .update({ status: 'Cancelled' })
+    .eq('id', id);
+  if (error) { showToast('❌ Gagal batalkan: ' + error.message, 'error'); return; }
+  showToast('🗑️ Booking dibatalkan.', 'info');
+  renderOnlineBookingsTab();
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   initSupabaseAdminAuth();
   setInterval(checkUpcomingOnlineBookings, 60000);
