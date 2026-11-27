@@ -28,7 +28,7 @@
       <button class="tab-btn" data-tab="tabDailyRent" onclick="switchTab('tabDailyRent')">
         🛵 Sewa PS Harian
       </button>
-      <button class="tab-btn" data-tab="tabBooking" onclick="switchTab('tabBooking')">
+      <button class="tab-btn" data-tab="tabBooking" onclick="switchTab('tabBooking'); loadOnlineBookingsIntoTab()">
         📅 Booking & Jadwal
       </button>
       <button class="tab-btn" data-tab="tabHistory" onclick="switchTab('tabHistory')">
@@ -302,6 +302,20 @@
         </div>
         <div id="bookingAvailabilityGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.85rem;">
           <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- ─── Panel: Booking Online dari Web Pelanggan ─── -->
+      <div style="background: var(--bg-card); border: 1.5px solid rgba(56,189,248,.35); border-radius: 12px; padding: 1.15rem; margin-bottom: 1.5rem;" id="onlineBookingPanel">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 0.9rem;">
+          <div>
+            <h3 style="font-size: 1.0rem; font-weight: 700; color: #38bdf8; margin: 0;">📱 Booking Online dari Web Pelanggan</h3>
+            <p style="font-size: 0.75rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">Pesanan masuk dari <code>playhousestation-booking.vercel.app</code> — Konfirmasi atau batalkan di sini.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="loadOnlineBookingsIntoTab()">🔄 Refresh</button>
+        </div>
+        <div id="obInTabContainer">
+          <div style="color: var(--text-muted); font-size: 0.82rem; text-align: center; padding: 1rem 0;">⏳ Memuat booking online…</div>
         </div>
       </div>
 

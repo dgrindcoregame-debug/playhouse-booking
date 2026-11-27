@@ -1,118 +1,75 @@
-// Halaman Booking Online Pelanggan - PlayHouseStation
-const WA_ADMIN_NUMBER = '6282156405960';
-const MAX_TV_SLOTS = 4;
-const STOCK_MAP = {
-  'PS4 Pro': 4,
-  'PS5 Slim Digital': 1,
-  'PS5 Slim Disc': 1
-};
+// =====================================================
+// booking.js — PlayHouseStation Online Booking (v20261128b)
+// =====================================================
 
+const WA_ADMIN_NUMBER = '6282156405960';
+const MAX_TV_SLOTS    = 4;   // slot TV Main di Tempat bersamaan
+
+// Unit / konsol yang tersedia
+const UNITS = [
+  { id: 'PS4 Pro',         label: 'PS4 Pro',         emoji: '🎮', stock: 4, rate: 9000  },
+  { id: 'PS5 Slim Digital', label: 'PS5 Slim Digital', emoji: '🎮', stock: 1, rate: 13000 },
+  { id: 'PS5 Slim Disc',   label: 'PS5 Slim Disc',   emoji: '💿', stock: 1, rate: 13000 },
+];
+
+// Paket harga per tipe sewa
 const PACKAGES = {
   inplace: {
-    'PS4 Pro': [
-      { label: '1 Jam', hours: 1, price: 9000 },
-      { label: '3 Jam (Paket Hemat)', hours: 3, price: 25000 },
-      { label: '5 Jam (Paket Hemat)', hours: 5, price: 40000 }
-    ],
-    'PS5 Slim Digital': [
-      { label: '1 Jam', hours: 1, price: 13000 },
-      { label: '3 Jam (Paket Hemat)', hours: 3, price: 37000 },
-      { label: '5 Jam (Paket Hemat)', hours: 5, price: 60000 }
-    ],
-    'PS5 Slim Disc': [
-      { label: '1 Jam', hours: 1, price: 13000 },
-      { label: '3 Jam (Paket Hemat)', hours: 3, price: 37000 },
-      { label: '5 Jam (Paket Hemat)', hours: 5, price: 60000 }
-    ]
+    'PS4 Pro':          [{ label:'1 Jam', hours:1,  price:9000  },{ label:'3 Jam (Hemat)', hours:3,  price:25000 },{ label:'5 Jam (Hemat)', hours:5,  price:40000 }],
+    'PS5 Slim Digital': [{ label:'1 Jam', hours:1,  price:13000 },{ label:'3 Jam (Hemat)', hours:3,  price:37000 },{ label:'5 Jam (Hemat)', hours:5,  price:60000 }],
+    'PS5 Slim Disc':    [{ label:'1 Jam', hours:1,  price:13000 },{ label:'3 Jam (Hemat)', hours:3,  price:37000 },{ label:'5 Jam (Hemat)', hours:5,  price:60000 }],
   },
   takehome: {
-    'PS4 Pro': [
-      { label: '1 Hari (24 Jam)', hours: 24, price: 100000 },
-      { label: '3 Hari', hours: 72, price: 270000 },
-      { label: '7 Hari (1 Minggu)', hours: 168, price: 600000 }
-    ],
-    'PS5 Slim Digital': [
-      { label: '1 Hari (24 Jam)', hours: 24, price: 200000 },
-      { label: '3 Hari', hours: 72, price: 550000 },
-      { label: '7 Hari (1 Minggu)', hours: 168, price: 1000000 }
-    ],
-    'PS5 Slim Disc': [
-      { label: '1 Hari (24 Jam)', hours: 24, price: 200000 },
-      { label: '3 Hari', hours: 72, price: 550000 },
-      { label: '7 Hari (1 Minggu)', hours: 168, price: 1000000 }
-    ]
+    'PS4 Pro':          [{ label:'1 Hari (24 Jam)', hours:24,  price:100000 },{ label:'3 Hari', hours:72,  price:270000 },{ label:'7 Hari', hours:168, price:600000  }],
+    'PS5 Slim Digital': [{ label:'1 Hari (24 Jam)', hours:24,  price:200000 },{ label:'3 Hari', hours:72,  price:550000 },{ label:'7 Hari', hours:168, price:1000000 }],
+    'PS5 Slim Disc':    [{ label:'1 Hari (24 Jam)', hours:24,  price:200000 },{ label:'3 Hari', hours:72,  price:550000 },{ label:'7 Hari', hours:168, price:1000000 }],
   }
 };
 
-let state = {
-  bookingType: 'inplace',
-  consoleType: 'PS4 Pro',
-  packageIdx: 0,
-  isAvailable: false
+// Slot waktu yang ditawarkan untuk Main di Tempat (per jam, 08:00 – 23:00)
+const INPLACE_SLOTS  = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00','23:00'];
+// Slot pengambilan untuk Bawa Pulang (tiap 2 jam)
+const TAKEHOME_SLOTS = ['08:00','10:00','12:00','14:00','16:00','18:00','20:00'];
+
+// ─── State ───────────────────────────────────────────
+let st = {
+  bookingType : 'inplace',   // 'inplace' | 'takehome'
+  consoleType : 'PS4 Pro',
+  packageIdx  : 0,
+  selectedSlot: '',           // "HH:MM"
+  jaminan2    : 'SIM',        // 'SIM' | 'STNK' | 'BPKB'
+  metode      : 'CASH',
+  statusBayar : 'DP',
+  isAvailable : false,
+  busySlots   : [],           // array of { start, end } ms — terisi saat loadSlots()
 };
 
-function formatRp(num) {
-  return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+// ─── Helpers ─────────────────────────────────────────
+const formatRp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+const pad2 = n => String(n).padStart(2, '0');
+
+function todayStr() {
+  const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
 }
 
-function toDatetimeLocal(ms) {
-  const d = new Date(ms);
-  const pad = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function slotToMs(dateStr, timeStr) {
+  // dateStr: "YYYY-MM-DD", timeStr: "HH:MM"
+  const [h, m] = timeStr.split(':').map(Number);
+  const d = new Date(dateStr);
+  d.setHours(h, m, 0, 0);
+  return d.getTime();
 }
 
-function selectBookingType(type) {
-  state.bookingType = type;
-  state.packageIdx = 0;
-  document.getElementById('optTypeInplace').classList.toggle('active', type === 'inplace');
-  document.getElementById('optTypeTakehome').classList.toggle('active', type === 'takehome');
-  document.getElementById('takehomeFields').style.display = type === 'takehome' ? 'block' : 'none';
-  renderPackages();
-  checkAvailability();
+function msToDisplayTime(ms) {
+  return new Date(ms).toLocaleString('id-ID', { day:'2-digit', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' });
 }
 
-function selectConsole(consoleType) {
-  state.consoleType = consoleType;
-  state.packageIdx = 0;
-  document.getElementById('optConsolePS4').classList.toggle('active', consoleType === 'PS4 Pro');
-  document.getElementById('optConsolePS5Dig').classList.toggle('active', consoleType === 'PS5 Slim Digital');
-  document.getElementById('optConsolePS5Disc').classList.toggle('active', consoleType === 'PS5 Slim Disc');
-  renderPackages();
-  checkAvailability();
-}
-
-function selectPackage(idx) {
-  state.packageIdx = idx;
-  renderPackages();
-  checkAvailability();
-}
-
-function renderPackages() {
-  const list = PACKAGES[state.bookingType][state.consoleType];
-  const grid = document.getElementById('packageGrid');
-  grid.innerHTML = list.map((p, i) => `
-    <div class="bk-opt ${i === state.packageIdx ? 'active' : ''}" onclick="selectPackage(${i})">
-      <div class="bk-opt-title">${p.label}</div>
-      <div class="bk-opt-sub" style="color:#4ade80; font-weight:700;">${formatRp(p.price)}</div>
-    </div>
-  `).join('');
-  updateSummary();
-}
-
-function updateSummary() {
-  const pkg = PACKAGES[state.bookingType][state.consoleType][state.packageIdx];
-  const startVal = document.getElementById('bkStartTime').value;
-  const startMs = startVal ? new Date(startVal).getTime() : Date.now();
-  const endMs = startMs + pkg.hours * 3600000;
-  const fmt = ms => new Date(ms).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-
-  document.getElementById('bkSummaryBox').innerHTML = `
-    <strong>Ringkasan Pesanan:</strong><br>
-    • Tipe: <b>${state.bookingType === 'inplace' ? 'Main di Tempat' : 'Sewa Bawa Pulang'}</b><br>
-    • Konsol: <b>${state.consoleType}</b> (${pkg.label})<br>
-    • Jadwal: ${fmt(startMs)} s/d ${fmt(endMs)}<br>
-    • Total Biaya: <b style="color:#4ade80;">${formatRp(pkg.price)}</b>
-  `;
+function bkToast(msg, dur = 3000) {
+  const el = document.getElementById('bkToast');
+  if (!el) return;
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(bkToast._t);
+  bkToast._t = setTimeout(() => { el.style.display = 'none'; }, dur);
 }
 
 function mapStationConsole(st) {
@@ -121,7 +78,6 @@ function mapStationConsole(st) {
   if (st.id === 'st-ps5-disc' || (st.console === 'PS5' && name.includes('disc'))) return 'PS5 Slim Disc';
   return 'PS4 Pro';
 }
-
 function mapDailyConsole(r) {
   const unit = (r.unitName || '').toLowerCase();
   if (r.console === 'PS5' && unit.includes('digital')) return 'PS5 Slim Digital';
@@ -130,168 +86,371 @@ function mapDailyConsole(r) {
   return 'PS4 Pro';
 }
 
-async function checkAvailability() {
-  updateSummary();
-  const box = document.getElementById('availStatusBox');
-  const btn = document.getElementById('btnSubmitBooking');
-  const startVal = document.getElementById('bkStartTime').value;
-  if (!startVal) return;
-
-  const pkg = PACKAGES[state.bookingType][state.consoleType][state.packageIdx];
-  const startMs = new Date(startVal).getTime();
-  const endMs = startMs + pkg.hours * 3600000;
-  const now = Date.now();
-
-  if (!supabaseClient) {
-    box.className = 'bk-avail-box bk-avail-err';
-    box.textContent = '❌ Koneksi Supabase belum siap.';
-    btn.disabled = true;
-    return;
-  }
-
-  try {
-    const [{ data: storeRow }, { data: onlineRows }] = await Promise.all([
-      supabaseClient.from('app_store').select('data').eq('id', 'main').single(),
-      supabaseClient.from('online_bookings').select('*').in('status', ['Pending', 'Confirmed'])
-    ]);
-
-    const appData = (storeRow && storeRow.data) ? storeRow.data : { stations: [], dailyRentals: [] };
-    const activeOnline = (onlineRows || []).filter(b => b.status === 'Confirmed' || (b.status === 'Pending' && b.expires_at > now));
-
-    let usedConsoleCount = 0;
-    let usedTvCount = 0;
-
-    // 1. Cek walk-in aktif di admin (termasuk Open Billing blok 3 jam bergulir)
-    (appData.stations || []).forEach(st => {
-      if (st.status === 'available') return;
-      const stStart = st.startTime || now;
-      const stEnd = st.mode === 'open' ? (now + 3 * 3600000) : (st.endTime || (now + 3600000));
-      if (startMs < stEnd && endMs > stStart) {
-        usedTvCount++;
-        if (mapStationConsole(st) === state.consoleType) usedConsoleCount++;
-      }
-    });
-
-    // 2. Cek sewa bawa pulang aktif di admin
-    (appData.dailyRentals || []).forEach(r => {
-      if (r.status !== 'active') return;
-      const rStart = new Date(r.startDate).getTime();
-      const rEnd = new Date(r.dueDate).getTime();
-      if (startMs < rEnd && endMs > rStart) {
-        if (mapDailyConsole(r) === state.consoleType) usedConsoleCount++;
-      }
-    });
-
-    // 3. Cek booking online (Pending < 30 menit & Confirmed)
-    activeOnline.forEach(b => {
-      if (startMs < b.end_time && endMs > b.start_time) {
-        if (b.booking_type === 'inplace') usedTvCount++;
-        if (b.console_type === state.consoleType) usedConsoleCount++;
-      }
-    });
-
-    const maxStock = STOCK_MAP[state.consoleType] || 1;
-    const stockLeft = maxStock - usedConsoleCount;
-
-    if (stockLeft <= 0) {
-      state.isAvailable = false;
-      box.className = 'bk-avail-box bk-avail-err';
-      box.textContent = `❌ Maaf, stok ${state.consoleType} penuh pada jam tersebut. Silakan pilih jam lain atau konsol lain.`;
-      btn.disabled = true;
-    } else if (state.bookingType === 'inplace' && usedTvCount >= MAX_TV_SLOTS) {
-      state.isAvailable = false;
-      box.className = 'bk-avail-box bk-avail-err';
-      box.textContent = `❌ Maaf, seluruh 4 TV untuk Main di Tempat sudah penuh pada jam tersebut.`;
-      btn.disabled = true;
-    } else {
-      state.isAvailable = true;
-      box.className = 'bk-avail-box bk-avail-ok';
-      box.textContent = `✅ Tersedia! Sisa stok ${state.consoleType}: ${stockLeft} unit` +
-        (state.bookingType === 'inplace' ? ` (Slot TV tersedia: ${MAX_TV_SLOTS - usedTvCount} dari 4)` : '');
-      btn.disabled = false;
-    }
-  } catch (err) {
-    box.className = 'bk-avail-box bk-avail-err';
-    box.textContent = '❌ Gagal mengecek jadwal: ' + err.message;
-    btn.disabled = true;
-  }
+// ─── Step-label renumbering for Bawa Pulang ──────────
+function reNumberSteps() {
+  const isTakehome = st.bookingType === 'takehome';
+  document.getElementById('stepPayLabel').querySelector('.bk-step-num').textContent   = isTakehome ? '6' : '5';
+  document.getElementById('stepCatatanLabel').querySelector('.bk-step-num').textContent = isTakehome ? '7' : '6';
 }
 
-async function submitOnlineBooking() {
-  if (!state.isAvailable) return;
-  const name = document.getElementById('bkName').value.trim();
-  const phone = document.getElementById('bkPhone').value.trim();
-  const address = document.getElementById('bkAddress').value.trim();
-  const g1 = document.getElementById('bkGuarantee1').value.trim();
-  const g2Type = document.getElementById('bkGuarantee2Type').value;
-  const g2Num = document.getElementById('bkGuarantee2Num').value.trim();
+// ─── 1. Booking type ─────────────────────────────────
+function selectBookingType(type) {
+  st.bookingType  = type;
+  st.packageIdx   = 0;
+  st.selectedSlot = '';
 
-  if (!name || !phone) {
-    alert('Mohon isi Nama Lengkap dan Nomor WhatsApp.');
+  document.getElementById('optTypeInplace').classList.toggle('active', type === 'inplace');
+  document.getElementById('optTypeTakehome').classList.toggle('active', type === 'takehome');
+  document.getElementById('jaminanCard').style.display = type === 'takehome' ? '' : 'none';
+
+  reNumberSteps();
+  renderUnitGrid();
+  renderPackages();
+  onDateOrPackageChange();
+}
+
+// ─── 2. Unit grid ────────────────────────────────────
+function renderUnitGrid() {
+  const grid = document.getElementById('unitGrid');
+  grid.innerHTML = UNITS.map(u => `
+    <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" onclick="selectConsole('${u.id}')">
+      <div class="bk-opt-title">${u.emoji} ${u.label}</div>
+      <div class="bk-opt-sub">Stok: ${u.stock} unit</div>
+      <div class="bk-opt-price">${st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →'}</div>
+    </div>
+  `).join('');
+}
+
+function selectConsole(c) {
+  st.consoleType  = c;
+  st.packageIdx   = 0;
+  st.selectedSlot = '';
+  renderUnitGrid();
+  renderPackages();
+  onDateOrPackageChange();
+}
+
+// ─── 3. Paket ────────────────────────────────────────
+function renderPackages() {
+  const list = PACKAGES[st.bookingType][st.consoleType];
+  const grid = document.getElementById('packageGrid');
+  grid.innerHTML = list.map((p, i) => `
+    <div class="bk-opt ${i === st.packageIdx ? 'active' : ''}" onclick="selectPackage(${i})">
+      <div class="bk-opt-title">${p.label}</div>
+      <div class="bk-opt-price">${formatRp(p.price)}</div>
+    </div>
+  `).join('');
+}
+
+function selectPackage(i) {
+  st.packageIdx   = i;
+  st.selectedSlot = '';
+  renderPackages();
+  onDateOrPackageChange();
+}
+
+// ─── 4. Slot loading & rendering ─────────────────────
+async function onDateOrPackageChange() {
+  const dateVal = document.getElementById('bkDate').value;
+  const container = document.getElementById('slotContainer');
+  const preview = document.getElementById('endTimePreview');
+
+  st.selectedSlot = '';
+  preview.style.display = 'none';
+  updateSummary();
+
+  if (!dateVal) {
+    container.innerHTML = '<div class="avail-loading">⏳ Pilih tanggal untuk melihat slot tersedia…</div>';
     return;
   }
-  if (state.bookingType === 'takehome' && (!address || !g1 || !g2Num)) {
-    alert('Untuk Sewa Bawa Pulang, wajib mengisi Alamat Lengkap, Nomor KTP, dan Jaminan Tambahan (SIM/STNK/BPKB).');
+
+  container.innerHTML = '<div class="avail-loading">⏳ Memuat ketersediaan slot…</div>';
+
+  // Fetch busy data dari Supabase
+  try {
+    await loadBusySlots(dateVal);
+  } catch(e) {
+    container.innerHTML = `<div class="avail-loading" style="color:#f87171;">❌ Gagal memuat jadwal: ${e.message}</div>`;
     return;
   }
 
-  const pkg = PACKAGES[state.bookingType][state.consoleType][state.packageIdx];
-  const startMs = new Date(document.getElementById('bkStartTime').value).getTime();
-  const endMs = startMs + pkg.hours * 3600000;
+  renderSlotGrid(dateVal);
+}
+
+async function loadBusySlots(dateStr) {
+  if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
+
   const now = Date.now();
-  const id = 'ONL-' + now.toString(36).toUpperCase();
+  // Rentang tanggal yang dicek: 00:00 – 23:59 pada tanggal tersebut
+  const dayStart = new Date(dateStr + 'T00:00:00').getTime();
+  const dayEnd   = new Date(dateStr + 'T23:59:59').getTime();
+
+  const [{ data: storeRow }, { data: onlineRows }] = await Promise.all([
+    supabaseClient.from('app_store').select('data').eq('id', 'main').single(),
+    supabaseClient.from('online_bookings').select('*')
+      .in('status', ['Pending', 'Confirmed'])
+      .lte('start_time', dayEnd)
+      .gte('end_time', dayStart),
+  ]);
+
+  const appData = (storeRow && storeRow.data) ? storeRow.data : { stations: [], dailyRentals: [] };
+  const busy = [];
+
+  // Walk-in aktif di station
+  (appData.stations || []).forEach(s => {
+    if (s.status === 'available') return;
+    const sStart = s.startTime || now;
+    const sEnd = s.mode === 'open' ? (now + 3 * 3600000) : (s.endTime || (now + 3600000));
+    if (mapStationConsole(s) === st.consoleType) busy.push({ start: sStart, end: sEnd, src: 'walkin' });
+  });
+
+  // Sewa harian aktif
+  (appData.dailyRentals || []).forEach(r => {
+    if (r.status !== 'active') return;
+    if (mapDailyConsole(r) !== st.consoleType) return;
+    busy.push({ start: new Date(r.startDate).getTime(), end: new Date(r.dueDate).getTime(), src: 'daily' });
+  });
+
+  // Booking online (Pending aktif / Confirmed)
+  (onlineRows || []).forEach(b => {
+    if (b.status === 'Pending' && b.expires_at < now) return;
+    if (b.console_type !== st.consoleType) return;
+    busy.push({ start: b.start_time, end: b.end_time, src: 'online' });
+  });
+
+  st.busySlots = busy;
+}
+
+function renderSlotGrid(dateStr) {
+  const pkg     = PACKAGES[st.bookingType][st.consoleType][st.packageIdx];
+  const slots   = st.bookingType === 'takehome' ? TAKEHOME_SLOTS : INPLACE_SLOTS;
+  const stock   = UNITS.find(u => u.id === st.consoleType)?.stock || 1;
+  const now     = Date.now();
+  const container = document.getElementById('slotContainer');
+
+  const html = slots.map(timeStr => {
+    const slotStart = slotToMs(dateStr, timeStr);
+    const slotEnd   = slotStart + pkg.hours * 3600000;
+    const isPast    = slotStart < now;
+
+    // Hitung berapa unit terpakai di rentang slot ini
+    let usedCount = 0;
+    st.busySlots.forEach(b => {
+      if (slotStart < b.end && slotEnd > b.start) usedCount++;
+    });
+
+    const isTaken = usedCount >= stock;
+    const isSel   = timeStr === st.selectedSlot;
+
+    let cls = 'slot-btn';
+    if (isPast)      cls += ' slot-past';
+    else if (isTaken) cls += ' slot-taken';
+    else if (isSel)  cls += ' slot-selected';
+
+    // Hitung sisa slot
+    const sisa = Math.max(0, stock - usedCount);
+
+    const endDisplay = new Date(slotEnd).toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit', hour12:false });
+    const statusText = isPast ? '(Sudah lewat)' : isTaken ? '❌ Penuh' : isSel ? '✔ Dipilih' : `✅ Sisa ${sisa} unit`;
+
+    const onclick = (!isPast && !isTaken) ? `onclick="selectSlot('${timeStr}','${dateStr}')"` : '';
+
+    return `
+      <div class="${cls}" ${onclick} title="${timeStr} – ${endDisplay}">
+        <div style="font-weight:700;">${timeStr}</div>
+        <div class="slot-status">${statusText}</div>
+      </div>`;
+  }).join('');
+
+  container.innerHTML = `<div class="slot-grid">${html}</div>`;
+}
+
+function selectSlot(timeStr, dateStr) {
+  st.selectedSlot = timeStr;
+  st.isAvailable  = true;
+
+  const pkg      = PACKAGES[st.bookingType][st.consoleType][st.packageIdx];
+  const slotStart = slotToMs(dateStr, timeStr);
+  const slotEnd   = slotStart + pkg.hours * 3600000;
+
+  document.getElementById('endTimeText').textContent = msToDisplayTime(slotEnd);
+  document.getElementById('endTimePreview').style.display = 'block';
+
+  renderSlotGrid(dateStr);
+  updateSummary();
+}
+
+// ─── 5. Jaminan ──────────────────────────────────────
+function selectJaminan(j) {
+  st.jaminan2 = j;
+  ['SIM','STNK','BPKB'].forEach(x => {
+    document.getElementById('jp' + x).classList.toggle('active', x === j);
+  });
+}
+
+// ─── 6. Metode & Status Bayar ────────────────────────
+function selectMetode(m) {
+  st.metode = m;
+  document.getElementById('pillCash').classList.toggle('active', m === 'CASH');
+  document.getElementById('pillTransfer').classList.toggle('active', m === 'TRANSFER');
+}
+function selectStatus(s) {
+  st.statusBayar = s;
+  document.getElementById('pillDP').classList.toggle('active', s === 'DP');
+  document.getElementById('pillLunas').classList.toggle('active', s === 'LUNAS');
+}
+
+// ─── Summary ─────────────────────────────────────────
+function updateSummary() {
+  const box = document.getElementById('bkSummaryBox');
+  if (!box) return;
+
+  const pkg  = PACKAGES[st.bookingType][st.consoleType][st.packageIdx];
+  const dateVal = document.getElementById('bkDate')?.value || '';
+  const name = document.getElementById('bkName')?.value?.trim() || '';
+
+  if (!st.selectedSlot || !dateVal) {
+    box.innerHTML = '<div style="color:#64748b;font-size:0.82rem;">Pilih tanggal dan waktu untuk melihat ringkasan…</div>';
+    document.getElementById('btnSubmitBooking').disabled = true;
+    return;
+  }
+
+  const slotStart = slotToMs(dateVal, st.selectedSlot);
+  const slotEnd   = slotStart + pkg.hours * 3600000;
+  const tipeLabel = st.bookingType === 'inplace' ? 'Main di Tempat' : 'Sewa Bawa Pulang';
+
+  const rows = [
+    ['Pemesan',      name || '<span style="color:#f87171">Belum diisi</span>'],
+    ['Tipe Sewa',    tipeLabel],
+    ['Unit',         st.consoleType],
+    ['Paket',        pkg.label],
+    ['Mulai',        msToDisplayTime(slotStart)],
+    ['Selesai',      msToDisplayTime(slotEnd)],
+    ['Metode',       st.metode],
+    ['Status Bayar', st.statusBayar],
+  ];
+
+  if (st.bookingType === 'takehome') {
+    rows.push(['Jaminan', `KTP + ${st.jaminan2}`]);
+  }
+
+  box.innerHTML = rows.map(([lbl, val]) =>
+    `<div class="bk-summary-row"><span class="lbl">${lbl}</span><span class="val">${val}</span></div>`
+  ).join('') +
+  `<div class="bk-summary-row" style="margin-top:0.5rem;padding-top:0.5rem;border-top:1px solid #334155;">
+    <span class="lbl">Total Tagihan</span>
+    <span class="val bk-summary-total">${formatRp(pkg.price)}</span>
+  </div>`;
+
+  document.getElementById('btnSubmitBooking').disabled = false;
+}
+
+// ─── Submit ──────────────────────────────────────────
+async function submitOnlineBooking() {
+  const name    = document.getElementById('bkName').value.trim();
+  const dateVal = document.getElementById('bkDate').value;
+  const nominal = document.getElementById('bkNominal').value.trim();
+  const note    = document.getElementById('bkNote').value.trim();
+
+  if (!name) { bkToast('⚠️ Mohon isi Nama terlebih dahulu.'); return; }
+  if (!dateVal || !st.selectedSlot) { bkToast('⚠️ Pilih tanggal dan slot waktu terlebih dahulu.'); return; }
+  if (!nominal) { bkToast('⚠️ Mohon isi nominal pembayaran.'); return; }
+  if (!st.isAvailable) { bkToast('⚠️ Slot tidak tersedia, silakan pilih ulang.'); return; }
+
+  const pkg       = PACKAGES[st.bookingType][st.consoleType][st.packageIdx];
+  const slotStart = slotToMs(dateVal, st.selectedSlot);
+  const slotEnd   = slotStart + pkg.hours * 3600000;
+  const now       = Date.now();
+  const bookCode  = 'BK-' + now.toString(36).toUpperCase();
 
   const btn = document.getElementById('btnSubmitBooking');
-  btn.disabled = true;
-  btn.textContent = '⏳ Menyimpan pesanan...';
+  btn.disabled = true; btn.textContent = '⏳ Menyimpan pesanan…';
 
+  // Payload Supabase
   const payload = {
-    id,
-    customer_name: name,
-    customer_phone: phone,
-    customer_address: state.bookingType === 'takehome' ? address : '',
-    booking_type: state.bookingType,
-    console_type: state.consoleType,
-    start_time: startMs,
-    end_time: endMs,
-    duration_label: pkg.label,
-    total_price: pkg.price,
-    guarantee_1: state.bookingType === 'takehome' ? `KTP: ${g1}` : '',
-    guarantee_2: state.bookingType === 'takehome' ? `${g2Type}: ${g2Num}` : '',
-    status: 'Pending',
-    expires_at: now + 30 * 60 * 1000
+    id              : bookCode,
+    booking_code    : bookCode,
+    customer_name   : name,
+    customer_phone  : '',            // No. HP tidak diminta di form ini
+    booking_type    : st.bookingType,
+    service_type    : st.bookingType === 'inplace' ? 'Main di Tempat' : 'Sewa Bawa Pulang',
+    console_type    : st.consoleType,
+    duration_hours  : pkg.hours,
+    duration_label  : pkg.label,
+    start_time      : slotStart,
+    end_time        : slotEnd,
+    total_price     : pkg.price,
+    payment_method  : st.metode,
+    payment_status  : st.statusBayar,
+    payment_nominal : Number(nominal) || 0,
+    guarantee_1     : st.bookingType === 'takehome' ? 'KTP' : '',
+    guarantee_2     : st.bookingType === 'takehome' ? st.jaminan2 : '',
+    pickup_option   : '',
+    notes           : note,
+    status          : 'Pending',
+    expires_at      : now + 30 * 60 * 1000,
   };
 
-  const { error } = await supabaseClient.from('online_bookings').insert([payload]);
-  if (error) {
-    alert('Gagal menyimpan pesanan: ' + error.message);
-    btn.disabled = false;
-    btn.textContent = '💬 Pesan & Lanjut ke WhatsApp (Tahan Slot 30 Menit)';
-    return;
+  if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+    const { error } = await supabaseClient.from('online_bookings').insert([payload]);
+    if (error) {
+      bkToast('❌ Gagal menyimpan: ' + error.message, 5000);
+      btn.disabled = false; btn.innerHTML = '💬 Pesan &amp; Lanjut ke WhatsApp (Tahan Slot 30 Menit)';
+      return;
+    }
   }
 
-  const fmt = ms => new Date(ms).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  let msg = `Halo Admin *PlayHouseStation*, saya mau konfirmasi Booking Online:\n` +
-    `• Kode: *${id}*\n` +
-    `• Nama: *${name}*\n` +
-    `• No WA: ${phone}\n` +
-    `• Tipe: *${state.bookingType === 'inplace' ? 'Main di Tempat' : 'Sewa Bawa Pulang'}*\n` +
-    `• Konsol: *${state.consoleType}*\n` +
-    `• Paket: ${pkg.label} (${formatRp(pkg.price)})\n` +
-    `• Jadwal: ${fmt(startMs)} s/d ${fmt(endMs)}\n`;
+  // Format pesan WA
+  const tgl = new Date(slotStart).toLocaleDateString('id-ID', { day:'2-digit', month:'long', year:'numeric' });
+  const jam = new Date(slotStart).toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit', hour12:false });
+  const totalRp = Number(pkg.price).toLocaleString('id-ID');
+  const nominalRp = Number(nominal).toLocaleString('id-ID');
 
-  if (state.bookingType === 'takehome') {
-    msg += `• Alamat: ${address}\n` +
-      `• Jaminan 1 (Wajib): KTP (${g1})\n` +
-      `• Jaminan 2: ${g2Type} (${g2Num})\n`;
+  let msg = '';
+  if (st.bookingType === 'takehome') {
+    msg =
+      `*Rental PS PlayHouseStation* 🎮\n` +
+      `Kode Booking: *${bookCode}*\n\n` +
+      `*Format Order (Sewa Bawa Pulang)*\n\n` +
+      `NAMA : ${name}\n` +
+      `JENIS PS : ${st.consoleType}\n` +
+      `DURASI : ${pkg.label}\n` +
+      `MULAI TANGGAL : ${tgl}\n` +
+      `JAM : ${jam}\n` +
+      `JAMINAN (Wajib 2) : KTP + ${st.jaminan2}\n` +
+      `CASH / TRANSFER : ${st.metode}\n` +
+      `DP / LUNAS : ${st.statusBayar}\n` +
+      `NOMINAL DIBAYAR : Rp ${nominalRp}\n` +
+      `TOTAL TAGIHAN : *Rp ${totalRp}*\n` +
+      (note ? `CATATAN : ${note}\n` : '') +
+      `\nMohon konfirmasinya Min! (Slot ditahan 30 menit) 🙏`;
+  } else {
+    msg =
+      `*Rental PS PlayHouseStation* 🎮\n` +
+      `Kode Booking: *${bookCode}*\n\n` +
+      `*Format Order (Main di Tempat)*\n\n` +
+      `NAMA : ${name}\n` +
+      `JENIS PS : ${st.consoleType}\n` +
+      `DURASI : ${pkg.label}\n` +
+      `MULAI TANGGAL : ${tgl}\n` +
+      `JAM : ${jam}\n` +
+      `CASH / TRANSFER : ${st.metode}\n` +
+      `DP / LUNAS : ${st.statusBayar}\n` +
+      `NOMINAL DIBAYAR : Rp ${nominalRp}\n` +
+      `TOTAL TAGIHAN : *Rp ${totalRp}*\n` +
+      (note ? `CATATAN : ${note}\n` : '') +
+      `\nMohon konfirmasinya Min! (Slot ditahan 30 menit) 🙏`;
   }
-  msg += `\n_(Slot ditahan 30 menit — status Pending)_`;
 
   window.location.href = `https://wa.me/${WA_ADMIN_NUMBER}?text=${encodeURIComponent(msg)}`;
 }
 
+// ─── Init ────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('bkStartTime').value = toDatetimeLocal(Date.now() + 3600000);
+  // Set tanggal default = hari ini
+  document.getElementById('bkDate').value = todayStr();
+  renderUnitGrid();
   renderPackages();
-  checkAvailability();
+  reNumberSteps();
+  onDateOrPackageChange();
 });

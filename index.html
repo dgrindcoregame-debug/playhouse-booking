@@ -3,138 +3,233 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PlayHouseStation — Booking Online Rental PS</title>
-  <link rel="stylesheet" href="style.css">
+  <title>PlayHouseStation – Booking Online Rental PS</title>
   <style>
-    body { background: #0b1120; color: #f8fafc; font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 0; }
-    .bk-container { max-width: 820px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-    .bk-header { text-align: center; margin-bottom: 1.75rem; }
-    .bk-header h1 { font-size: 1.75rem; margin: 0 0 0.35rem; background: linear-gradient(90deg, #38bdf8, #f87171); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .bk-header p { color: #94a3b8; font-size: 0.9rem; margin: 0; }
-    .bk-card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 1.25rem; margin-bottom: 1.25rem; }
-    .bk-card h2 { font-size: 1.05rem; margin: 0 0 0.9rem; color: #38bdf8; display: flex; align-items: center; gap: 0.4rem; }
-    .bk-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.75rem; }
-    .bk-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.75rem; }
-    .bk-opt { background: #0f172a; border: 2px solid #334155; border-radius: 10px; padding: 0.85rem; cursor: pointer; transition: 0.2s; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0b1120; color: #f8fafc; font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+    /* ─── Header ─── */
+    .bk-topbar { background: linear-gradient(135deg,#0f172a,#1e293b); border-bottom: 1px solid #334155; padding: 1rem 1.25rem; display: flex; align-items: center; gap: 0.75rem; }
+    .bk-topbar-icon { font-size: 2rem; }
+    .bk-topbar-title h1 { font-size: 1.25rem; font-weight: 800; background: linear-gradient(90deg,#38bdf8,#f87171); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .bk-topbar-title p { font-size: 0.75rem; color: #94a3b8; }
+
+    /* ─── Layout ─── */
+    .bk-wrap { max-width: 820px; margin: 0 auto; padding: 1.25rem 1rem 3rem; display: flex; flex-direction: column; gap: 1rem; }
+
+    /* ─── Step Cards ─── */
+    .bk-card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 1.25rem; }
+    .bk-card-title { font-size: 0.95rem; font-weight: 700; color: #38bdf8; margin-bottom: 0.9rem; display: flex; align-items: center; gap: 0.4rem; }
+    .bk-step-num { background: #38bdf8; color: #0b1120; border-radius: 50%; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 800; flex-shrink: 0; }
+
+    /* ─── Option grid ─── */
+    .bk-grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.65rem; }
+    .bk-opt { background: #0f172a; border: 2px solid #334155; border-radius: 10px; padding: 0.85rem 0.9rem; cursor: pointer; transition: border-color .2s, background .2s; }
     .bk-opt:hover { border-color: #38bdf8; }
-    .bk-opt.active { border-color: #38bdf8; background: rgba(56, 189, 248, 0.12); }
-    .bk-opt-title { font-weight: 700; font-size: 0.98rem; margin-bottom: 0.2rem; }
-    .bk-opt-sub { font-size: 0.78rem; color: #94a3b8; }
-    .bk-form-group { margin-bottom: 0.9rem; }
-    .bk-form-group label { display: block; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 0.35rem; font-weight: 600; }
-    .bk-input { width: 100%; box-sizing: border-box; background: #0f172a; border: 1px solid #334155; color: #f8fafc; padding: 0.65rem 0.8rem; border-radius: 8px; font-size: 0.92rem; }
-    .bk-avail-box { padding: 0.85rem; border-radius: 10px; font-size: 0.88rem; margin-bottom: 1rem; }
-    .bk-avail-ok { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.4); color: #4ade80; }
-    .bk-avail-err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; }
-    .bk-btn-submit { width: 100%; padding: 0.95rem; font-size: 1rem; font-weight: 700; border: none; border-radius: 10px; background: linear-gradient(90deg, #16a34a, #22c55e); color: #fff; cursor: pointer; }
-    .bk-btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
-    .bk-summary { background: #0f172a; border: 1px dashed #475569; border-radius: 10px; padding: 0.9rem; margin-bottom: 1rem; font-size: 0.9rem; }
+    .bk-opt.active { border-color: #38bdf8; background: rgba(56,189,248,.13); }
+    .bk-opt-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 0.18rem; }
+    .bk-opt-sub { font-size: 0.75rem; color: #94a3b8; }
+    .bk-opt-price { font-size: 0.82rem; color: #4ade80; font-weight: 700; margin-top: 0.3rem; }
+    .bk-opt.unavail { opacity: .45; cursor: not-allowed; border-color: #1e293b; }
+    .bk-opt.unavail .bk-opt-title { text-decoration: line-through; }
+
+    /* ─── Form inputs ─── */
+    .bk-fg { margin-bottom: 0.85rem; }
+    .bk-fg label { display: block; font-size: 0.82rem; color: #cbd5e1; margin-bottom: 0.3rem; font-weight: 600; }
+    .bk-fg label span.req { color: #f87171; }
+    .bk-input { width: 100%; background: #0f172a; border: 1px solid #334155; color: #f8fafc; padding: 0.65rem 0.8rem; border-radius: 8px; font-size: 0.9rem; outline: none; transition: border-color .2s; }
+    .bk-input:focus { border-color: #38bdf8; }
+    .bk-row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; }
+
+    /* ─── Slot grid ─── */
+    .slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.5rem; margin-top: 0.65rem; }
+    .slot-btn { background: #0f172a; border: 1.5px solid #334155; border-radius: 8px; padding: 0.55rem 0.5rem; font-size: 0.8rem; color: #f8fafc; cursor: pointer; text-align: center; transition: .2s; }
+    .slot-btn:hover:not(.slot-taken):not(.slot-past) { border-color: #38bdf8; background: rgba(56,189,248,.1); }
+    .slot-btn.slot-selected { border-color: #38bdf8; background: rgba(56,189,248,.18); font-weight: 700; }
+    .slot-btn.slot-taken { background: rgba(239,68,68,.1); border-color: rgba(239,68,68,.35); color: #f87171; cursor: not-allowed; }
+    .slot-btn.slot-past { opacity: .35; cursor: not-allowed; }
+    .slot-btn .slot-status { font-size: 0.65rem; margin-top: 0.1rem; }
+    .slot-btn.slot-taken .slot-status { color: #f87171; }
+    .slot-btn.slot-selected .slot-status { color: #38bdf8; }
+
+    /* ─── End time preview ─── */
+    .end-time-preview { background: rgba(56,189,248,.1); border: 1px solid rgba(56,189,248,.35); border-radius: 8px; padding: 0.65rem 0.9rem; font-size: 0.88rem; margin-top: 0.75rem; display: none; }
+    .end-time-preview strong { color: #38bdf8; }
+
+    /* ─── Jaminan pills ─── */
+    .jaminan-pills { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.4rem; }
+    .jaminan-pill { background: #0f172a; border: 2px solid #334155; border-radius: 8px; padding: 0.45rem 0.9rem; font-size: 0.82rem; cursor: pointer; transition: .2s; font-weight: 600; }
+    .jaminan-pill:hover { border-color: #38bdf8; }
+    .jaminan-pill.active { border-color: #38bdf8; background: rgba(56,189,248,.13); color: #38bdf8; }
+
+    /* ─── Bayar ─── */
+    .bayar-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
+    .bayar-pill { background: #0f172a; border: 2px solid #334155; border-radius: 8px; padding: 0.65rem; font-size: 0.88rem; cursor: pointer; text-align: center; font-weight: 700; transition: .2s; }
+    .bayar-pill:hover { border-color: #38bdf8; }
+    .bayar-pill.active { border-color: #38bdf8; background: rgba(56,189,248,.13); color: #38bdf8; }
+    .bayar-pill.dp-pill.active { border-color: #f59e0b; background: rgba(245,158,11,.12); color: #fbbf24; }
+    .bayar-pill.lunas-pill.active { border-color: #22c55e; background: rgba(34,197,94,.12); color: #4ade80; }
+    .bayar-pill.cash-pill.active { border-color: #a78bfa; background: rgba(167,139,250,.1); color: #c4b5fd; }
+    .bayar-pill.transfer-pill.active { border-color: #38bdf8; background: rgba(56,189,248,.13); color: #38bdf8; }
+
+    /* ─── Summary ─── */
+    .bk-summary { background: #0f172a; border: 1px dashed #475569; border-radius: 10px; padding: 1rem; font-size: 0.88rem; line-height: 1.8; margin-bottom: 1rem; }
+    .bk-summary-row { display: flex; justify-content: space-between; gap: 0.5rem; }
+    .bk-summary-row .lbl { color: #94a3b8; }
+    .bk-summary-row .val { font-weight: 600; text-align: right; }
+    .bk-summary-total { font-size: 1.05rem; font-weight: 800; color: #4ade80; }
+
+    /* ─── Submit ─── */
+    .bk-btn-submit { width: 100%; padding: 1rem; font-size: 1rem; font-weight: 800; border: none; border-radius: 10px; background: linear-gradient(90deg,#16a34a,#22c55e); color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; transition: opacity .2s; }
+    .bk-btn-submit:disabled { opacity: .45; cursor: not-allowed; }
+
+    /* ─── Availability loading ─── */
+    .avail-loading { text-align: center; color: #94a3b8; font-size: 0.82rem; padding: 1rem 0; }
+
+    /* ─── Toast ─── */
+    #bkToast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #1e293b; border: 1px solid #334155; color: #f8fafc; padding: 0.75rem 1.25rem; border-radius: 10px; font-size: 0.88rem; z-index: 9999; display: none; box-shadow: 0 4px 20px rgba(0,0,0,.5); }
   </style>
 </head>
 <body>
-  <div class="bk-container">
-    <div class="bk-header">
-      <h1>🎮 PlayHouseStation Booking Online</h1>
-      <p>DI.Pandjaitan Gang 1A No.04 • Pilih Unit, Cek Jadwal Real-Time, &amp; Checkout via WhatsApp</p>
-    </div>
 
-    <!-- 1. Tipe Sewa -->
+  <div class="bk-topbar">
+    <div class="bk-topbar-icon">🎮</div>
+    <div class="bk-topbar-title">
+      <h1>PlayHouseStation – Booking Online</h1>
+      <p>DI.Pandjaitan Gang 1A No.04 • Cek Jadwal Real-Time & Pesan via WhatsApp</p>
+    </div>
+  </div>
+
+  <div class="bk-wrap">
+
+    <!-- STEP 1 : TIPE SEWA -->
     <div class="bk-card">
-      <h2>1. Pilih Tipe Sewa</h2>
-      <div class="bk-grid-2">
+      <div class="bk-card-title"><span class="bk-step-num">1</span> Pilih Tipe Sewa</div>
+      <div class="bk-grid-auto">
         <div class="bk-opt active" id="optTypeInplace" onclick="selectBookingType('inplace')">
-          <div class="bk-opt-title">📺 Main di Tempat</div>
-          <div class="bk-opt-sub">Main langsung di rental (maks. 4 TV aktif bersamaan)</div>
+          <div class="bk-opt-title">🖥️ Main di Tempat</div>
+          <div class="bk-opt-sub">Langsung main di rental (per jam)</div>
         </div>
         <div class="bk-opt" id="optTypeTakehome" onclick="selectBookingType('takehome')">
           <div class="bk-opt-title">🛵 Sewa Bawa Pulang</div>
-          <div class="bk-opt-sub">Sewa harian bawa pulang (Wajib 2 Jaminan: KTP + SIM/STNK/BPKB)</div>
+          <div class="bk-opt-sub">Sewa harian, bawa pulang ke rumah</div>
         </div>
       </div>
     </div>
 
-    <!-- 2. Pilihan Konsol -->
+    <!-- STEP 2 : NAMA -->
     <div class="bk-card">
-      <h2>2. Pilih Konsol</h2>
-      <div class="bk-grid-3">
-        <div class="bk-opt active" id="optConsolePS4" onclick="selectConsole('PS4 Pro')">
-          <div class="bk-opt-title">🎮 PS4 Pro</div>
-          <div class="bk-opt-sub">Stok Total: 4 Unit</div>
-        </div>
-        <div class="bk-opt" id="optConsolePS5Dig" onclick="selectConsole('PS5 Slim Digital')">
-          <div class="bk-opt-title">🎮 PS5 Slim Digital</div>
-          <div class="bk-opt-sub">Stok Total: 1 Unit</div>
-        </div>
-        <div class="bk-opt" id="optConsolePS5Disc" onclick="selectConsole('PS5 Slim Disc')">
-          <div class="bk-opt-title">💿 PS5 Slim Disc</div>
-          <div class="bk-opt-sub">Stok Total: 1 Unit</div>
-        </div>
+      <div class="bk-card-title"><span class="bk-step-num">2</span> Nama Pemesan</div>
+      <div class="bk-fg">
+        <label for="bkName">Nama Lengkap <span class="req">*</span></label>
+        <input type="text" id="bkName" class="bk-input" placeholder="Nama sesuai KTP" autocomplete="name">
       </div>
     </div>
 
-    <!-- 3. Paket & Jadwal -->
+    <!-- STEP 3 : PILIH UNIT -->
     <div class="bk-card">
-      <h2>3. Pilih Paket &amp; Jadwal Mulai</h2>
-      <div id="packageGrid" class="bk-grid-3" style="margin-bottom: 1rem;"></div>
-
-      <div class="bk-form-group">
-        <label for="bkStartTime">Waktu Mulai *</label>
-        <input type="datetime-local" id="bkStartTime" class="bk-input" onchange="checkAvailability()">
-      </div>
-
-      <div id="availStatusBox" class="bk-avail-box bk-avail-ok">
-        ⏳ Mengecek ketersediaan jadwal real-time...
+      <div class="bk-card-title"><span class="bk-step-num">3</span> Pilih Unit</div>
+      <div class="bk-grid-auto" id="unitGrid">
+        <!-- rendered by JS -->
       </div>
     </div>
 
-    <!-- 4. Data Pelanggan -->
+    <!-- STEP 4 : PILIH PAKET & JADWAL -->
     <div class="bk-card">
-      <h2>4. Data Pelanggan</h2>
-      <div class="bk-grid-2">
-        <div class="bk-form-group">
-          <label for="bkName">Nama Lengkap *</label>
-          <input type="text" id="bkName" class="bk-input" placeholder="Nama sesuai KTP">
-        </div>
-        <div class="bk-form-group">
-          <label for="bkPhone">Nomor WhatsApp *</label>
-          <input type="text" id="bkPhone" class="bk-input" placeholder="0812xxxxxxxx">
+      <div class="bk-card-title"><span class="bk-step-num">4</span> Pilih Paket &amp; Jadwal</div>
+
+      <!-- Paket -->
+      <div style="margin-bottom:1rem;">
+        <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:0.5rem;font-weight:600;">Paket Durasi</div>
+        <div class="bk-grid-auto" id="packageGrid"></div>
+      </div>
+
+      <!-- Tanggal -->
+      <div class="bk-fg">
+        <label for="bkDate">Tanggal Mulai <span class="req">*</span></label>
+        <input type="date" id="bkDate" class="bk-input" onchange="onDateOrPackageChange()">
+      </div>
+
+      <!-- Slot ketersediaan -->
+      <div>
+        <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:0.3rem;font-weight:600;">Pilih Waktu Mulai <span style="color:#f87171;">*</span></div>
+        <div id="slotContainer">
+          <div class="avail-loading">⏳ Pilih tanggal untuk melihat slot tersedia…</div>
         </div>
       </div>
 
-      <div id="takehomeFields" style="display: none;">
-        <div class="bk-form-group">
-          <label for="bkAddress">Alamat Lengkap (Wajib untuk Bawa Pulang) *</label>
-          <input type="text" id="bkAddress" class="bk-input" placeholder="Jl. ..., RT/RW, Kelurahan, Kecamatan">
-        </div>
-        <div class="bk-grid-2">
-          <div class="bk-form-group">
-            <label for="bkGuarantee1">Jaminan 1: KTP Asli (Wajib) *</label>
-            <input type="text" id="bkGuarantee1" class="bk-input" placeholder="Nomor NIK KTP">
-          </div>
-          <div class="bk-form-group">
-            <label for="bkGuarantee2Type">Jaminan 2: Pilih Tambahan (Wajib) *</label>
-            <div style="display: flex; gap: 0.5rem;">
-              <select id="bkGuarantee2Type" class="bk-input" style="width: 110px;">
-                <option value="SIM">SIM</option>
-                <option value="STNK">STNK</option>
-                <option value="BPKB">BPKB</option>
-              </select>
-              <input type="text" id="bkGuarantee2Num" class="bk-input" placeholder="Nomor SIM / STNK / BPKB">
-            </div>
-          </div>
+      <!-- Waktu selesai otomatis -->
+      <div class="end-time-preview" id="endTimePreview">
+        🕐 Waktu Selesai Otomatis: <strong id="endTimeText">–</strong>
+      </div>
+    </div>
+
+    <!-- STEP 5 : JAMINAN (Hanya untuk Bawa Pulang) -->
+    <div class="bk-card" id="jaminanCard" style="display:none;">
+      <div class="bk-card-title"><span class="bk-step-num">5</span> Jaminan</div>
+      <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:0.75rem;">
+        🪪 <strong>KTP Asli</strong> (Wajib) + 1 jaminan tambahan pilihan:
+      </div>
+      <div class="jaminan-pills">
+        <div class="jaminan-pill active" id="jpSIM" onclick="selectJaminan('SIM')">SIM</div>
+        <div class="jaminan-pill" id="jpSTNK" onclick="selectJaminan('STNK')">STNK</div>
+        <div class="jaminan-pill" id="jpBPKB" onclick="selectJaminan('BPKB')">BPKB</div>
+      </div>
+      <p style="font-size:0.75rem;color:#64748b;margin-top:0.75rem;">* Jaminan fisik dikumpulkan saat pengambilan unit.</p>
+    </div>
+
+    <!-- STEP 6 : STATUS PEMBAYARAN + NOMINAL -->
+    <div class="bk-card">
+      <div class="bk-card-title" id="stepPayLabel"><span class="bk-step-num">5</span> Status Pembayaran</div>
+
+      <div style="margin-bottom:0.85rem;">
+        <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:0.4rem;font-weight:600;">Metode</div>
+        <div class="bayar-row">
+          <div class="bayar-pill cash-pill active" id="pillCash" onclick="selectMetode('CASH')">💵 CASH</div>
+          <div class="bayar-pill transfer-pill" id="pillTransfer" onclick="selectMetode('TRANSFER')">🏦 TRANSFER</div>
         </div>
       </div>
 
-      <div class="bk-summary" id="bkSummaryBox"></div>
+      <div style="margin-bottom:0.85rem;">
+        <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:0.4rem;font-weight:600;">Status</div>
+        <div class="bayar-row">
+          <div class="bayar-pill dp-pill active" id="pillDP" onclick="selectStatus('DP')">⏳ DP</div>
+          <div class="bayar-pill lunas-pill" id="pillLunas" onclick="selectStatus('LUNAS')">✅ LUNAS</div>
+        </div>
+      </div>
 
+      <div class="bk-fg">
+        <label for="bkNominal">Nominal Dibayar (Rp) <span class="req">*</span></label>
+        <input type="number" id="bkNominal" class="bk-input" placeholder="Contoh: 50000" min="0" step="1000">
+      </div>
+    </div>
+
+    <!-- STEP 7 : CATATAN -->
+    <div class="bk-card">
+      <div class="bk-card-title" id="stepCatatanLabel"><span class="bk-step-num">6</span> Catatan <small style="font-weight:400;color:#64748b;">(Opsional)</small></div>
+      <div class="bk-fg" style="margin-bottom:0;">
+        <label for="bkNote">Catatan tambahan untuk admin</label>
+        <input type="text" id="bkNote" class="bk-input" placeholder="Misal: minta dikirim setelah jam 10">
+      </div>
+    </div>
+
+    <!-- RINGKASAN & SUBMIT -->
+    <div class="bk-card">
+      <div class="bk-card-title">📋 Ringkasan Pesanan</div>
+      <div class="bk-summary" id="bkSummaryBox">
+        <div style="color:#64748b;font-size:0.82rem;">Lengkapi form di atas untuk melihat ringkasan…</div>
+      </div>
       <button class="bk-btn-submit" id="btnSubmitBooking" onclick="submitOnlineBooking()">
         💬 Pesan &amp; Lanjut ke WhatsApp (Tahan Slot 30 Menit)
       </button>
     </div>
-  </div>
+
+  </div><!-- .bk-wrap -->
+
+  <div id="bkToast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="booking.js?v=20261127a"></script>
+  <script src="booking.js?v=20261128b"></script>
 </body>
 </html>

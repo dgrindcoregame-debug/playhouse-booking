@@ -5291,6 +5291,172 @@ async function logoutAdminSupabase() {
   if (overlay) overlay.style.display = 'flex';
 }
 
+// ─────────────────────────────────────────────────────────────────
+// LOAD ONLINE BOOKINGS INTO TAB BOOKING & JADWAL
+// ─────────────────────────────────────────────────────────────────
+async function loadOnlineBookingsIntoTab() {
+  const container = document.getElementById('obInTabContainer');
+  if (!container) return;
+
+  if (typeof supabaseClient === 'undefined' || !supabaseClient) {
+    container.innerHTML = '<p style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:1rem 0;">⚠️ Hanya tersedia saat online (Vercel).</p>';
+    return;
+  }
+
+  container.innerHTML = '<div style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:1rem 0;">⏳ Memuat…</div>';
+
+  const { data, error } = await supabaseClient
+    .from('online_bookings')
+    .select('*')
+    .in('status', ['Pending', 'Confirmed'])
+    .order('start_time', { ascending: true });
+
+  if (error) {
+    container.innerHTML = `<p style="color:#f87171;font-size:0.82rem;">❌ Gagal: ${error.message}</p>`;
+    return;
+  }
+
+  const now = Date.now();
+  const list = (data || []).filter(b => {
+    if (b.status === 'Pending' && b.expires_at && b.expires_at < now) return false;
+    return true;
+  });
+
+  if (list.length === 0) {
+    container.innerHTML = '<p style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:0.75rem 0;">📭 Tidak ada booking online yang aktif saat ini.</p>';
+    return;
+  }
+
+  const rows = list.map(b => {
+    const startFmt = b.start_time ? new Date(b.start_time).toLocaleString('id-ID', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '-';
+    const endFmt   = b.end_time   ? new Date(b.end_time).toLocaleString('id-ID', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '-';
+    const totalFmt = b.total_price ? 'Rp ' + Number(b.total_price).toLocaleString('id-ID') : '-';
+    const isConfirmed = b.status === 'Confirmed';
+    const statusColor = isConfirmed ? '#10b981' : '#f59e0b';
+    const statusLabel = isConfirmed ? '✅ Dikonfirmasi' : '⏳ Pending';
+    const jaminan = b.guarantee_2 ? `KTP + ${escapeHtml(b.guarantee_2)}` : (b.guarantee_1 ? escapeHtml(b.guarantee_1) : '–');
+    const payInfo = [b.payment_method, b.payment_status].filter(Boolean).join(' / ') || '–';
+    const nominalFmt = b.payment_nominal ? 'Rp ' + Number(b.payment_nominal).toLocaleString('id-ID') : '–';
+
+    return `
+      <tr style="border-bottom:1px solid var(--border-color);">
+        <td style="padding:0.6rem 0.65rem;">
+          <strong>${escapeHtml(b.customer_name || '–')}</strong>
+          ${b.customer_phone ? `<br><small style="color:var(--text-muted);">📱 ${escapeHtml(b.customer_phone)}</small>` : ''}
+          ${b.notes ? `<br><small style="color:#94a3b8;">📝 ${escapeHtml(b.notes)}</small>` : ''}
+        </td>
+        <td style="padding:0.6rem 0.65rem; white-space:nowrap;">
+          <div style="font-size:0.82rem;">${escapeHtml(b.console_type || '–')}</div>
+          <div style="font-size:0.75rem;color:var(--text-muted);">${escapeHtml(b.service_type || (b.booking_type === 'takehome' ? 'Bawa Pulang' : 'Main di Tempat'))}</div>
+        </td>
+        <td style="padding:0.6rem 0.65rem; font-size:0.8rem; white-space:nowrap;">${startFmt}<br><span style="color:var(--text-muted);font-size:0.75rem;">s/d ${endFmt}</span></td>
+        <td style="padding:0.6rem 0.65rem; font-size:0.8rem;">
+          <div>${escapeHtml(payInfo)}</div>
+          <div style="font-size:0.75rem;color:var(--text-muted);">DP: ${nominalFmt}</div>
+          <div style="font-weight:700;color:#4ade80;">${totalFmt}</div>
+        </td>
+        <td style="padding:0.6rem 0.65rem; font-size:0.78rem;">${jaminan}</td>
+        <td style="padding:0.6rem 0.65rem;">
+          <span style="display:inline-block;padding:0.15rem 0.55rem;border-radius:9999px;font-size:0.72rem;font-weight:700;background:${statusColor}22;color:${statusColor};border:1px solid ${statusColor}55;">${statusLabel}</span>
+        </td>
+        <td style="padding:0.6rem 0.65rem;">
+          <div style="display:flex;flex-direction:column;gap:0.3rem;">
+            ${b.status === 'Pending' ? `<button class="btn btn-sm" style="background:#10b981;color:#fff;padding:0.25rem 0.55rem;font-size:0.72rem;" onclick="confirmAndImportBooking('${escapeHtml(b.id)}')">✅ Konfirmasi & Jadwalkan</button>` : ''}
+            ${isConfirmed ? `<button class="btn btn-sm btn-primary" style="font-size:0.72rem;padding:0.25rem 0.55rem;" onclick="checkInOnlineBooking('${escapeHtml(b.id)}')">▶️ Check-in Sekarang</button>` : ''}
+            <button class="btn btn-sm btn-outline" style="color:#f87171;border-color:rgba(239,68,68,.4);font-size:0.72rem;padding:0.25rem 0.55rem;" onclick="cancelOnlineBookingFromTab('${escapeHtml(b.id)}')">❌ Batalkan</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div style="overflow-x:auto;">
+      <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+        <thead>
+          <tr style="background:var(--bg-secondary);border-bottom:2px solid var(--border-color);">
+            <th style="padding:0.5rem 0.65rem;text-align:left;">Pemesan</th>
+            <th style="padding:0.5rem 0.65rem;text-align:left;">Unit & Tipe</th>
+            <th style="padding:0.5rem 0.65rem;text-align:left;">Jadwal</th>
+            <th style="padding:0.5rem 0.65rem;text-align:left;">Bayar</th>
+            <th style="padding:0.5rem 0.65rem;text-align:left;">Jaminan</th>
+            <th style="padding:0.5rem 0.65rem;text-align:left;">Status</th>
+            <th style="padding:0.5rem 0.65rem;text-align:left;">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+async function confirmAndImportBooking(id) {
+  if (!confirm('Konfirmasi booking ini? Booking akan dijadwalkan otomatis di tab Booking & Jadwal.')) return;
+
+  const { data: row, error: fetchErr } = await supabaseClient
+    .from('online_bookings').select('*').eq('id', id).single();
+  if (fetchErr || !row) { showToast('❌ Gagal ambil data booking: ' + (fetchErr?.message || 'tidak ditemukan'), 'error'); return; }
+
+  const { error: upErr } = await supabaseClient
+    .from('online_bookings').update({ status: 'Confirmed' }).eq('id', id);
+  if (upErr) { showToast('❌ Gagal konfirmasi: ' + upErr.message, 'error'); return; }
+
+  if (!appState.bookings) appState.bookings = [];
+  const existing = appState.bookings.find(b => b.id === 'ONL-' + id);
+  if (!existing) {
+    const consoleKey = row.console_type || '';
+    const matchSt = (appState.stations || []).find(s => {
+      if (consoleKey.includes('PS5') && consoleKey.toLowerCase().includes('digital')) return s.id === 'st-1';
+      if (consoleKey.includes('PS5') && consoleKey.toLowerCase().includes('disc')) return s.id === 'st-2';
+      return s.console === 'PS4';
+    });
+    appState.bookings.unshift({
+      id          : 'ONL-' + id,
+      customerName: row.customer_name || '–',
+      customerPhone: row.customer_phone || '',
+      stationId   : matchSt ? matchSt.id : '',
+      stationName : row.console_type || '–',
+      type        : row.booking_type || 'inplace',
+      startTime   : row.start_time,
+      endTime     : row.end_time,
+      payStatus   : row.payment_status === 'LUNAS' ? 'paid' : (row.payment_status === 'DP' ? 'dp' : 'unpaid'),
+      dpAmount    : row.payment_nominal || 0,
+      notes       : row.notes || '',
+      status      : 'confirmed',
+      guarantee_2 : row.guarantee_2 || '',
+      fromOnline  : true,
+      onlineId    : id,
+    });
+    syncToServer();
+    renderBookingAvailability();
+    renderBookingsTable();
+  }
+
+  showToast('✅ Booking dikonfirmasi & dijadwalkan!', 'success');
+  loadOnlineBookingsIntoTab();
+}
+
+async function checkInOnlineBooking(id) {
+  const local = (appState.bookings || []).find(b => b.onlineId === id);
+  if (local) {
+    checkInBooking(local.id);
+    return;
+  }
+  await confirmAndImportBooking(id);
+  const local2 = (appState.bookings || []).find(b => b.onlineId === id);
+  if (local2) checkInBooking(local2.id);
+}
+
+async function cancelOnlineBookingFromTab(id) {
+  if (!confirm('Batalkan booking online ini?')) return;
+  const { error } = await supabaseClient.from('online_bookings').update({ status: 'Cancelled' }).eq('id', id);
+  if (error) { showToast('❌ Gagal batalkan: ' + error.message, 'error'); return; }
+  appState.bookings = (appState.bookings || []).filter(b => b.onlineId !== id);
+  syncToServer();
+  renderBookingAvailability();
+  renderBookingsTable();
+  showToast('🗑️ Booking dibatalkan.', 'info');
+  loadOnlineBookingsIntoTab();
+}
+
 async function checkUpcomingOnlineBookings() {
   if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
   const now = Date.now();
