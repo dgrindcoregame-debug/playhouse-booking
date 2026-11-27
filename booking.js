@@ -117,6 +117,8 @@ function selectBookingType(type) {
   document.getElementById('optTypeInplace').classList.toggle('active', type === 'inplace');
   document.getElementById('optTypeTakehome').classList.toggle('active', type === 'takehome');
   document.getElementById('jaminanCard').style.display = type === 'takehome' ? '' : 'none';
+  const addrGroup = document.getElementById('addressGroup');
+  if (addrGroup) addrGroup.style.display = type === 'takehome' ? 'block' : 'none';
 
   reNumberSteps();
   renderUnitGrid();
@@ -383,11 +385,13 @@ function updateSummary() {
 // ─── Submit ──────────────────────────────────────────
 async function submitOnlineBooking() {
   const name    = document.getElementById('bkName').value.trim();
+  const address = (document.getElementById('bkAddress')?.value || '').trim();
   const dateVal = document.getElementById('bkDate').value;
   const nominal = document.getElementById('bkNominal').value.trim();
   const note    = document.getElementById('bkNote').value.trim();
 
   if (!name) { bkToast('⚠️ Mohon isi Nama terlebih dahulu.'); return; }
+  if (st.bookingType === 'takehome' && !address) { bkToast('⚠️ Mohon isi Alamat Lengkap untuk Sewa Bawa Pulang.'); return; }
   if (!dateVal || !st.selectedSlot) { bkToast('⚠️ Pilih tanggal dan slot waktu terlebih dahulu.'); return; }
   if (st.statusBayar !== 'BELUM BAYAR' && !nominal) { bkToast('⚠️ Mohon isi nominal pembayaran.'); return; }
   if (!st.isAvailable) { bkToast('⚠️ Slot tidak tersedia, silakan pilih ulang.'); return; }
@@ -407,6 +411,7 @@ async function submitOnlineBooking() {
     booking_code    : bookCode,
     customer_name   : name,
     customer_phone  : '',            // No. HP tidak diminta di form ini
+    customer_address: st.bookingType === 'takehome' ? address : '',
     booking_type    : st.bookingType,
     service_type    : st.bookingType === 'inplace' ? 'Main di Tempat' : 'Sewa Bawa Pulang',
     console_type    : st.consoleType,
@@ -448,6 +453,7 @@ async function submitOnlineBooking() {
       `Kode Booking: *${bookCode}*\n\n` +
       `*Format Order (Sewa Bawa Pulang)*\n\n` +
       `NAMA : ${name}\n` +
+      `ALAMAT LENGKAP : ${address}\n` +
       `JENIS PS : ${st.consoleType}\n` +
       `DURASI : ${pkg.label}\n` +
       `MULAI TANGGAL : ${tgl}\n` +
