@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PlayHouseStation — Booking Online Rental PS</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { background: #0b1120; color: #f8fafc; font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 0; }
+    .bk-container { max-width: 820px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    .bk-header { text-align: center; margin-bottom: 1.75rem; }
+    .bk-header h1 { font-size: 1.75rem; margin: 0 0 0.35rem; background: linear-gradient(90deg, #38bdf8, #f87171); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .bk-header p { color: #94a3b8; font-size: 0.9rem; margin: 0; }
+    .bk-card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 1.25rem; margin-bottom: 1.25rem; }
+    .bk-card h2 { font-size: 1.05rem; margin: 0 0 0.9rem; color: #38bdf8; display: flex; align-items: center; gap: 0.4rem; }
+    .bk-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.75rem; }
+    .bk-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.75rem; }
+    .bk-opt { background: #0f172a; border: 2px solid #334155; border-radius: 10px; padding: 0.85rem; cursor: pointer; transition: 0.2s; }
+    .bk-opt:hover { border-color: #38bdf8; }
+    .bk-opt.active { border-color: #38bdf8; background: rgba(56, 189, 248, 0.12); }
+    .bk-opt-title { font-weight: 700; font-size: 0.98rem; margin-bottom: 0.2rem; }
+    .bk-opt-sub { font-size: 0.78rem; color: #94a3b8; }
+    .bk-form-group { margin-bottom: 0.9rem; }
+    .bk-form-group label { display: block; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 0.35rem; font-weight: 600; }
+    .bk-input { width: 100%; box-sizing: border-box; background: #0f172a; border: 1px solid #334155; color: #f8fafc; padding: 0.65rem 0.8rem; border-radius: 8px; font-size: 0.92rem; }
+    .bk-avail-box { padding: 0.85rem; border-radius: 10px; font-size: 0.88rem; margin-bottom: 1rem; }
+    .bk-avail-ok { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.4); color: #4ade80; }
+    .bk-avail-err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; }
+    .bk-btn-submit { width: 100%; padding: 0.95rem; font-size: 1rem; font-weight: 700; border: none; border-radius: 10px; background: linear-gradient(90deg, #16a34a, #22c55e); color: #fff; cursor: pointer; }
+    .bk-btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+    .bk-summary { background: #0f172a; border: 1px dashed #475569; border-radius: 10px; padding: 0.9rem; margin-bottom: 1rem; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="bk-container">
+    <div class="bk-header">
+      <h1>🎮 PlayHouseStation Booking Online</h1>
+      <p>DI.Pandjaitan Gang 1A No.04 • Pilih Unit, Cek Jadwal Real-Time, &amp; Checkout via WhatsApp</p>
+    </div>
+
+    <!-- 1. Tipe Sewa -->
+    <div class="bk-card">
+      <h2>1. Pilih Tipe Sewa</h2>
+      <div class="bk-grid-2">
+        <div class="bk-opt active" id="optTypeInplace" onclick="selectBookingType('inplace')">
+          <div class="bk-opt-title">📺 Main di Tempat</div>
+          <div class="bk-opt-sub">Main langsung di rental (maks. 4 TV aktif bersamaan)</div>
+        </div>
+        <div class="bk-opt" id="optTypeTakehome" onclick="selectBookingType('takehome')">
+          <div class="bk-opt-title">🛵 Sewa Bawa Pulang</div>
+          <div class="bk-opt-sub">Sewa harian bawa pulang (Wajib 2 Jaminan: KTP + SIM/STNK/BPKB)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Pilihan Konsol -->
+    <div class="bk-card">
+      <h2>2. Pilih Konsol</h2>
+      <div class="bk-grid-3">
+        <div class="bk-opt active" id="optConsolePS4" onclick="selectConsole('PS4 Pro')">
+          <div class="bk-opt-title">🎮 PS4 Pro</div>
+          <div class="bk-opt-sub">Stok Total: 4 Unit</div>
+        </div>
+        <div class="bk-opt" id="optConsolePS5Dig" onclick="selectConsole('PS5 Slim Digital')">
+          <div class="bk-opt-title">🎮 PS5 Slim Digital</div>
+          <div class="bk-opt-sub">Stok Total: 1 Unit</div>
+        </div>
+        <div class="bk-opt" id="optConsolePS5Disc" onclick="selectConsole('PS5 Slim Disc')">
+          <div class="bk-opt-title">💿 PS5 Slim Disc</div>
+          <div class="bk-opt-sub">Stok Total: 1 Unit</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Paket & Jadwal -->
+    <div class="bk-card">
+      <h2>3. Pilih Paket &amp; Jadwal Mulai</h2>
+      <div id="packageGrid" class="bk-grid-3" style="margin-bottom: 1rem;"></div>
+
+      <div class="bk-form-group">
+        <label for="bkStartTime">Waktu Mulai *</label>
+        <input type="datetime-local" id="bkStartTime" class="bk-input" onchange="checkAvailability()">
+      </div>
+
+      <div id="availStatusBox" class="bk-avail-box bk-avail-ok">
+        ⏳ Mengecek ketersediaan jadwal real-time...
+      </div>
+    </div>
+
+    <!-- 4. Data Pelanggan -->
+    <div class="bk-card">
+      <h2>4. Data Pelanggan</h2>
+      <div class="bk-grid-2">
+        <div class="bk-form-group">
+          <label for="bkName">Nama Lengkap *</label>
+          <input type="text" id="bkName" class="bk-input" placeholder="Nama sesuai KTP">
+        </div>
+        <div class="bk-form-group">
+          <label for="bkPhone">Nomor WhatsApp *</label>
+          <input type="text" id="bkPhone" class="bk-input" placeholder="0812xxxxxxxx">
+        </div>
+      </div>
+
+      <div id="takehomeFields" style="display: none;">
+        <div class="bk-form-group">
+          <label for="bkAddress">Alamat Lengkap (Wajib untuk Bawa Pulang) *</label>
+          <input type="text" id="bkAddress" class="bk-input" placeholder="Jl. ..., RT/RW, Kelurahan, Kecamatan">
+        </div>
+        <div class="bk-grid-2">
+          <div class="bk-form-group">
+            <label for="bkGuarantee1">Jaminan 1: KTP Asli (Wajib) *</label>
+            <input type="text" id="bkGuarantee1" class="bk-input" placeholder="Nomor NIK KTP">
+          </div>
+          <div class="bk-form-group">
+            <label for="bkGuarantee2Type">Jaminan 2: Pilih Tambahan (Wajib) *</label>
+            <div style="display: flex; gap: 0.5rem;">
+              <select id="bkGuarantee2Type" class="bk-input" style="width: 110px;">
+                <option value="SIM">SIM</option>
+                <option value="STNK">STNK</option>
+                <option value="BPKB">BPKB</option>
+              </select>
+              <input type="text" id="bkGuarantee2Num" class="bk-input" placeholder="Nomor SIM / STNK / BPKB">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bk-summary" id="bkSummaryBox"></div>
+
+      <button class="bk-btn-submit" id="btnSubmitBooking" onclick="submitOnlineBooking()">
+        💬 Pesan &amp; Lanjut ke WhatsApp (Tahan Slot 30 Menit)
+      </button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="booking.js?v=20261127a"></script>
+</body>
+</html>

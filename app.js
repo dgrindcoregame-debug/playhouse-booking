@@ -1,0 +1,5313 @@
+/**
+ * PlayHouseStation Billing & Timer System
+ * Modern PlayStation Rental Management with Audio Alarm Engine & Multi-Device Sync
+ */
+
+// ==========================================
+// 1. DATA STATE & STORAGE
+// ==========================================
+const STORAGE_KEYS = {
+  STATIONS: 'ps_billing_stations',
+  FNB: 'ps_billing_fnb',
+  HISTORY: 'ps_billing_history',
+  SETTINGS: 'ps_billing_settings',
+  DAILY_RENTALS: 'ps_billing_daily_rentals',
+  DAILY_RENTAL_HISTORY: 'ps_billing_daily_history',
+  BOOKINGS: 'ps_billing_bookings'
+};
+
+// ==========================================
+// KONFIGURASI PAKET BILLING & HARIAN
+// ==========================================
+// Paket Billing Khusus (Main di Tempat)
+const SPECIAL_PACKAGES = {
+  PS4: [
+    { name: 'Paket 3 Jam PS4', hours: 3, minutes: 180, price: 25000, badge: '🌟 Hemat 3 Jam', saving: 'Rp 25.000 (Hemat)' },
+    { name: 'Paket 5 Jam PS4', hours: 5, minutes: 300, price: 40000, badge: '🔥 Hemat 5 Jam', saving: 'Rp 40.000 (Hemat)' }
+  ],
+  PS5: [
+    { name: 'Paket 3 Jam PS5', hours: 3, minutes: 180, price: 37000, badge: '🌟 Hemat 3 Jam', saving: 'Rp 37.000 (Hemat)' },
+    { name: 'Paket 5 Jam PS5', hours: 5, minutes: 300, price: 60000, badge: '🔥 Hemat 5 Jam', saving: 'Rp 60.000 (Hemat)' }
+  ]
+};
+
+// Tarif Sewa PS Harian (Bawa Pulang / Rental Luar)
+const DAILY_TARIFFS = {
+  PS4: {
+    name: 'PlayStation 4',
+    dailyRate: 100000,
+    packages: [
+      { days: 1, price: 100000, title: '1 Hari', saving: 'Rp 100.000' },
+      { days: 3, price: 270000, title: '3 Hari', saving: 'Rp 270.000 (Hemat 30rb)' },
+      { days: 7, price: 600000, title: '7 Hari (1 Mgg)', saving: 'Rp 600.000 (Hemat 100rb)' }
+    ]
+  },
+  PS5: {
+    name: 'PlayStation 5',
+    dailyRate: 200000,
+    packages: [
+      { days: 1, price: 200000, title: '1 Hari', saving: 'Rp 200.000' },
+      { days: 3, price: 550000, title: '3 Hari', saving: 'Rp 550.000 (Hemat 50rb)' },
+      { days: 7, price: 1000000, title: '7 Hari (1 Mgg)', saving: 'Rp 1.000.000 (Hemat 400rb)' }
+    ]
+  }
+};
+
+const DEFAULT_SETTINGS = {
+  shopName: 'PlayHouseStation Billing',
+  shopAddress: 'Jl. Pemuda No. 45 (Dekat Kampus)',
+  shopPhone: '0812-3456-7890',
+  receiptFooter: 'Terima kasih atas kunjungannya! Main lagi ya!',
+  alarmTone: 'siren', // 'siren', 'cyber_pulse', 'ps_trophy', 'game_over', 'klaxon_hazard', 'racing_alert', 'tekken_ko', 'digital', 'arcade', 'chime'
+  alarmVolume: 0.85,
+  alarmDurationSeconds: 30, // Durasi alarm bunyi terus selama 30 detik
+  speechAlert: true,
+  warning5Min: true
+};
+
+const DEFAULT_FNB = [
+  { id: 'fnb-1', name: 'Indomie Goreng + Telur', price: 12000, category: 'Makanan', icon: '🍜' },
+  { id: 'fnb-2', name: 'Indomie Kuah Kari Ayam', price: 10000, category: 'Makanan', icon: '🍲' },
+  { id: 'fnb-3', name: 'Es Teh Manis Jumbo', price: 5000, category: 'Minuman', icon: '🥤' },
+  { id: 'fnb-4', name: 'Kopi Hitam / Kopi Susu', price: 6000, category: 'Minuman', icon: '☕' },
+  { id: 'fnb-5', name: 'Air Mineral Dingin 600ml', price: 4000, category: 'Minuman', icon: '🧊' },
+  { id: 'fnb-6', name: 'Kripik / Snack Chiki', price: 4000, category: 'Snack', icon: '🍿' },
+  { id: 'fnb-7', name: 'Extra Stik PS (Single)', price: 3000, category: 'Aksesoris', icon: '🎮' }
+];
+
+const DEFAULT_STATIONS = [
+  { id: 'st-1', name: 'Meja 01 - PS3 Regular', console: 'PS3', hourlyRate: 5000, status: 'available' },
+  { id: 'st-2', name: 'Meja 02 - PS3 Regular', console: 'PS3', hourlyRate: 5000, status: 'available' },
+  { id: 'st-3', name: 'Meja 03 - PS4 Slim', console: 'PS4', hourlyRate: 8000, status: 'available' },
+  { id: 'st-4', name: 'Meja 04 - PS4 Pro', console: 'PS4', hourlyRate: 9000, status: 'available' },
+  { id: 'st-5', name: 'Meja 05 - PS5 Digital', console: 'PS5', hourlyRate: 12000, status: 'available' },
+  { id: 'st-6', name: 'Meja 06 - PS5 Disc VIP', console: 'VIP', hourlyRate: 15000, status: 'available' }
+];
+
+let appState = {
+  stations: [],
+  fnb: [],
+  history: [],
+  settings: {},
+  dailyRentals: [],
+  dailyRentalHistory: [],
+  bookings: [],
+  bookingFilter: 'all',
+  activeFilter: 'all',
+  searchQuery: '',
+  ringingStations: new Set(),
+  serverConnected: false,
+  lastSyncTimestamp: 0
+};
+
+// ==========================================
+// UTILITY FUNCTIONS
+// ==========================================
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// ==========================================
+// SMART TV AUTO-OFF & REMOTE CONTROLLER
+// ==========================================
+async function sendTvCommandDirect(ip, tvType = 'auto', action = 'off', title = null, message = null) {
+  if (!ip) return { status: 'error', error: 'IP TV belum diisi' };
+  try {
+    const payload = { ip, type: tvType, action };
+    if (title) payload.title = title;
+    if (message) payload.message = message;
+    const res = await fetch('/api/tv/control', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      return await res.json();
+    } else {
+      const err = await res.json();
+      return { status: 'error', error: err.error || 'Server error' };
+    }
+  } catch (e) {
+    return { status: 'error', error: 'Gagal terhubung ke server lokal: ' + e.message };
+  }
+}
+
+async function triggerTvNotification5Min(station) {
+  if (!station || !station.tvIp) return;
+  const ip = station.tvIp;
+  const tvType = station.tvType || 'auto';
+  const title = "SISA WAKTU: 5 MENIT LAGI";
+  const message = "Segera Save Game / Tambah Billing";
+
+  console.log(`[Smart TV] Mengirim notifikasi 5 menit ke ${station.name} (${ip})...`);
+  try {
+    const res = await sendTvCommandDirect(ip, tvType, 'notify', title, message);
+    if (res && res.status === 'ok') {
+      console.log(`[Smart TV] Notifikasi 5 menit terkirim ke ${station.name}:`, res);
+    }
+  } catch (err) {
+    console.error(`[Smart TV] Error kirim notifikasi:`, err);
+  }
+}
+
+async function triggerTvPowerOff(station) {
+  if (!station || !station.tvIp || station.tvAutoOff === false) return;
+  if (station.tvTurnedOff) return; // Cegah pemanggilan berulang kali
+
+  station.tvTurnedOff = true;
+  saveStations();
+
+  const ip = station.tvIp;
+  const tvType = station.tvType || 'auto';
+  console.log(`[Smart TV] Mengirim perintah matikan ke ${station.name} (${ip}, ${tvType})...`);
+  showToast(`📺 Mengirim sinyal matikan ke TV ${station.name} (${ip})...`, 'info');
+
+  try {
+    const res = await sendTvCommandDirect(ip, tvType, 'off');
+    if (res && res.status === 'ok') {
+      console.log(`[Smart TV] Berhasil matikan TV ${station.name}:`, res);
+      showToast(`✅ TV ${station.name} (${ip}) berhasil dimatikan otomatis!`, 'success');
+    } else {
+      console.warn(`[Smart TV] Respon matikan TV ${station.name}:`, res);
+      showToast(`⚠️ TV ${station.name} (${ip}): ${res.error || 'Tidak merespons'}`, 'warning');
+    }
+  } catch (err) {
+    console.error(`[Smart TV] Error matikan TV:`, err);
+  }
+}
+
+async function triggerTvPowerOffDirect(stationId) {
+  const station = appState.stations.find(s => s.id === stationId);
+  if (!station) return;
+  if (!station.tvIp) {
+    alert(`Meja ${station.name} belum memiliki IP Smart TV. Silakan klik tombol Edit untuk memasukkan IP TV.`);
+    return;
+  }
+
+  showToast(`📺 Mengirim sinyal matikan ke TV ${station.name} (${station.tvIp})...`, 'info');
+  const res = await sendTvCommandDirect(station.tvIp, station.tvType || 'auto', 'off');
+  if (res && res.status === 'ok') {
+    showToast(`✅ TV ${station.name} berhasil dimatikan!`, 'success');
+  } else {
+    alert(`Gagal mematikan TV ${station.name} (${station.tvIp}):\n${res.error || 'TV tidak merespons'}`);
+  }
+}
+
+function openTvGuideModal() {
+  openModal('modalTvGuide');
+}
+
+async function testModalTvConnection() {
+  const ipInput = document.getElementById('editStationTvIp');
+  const typeSelect = document.getElementById('editStationTvType');
+  const statusEl = document.getElementById('modalTvTestStatus');
+  if (!ipInput || !statusEl) return;
+
+  const ip = ipInput.value.trim();
+  const tvType = typeSelect ? typeSelect.value : 'auto';
+
+  if (!ip) {
+    statusEl.style.display = 'block';
+    statusEl.style.color = '#ef4444';
+    statusEl.innerHTML = '❌ Masukkan IP Address TV terlebih dahulu (misal: <code>192.168.1.50</code>).';
+    return;
+  }
+
+  statusEl.style.display = 'block';
+  statusEl.style.color = '#38bdf8';
+  statusEl.innerHTML = `⏳ Sedang menguji koneksi & mengirim sinyal matikan ke TV (${escapeHtml(ip)})...`;
+
+  const res = await sendTvCommandDirect(ip, tvType, 'off');
+  if (res && res.status === 'ok') {
+    statusEl.style.color = '#22c55e';
+    statusEl.innerHTML = `✅ <b>Berhasil!</b> ${escapeHtml(res.message || 'Sinyal matikan TV berhasil terkirim.')}`;
+  } else {
+    statusEl.style.color = '#ef4444';
+    statusEl.innerHTML = `❌ <b>Gagal:</b> ${escapeHtml(res.error || 'TV tidak merespons.')} <br><small style="color:var(--text-muted);">Pastikan TV menyala, terhubung ke Wi-Fi yang sama, dan opsi remote aktif.</small>`;
+  }
+}
+
+async function testModalTvNotification() {
+  const ipInput = document.getElementById('editStationTvIp');
+  const typeSelect = document.getElementById('editStationTvType');
+  const statusEl = document.getElementById('modalTvTestStatus');
+  if (!ipInput || !statusEl) return;
+
+  const ip = ipInput.value.trim();
+  const tvType = typeSelect ? typeSelect.value : 'auto';
+
+  if (!ip) {
+    statusEl.style.display = 'block';
+    statusEl.style.color = '#ef4444';
+    statusEl.innerHTML = '❌ Masukkan IP Address TV terlebih dahulu.';
+    return;
+  }
+
+  statusEl.style.display = 'block';
+  statusEl.style.color = '#38bdf8';
+  statusEl.innerHTML = `⏳ Mengirim tes notifikasi 5 menit ke layar TV (${escapeHtml(ip)})...`;
+
+  const res = await sendTvCommandDirect(ip, tvType, 'notify', 'SISA WAKTU: 5 MENIT LAGI', 'Segera Save Game / Tambah Billing');
+  if (res && res.status === 'ok') {
+    statusEl.style.color = '#22c55e';
+    statusEl.innerHTML = `✅ <b>Berhasil!</b> Pesan pengingat 5 menit terkirim ke TV: <i>${escapeHtml(res.message)}</i>`;
+  } else {
+    statusEl.style.color = '#f59e0b';
+    statusEl.innerHTML = `ℹ️ <b>Info Notifikasi:</b> ${escapeHtml(res.message || res.error || 'TV merespons.')} <br><small style="color:var(--text-muted);">Untuk Android TV, pasang app "Notifications for Android TV" di TV agar pesan bisa muncul overlay di atas game.</small>`;
+  }
+}
+
+async function scanTvForModal() {
+  const resultsEl = document.getElementById('modalTvScanResults');
+  if (!resultsEl) return;
+
+  resultsEl.style.display = 'block';
+  resultsEl.innerHTML = '⏳ <i>Memindai jaringan Wi-Fi untuk mendeteksi Smart TV... (1-2 detik)</i>';
+
+  try {
+    const res = await fetch('/api/tv/scan');
+    if (res.ok) {
+      const data = await res.json();
+      const devs = data.devices || [];
+      if (devs.length === 0) {
+        resultsEl.innerHTML = `
+          <div style="color: #f59e0b;">
+            ⚠️ Tidak ada Smart TV dengan port remote terbuka yang terdeteksi secara otomatis.<br>
+            <span style="font-size:10px; color:var(--text-muted);">Tips: Pastikan TV menyala & opsi "Wake on LAN / TV On via Wi-Fi" (Toshiba) atau "USB/Network Debugging" (Xiaomi) sudah diaktifkan di TV. Anda juga bisa memasukkan IP secara manual.</span>
+          </div>
+        `;
+      } else {
+        let html = `<strong>🎉 Ditemukan ${devs.length} perangkat Smart TV:</strong><div style="margin-top:4px; display:flex; flex-direction:column; gap:4px;">`;
+        devs.forEach(d => {
+          html += `
+            <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.05); padding:4px 8px; border-radius:4px;">
+              <span>📺 <b>${escapeHtml(d.ip)}</b> - ${escapeHtml(d.label)}</span>
+              <button type="button" class="btn btn-outline btn-sm" style="font-size:10px; padding:2px 6px;" onclick="selectScannedTv('${d.ip}', '${d.type}')">Pilih IP Ini</button>
+            </div>
+          `;
+        });
+        html += `</div>`;
+        resultsEl.innerHTML = html;
+      }
+    } else {
+      resultsEl.innerHTML = '<span style="color:#ef4444;">❌ Gagal menjalankan pemindaian jaringan.</span>';
+    }
+  } catch (e) {
+    resultsEl.innerHTML = `<span style="color:#ef4444;">❌ Error pemindaian: ${escapeHtml(e.message)}</span>`;
+  }
+}
+
+function selectScannedTv(ip, tvType) {
+  const ipInput = document.getElementById('editStationTvIp');
+  const typeSelect = document.getElementById('editStationTvType');
+  if (ipInput) ipInput.value = ip;
+  if (typeSelect && tvType) typeSelect.value = tvType;
+  showToast(`IP TV ${ip} dipilih!`, 'info');
+}
+
+// ==========================================
+// FITUR PAUSE & RESUME BILLING (MATI LISTRIK)
+// ==========================================
+function toggleStationPause(stationId) {
+  const station = appState.stations.find(s => s.id === stationId);
+  if (!station) return;
+  if (station.status === 'available') {
+    alert('Meja ini sedang kosong.');
+    return;
+  }
+
+  const now = Date.now();
+
+  if (station.isPaused) {
+    // RESUME BILLING
+    station.isPaused = false;
+    station.pauseTime = null;
+
+    if (station.mode === 'package') {
+      const remainingMs = (station.pausedRemainingMs != null && station.pausedRemainingMs > 0)
+        ? station.pausedRemainingMs
+        : (station.endTime - now);
+      station.endTime = now + Math.max(0, remainingMs);
+      station.pausedRemainingMs = null;
+    } else {
+      // mode open
+      const elapsedMs = (station.pausedElapsedMs != null && station.pausedElapsedMs >= 0)
+        ? station.pausedElapsedMs
+        : (now - station.startTime);
+      station.startTime = now - elapsedMs;
+      station.pausedElapsedMs = null;
+    }
+
+    saveStations();
+    renderStations();
+    evaluateStations();
+    showToast(`▶️ Waktu billing ${station.name} DILANJUTKAN!`, 'success');
+  } else {
+    // PAUSE BILLING
+    station.isPaused = true;
+    station.pauseTime = now;
+
+    if (station.mode === 'package') {
+      station.pausedRemainingMs = Math.max(0, station.endTime - now);
+    } else {
+      station.pausedElapsedMs = Math.max(0, now - station.startTime);
+    }
+
+    // Jika sedang alarm, matikan bunyi alarm agar tidak bising saat mati lampu
+    if (appState.ringingStations.has(station.id)) {
+      dismissAlarm(station.id);
+    }
+
+    saveStations();
+    renderStations();
+    evaluateStations();
+    showToast(`⏸️ Waktu billing ${station.name} DIJEDA (Pause)!`, 'warning');
+  }
+
+  updateToggleAllPauseButton();
+}
+
+function togglePauseAllActiveStations() {
+  const activeStations = appState.stations.filter(s => s.status !== 'available');
+  if (activeStations.length === 0) {
+    showToast('Tidak ada meja yang sedang aktif saat ini.', 'info');
+    return;
+  }
+
+  // Jika ada setidaknya 1 yang belum di-pause, maka aksinya PAUSE ALL
+  const anyNotPaused = activeStations.some(s => !s.isPaused);
+  const now = Date.now();
+
+  if (anyNotPaused) {
+    // PAUSE SEMUA MEJA AKTIF
+    activeStations.forEach(station => {
+      if (!station.isPaused) {
+        station.isPaused = true;
+        station.pauseTime = now;
+        if (station.mode === 'package') {
+          station.pausedRemainingMs = Math.max(0, station.endTime - now);
+        } else {
+          station.pausedElapsedMs = Math.max(0, now - station.startTime);
+        }
+        if (appState.ringingStations.has(station.id)) {
+          dismissAlarm(station.id);
+        }
+      }
+    });
+    saveStations();
+    renderStations();
+    evaluateStations();
+    showToast(`⏸️ Seluruh meja aktif (${activeStations.length} meja) berhasil DIJEDA (Mati Listrik)!`, 'warning');
+  } else {
+    // RESUME SEMUA MEJA
+    activeStations.forEach(station => {
+      if (station.isPaused) {
+        station.isPaused = false;
+        station.pauseTime = null;
+        if (station.mode === 'package') {
+          const remainingMs = (station.pausedRemainingMs != null && station.pausedRemainingMs > 0)
+            ? station.pausedRemainingMs
+            : (station.endTime - now);
+          station.endTime = now + Math.max(0, remainingMs);
+          station.pausedRemainingMs = null;
+        } else {
+          const elapsedMs = (station.pausedElapsedMs != null && station.pausedElapsedMs >= 0)
+            ? station.pausedElapsedMs
+            : (now - station.startTime);
+          station.startTime = now - elapsedMs;
+          station.pausedElapsedMs = null;
+        }
+      }
+    });
+    saveStations();
+    renderStations();
+    evaluateStations();
+    showToast(`▶️ Seluruh meja aktif (${activeStations.length} meja) DILANJUTKAN kembali!`, 'success');
+  }
+
+  updateToggleAllPauseButton();
+}
+
+function updateToggleAllPauseButton() {
+  const btn = document.getElementById('btnToggleAllPause');
+  if (!btn) return;
+
+  const activeStations = appState.stations.filter(s => s.status !== 'available');
+  if (activeStations.length === 0) {
+    btn.style.display = 'none';
+    return;
+  }
+  btn.style.display = 'inline-flex';
+
+  const anyNotPaused = activeStations.some(s => !s.isPaused);
+  if (anyNotPaused) {
+    btn.innerHTML = '⏸️ Jeda Semua (Mati Listrik)';
+    btn.style.borderColor = '#f59e0b';
+    btn.style.color = '#fbbf24';
+  } else {
+    btn.innerHTML = '▶️ Lanjutkan Semua (Listrik Nyala)';
+    btn.style.borderColor = '#22c55e';
+    btn.style.color = '#4ade80';
+  }
+}
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.isUnlocked = false;
+    this.alarmInterval = null;
+    this.isAlarmPlaying = false;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+      }
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+    this.isUnlocked = true;
+    const banner = document.getElementById('audioAlertBanner');
+    if (banner) banner.classList.add('unlocked');
+  }
+
+  playTone(freq, type = 'sine', duration = 0.2, gain = 0.5) {
+    if (!this.ctx) this.init();
+    if (!this.ctx) return;
+
+    try {
+      const osc = this.ctx.createOscillator();
+      const gainNode = this.ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+
+      const vol = (appState.settings.alarmVolume || 0.8) * gain;
+      gainNode.gain.setValueAtTime(vol, this.ctx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+      osc.connect(gainNode);
+      gainNode.connect(this.ctx.destination);
+
+      osc.start();
+      osc.stop(this.ctx.currentTime + duration);
+    } catch (e) {
+      console.warn('Audio playback error', e);
+    }
+  }
+
+  playChime() {
+    const notes = [
+      { f: 523.25, d: 0.6 }, // C5
+      { f: 659.25, d: 0.6 }, // E5
+      { f: 783.99, d: 0.7 }, // G5
+      { f: 1046.50, d: 1.0 } // C6
+    ];
+    notes.forEach((n, idx) => {
+      setTimeout(() => {
+        this.playTone(n.f, 'sine', n.d, 0.45);
+        this.playTone(n.f * 2, 'triangle', n.d * 0.7, 0.2);
+      }, idx * 160);
+    });
+  }
+
+  playDigitalBeep() {
+    const beeps = [0, 80, 240, 320];
+    beeps.forEach(delay => {
+      setTimeout(() => {
+        this.playTone(2093, 'square', 0.05, 0.45);
+      }, delay);
+    });
+  }
+
+  playRetroArcade() {
+    const freqs = [330, 392, 493, 587, 659, 783, 987, 1174];
+    freqs.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playTone(freq, 'square', 0.07, 0.35);
+      }, idx * 50);
+    });
+  }
+
+  playSiren() {
+    if (!this.ctx) this.init();
+    if (!this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      const vol = (appState.settings.alarmVolume || 0.8) * 0.7;
+
+      const osc1 = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const gainNode = this.ctx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'sawtooth';
+
+      osc1.frequency.setValueAtTime(520, t);
+      osc1.frequency.linearRampToValueAtTime(1020, t + 0.32);
+      osc1.frequency.linearRampToValueAtTime(520, t + 0.65);
+
+      osc2.frequency.setValueAtTime(526, t);
+      osc2.frequency.linearRampToValueAtTime(1032, t + 0.32);
+      osc2.frequency.linearRampToValueAtTime(526, t + 0.65);
+
+      gainNode.gain.setValueAtTime(vol, t);
+      gainNode.gain.setValueAtTime(vol, t + 0.6);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+
+      osc1.connect(gainNode);
+      osc2.connect(gainNode);
+      gainNode.connect(this.ctx.destination);
+
+      osc1.start(t);
+      osc2.start(t);
+      osc1.stop(t + 0.7);
+      osc2.stop(t + 0.7);
+    } catch (e) {
+      console.warn('Siren audio error', e);
+    }
+  }
+
+  playCyberPulse() {
+    if (!this.ctx) this.init();
+    if (!this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      const vol = (appState.settings.alarmVolume || 0.8) * 0.75;
+
+      // Sub Bass Thud
+      const subOsc = this.ctx.createOscillator();
+      const subGain = this.ctx.createGain();
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(180, t);
+      subOsc.frequency.exponentialRampToValueAtTime(45, t + 0.25);
+      subGain.gain.setValueAtTime(vol * 0.9, t);
+      subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      subOsc.connect(subGain);
+      subGain.connect(this.ctx.destination);
+      subOsc.start(t);
+      subOsc.stop(t + 0.3);
+
+      // Sci-Fi resonant sweeps
+      const pulses = [0.08, 0.22, 0.36, 0.50];
+      const freqs = [740, 880, 1175, 1480];
+      pulses.forEach((offset, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freqs[idx], t + offset);
+        osc.frequency.exponentialRampToValueAtTime(freqs[idx] * 1.5, t + offset + 0.1);
+
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(freqs[idx] * 2, t + offset);
+        filter.Q.value = 4;
+
+        gain.gain.setValueAtTime(vol * 0.6, t + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.12);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(t + offset);
+        osc.stop(t + offset + 0.13);
+      });
+    } catch (e) {
+      console.warn('Cyber pulse error', e);
+    }
+  }
+
+  playPSTrophy() {
+    if (!this.ctx) this.init();
+    if (!this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      const vol = (appState.settings.alarmVolume || 0.8) * 0.65;
+
+      const notes = [587.33, 739.99, 880.00, 1174.66, 1479.98];
+      notes.forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const oscHarmonic = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t + i * 0.08);
+
+        oscHarmonic.type = 'triangle';
+        oscHarmonic.frequency.setValueAtTime(freq * 2, t + i * 0.08);
+
+        const noteStart = t + i * 0.08;
+        const dur = (i === notes.length - 1) ? 0.75 : 0.45;
+
+        gain.gain.setValueAtTime(0, noteStart);
+        gain.gain.linearRampToValueAtTime(vol * 0.5, noteStart + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, noteStart + dur);
+
+        osc.connect(gain);
+        oscHarmonic.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(noteStart);
+        oscHarmonic.start(noteStart);
+        osc.stop(noteStart + dur);
+        oscHarmonic.stop(noteStart + dur);
+      });
+    } catch (e) {
+      console.warn('PS Trophy audio error', e);
+    }
+  }
+
+  playGameOver() {
+    if (!this.ctx) this.init();
+    if (!this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      const vol = (appState.settings.alarmVolume || 0.8) * 0.6;
+
+      const seq = [
+        { freq: 415.30, dur: 0.12, del: 0.00 },
+        { freq: 392.00, dur: 0.12, del: 0.14 },
+        { freq: 369.99, dur: 0.12, del: 0.28 },
+        { freq: 329.63, dur: 0.40, del: 0.42 },
+        { freq: 220.00, dur: 0.50, del: 0.70 }
+      ];
+
+      seq.forEach(step => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'square';
+        const startT = t + step.del;
+        osc.frequency.setValueAtTime(step.freq, startT);
+        osc.frequency.exponentialRampToValueAtTime(step.freq * 0.94, startT + step.dur);
+
+        gain.gain.setValueAtTime(vol * 0.5, startT);
+        gain.gain.exponentialRampToValueAtTime(0.001, startT + step.dur);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(startT);
+        osc.stop(startT + step.dur);
+      });
+    } catch (e) {
+      console.warn('Game over audio error', e);
+    }
+  }
+
+  playKlaxonHazard() {
+    if (!this.ctx) this.init();
+    if (!this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      const vol = (appState.settings.alarmVolume || 0.8) * 0.75;
+
+      const bursts = [0.0, 0.22, 0.44];
+      bursts.forEach(offset => {
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc2.type = 'square';
+
+        const startT = t + offset;
+        osc1.frequency.setValueAtTime(440, startT);
+        osc2.frequency.setValueAtTime(554, startT);
+
+        gain.gain.setValueAtTime(vol * 0.6, startT);
+        gain.gain.exponentialRampToValueAtTime(0.001, startT + 0.18);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc1.start(startT);
+        osc2.start(startT);
+        osc1.stop(startT + 0.18);
+        osc2.stop(startT + 0.18);
+      });
+    } catch (e) {
+      console.warn('Klaxon audio error', e);
+    }
+  }
+
+  playRacingAlert() {
+    if (!this.ctx) this.init();
+    if (!this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      const vol = (appState.settings.alarmVolume || 0.8) * 0.7;
+
+      [0.0, 0.18, 0.36].forEach(offset => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(880, t + offset);
+        gain.gain.setValueAtTime(vol * 0.5, t + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.10);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t + offset);
+        osc.stop(t + offset + 0.10);
+      });
+
+      const greenStart = t + 0.54;
+      const oscG1 = this.ctx.createOscillator();
+      const oscG2 = this.ctx.createOscillator();
+      const gainG = this.ctx.createGain();
+
+      oscG1.type = 'sawtooth';
+      oscG2.type = 'square';
+      oscG1.frequency.setValueAtTime(1760, greenStart);
+      oscG2.frequency.setValueAtTime(2200, greenStart);
+
+      gainG.gain.setValueAtTime(vol * 0.7, greenStart);
+      gainG.gain.exponentialRampToValueAtTime(0.001, greenStart + 0.45);
+
+      oscG1.connect(gainG);
+      oscG2.connect(gainG);
+      gainG.connect(this.ctx.destination);
+
+      oscG1.start(greenStart);
+      oscG2.start(greenStart);
+      oscG1.stop(greenStart + 0.45);
+      oscG2.stop(greenStart + 0.45);
+    } catch (e) {
+      console.warn('Racing alert error', e);
+    }
+  }
+
+  playTekkenKO() {
+    if (!this.ctx) this.init();
+    if (!this.ctx) return;
+    try {
+      const t = this.ctx.currentTime;
+      const vol = (appState.settings.alarmVolume || 0.8) * 0.8;
+
+      const kickOsc = this.ctx.createOscillator();
+      const kickGain = this.ctx.createGain();
+      kickOsc.type = 'triangle';
+      kickOsc.frequency.setValueAtTime(240, t);
+      kickOsc.frequency.exponentialRampToValueAtTime(35, t + 0.22);
+      kickGain.gain.setValueAtTime(vol, t);
+      kickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      kickOsc.connect(kickGain);
+      kickGain.connect(this.ctx.destination);
+      kickOsc.start(t);
+      kickOsc.stop(t + 0.25);
+
+      const chordTimes = [0.12, 0.28];
+      chordTimes.forEach((offset, idx) => {
+        const chordT = t + offset;
+        const dur = (idx === 1) ? 0.55 : 0.14;
+        const freqs = (idx === 0) ? [370, 440] : [293.66, 440, 587.33];
+
+        freqs.forEach(f => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f, chordT);
+
+          gain.gain.setValueAtTime(vol * 0.45, chordT);
+          gain.gain.exponentialRampToValueAtTime(0.001, chordT + dur);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(chordT);
+          osc.stop(chordT + dur);
+        });
+      });
+    } catch (e) {
+      console.warn('Tekken KO audio error', e);
+    }
+  }
+
+  triggerVibration() {
+    if ('vibrate' in navigator) {
+      try {
+        navigator.vibrate([400, 200, 400, 200, 800]);
+      } catch (e) {}
+    }
+  }
+
+  playWarning5Min(stationName) {
+    this.playTone(880, 'sine', 0.15, 0.5);
+    setTimeout(() => this.playTone(1174, 'sine', 0.25, 0.5), 200);
+    if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+
+    if (appState.settings.speechAlert && 'speechSynthesis' in window) {
+      const utterance = new SpeechSynthesisUtterance(`Perhatian, ${stationName} tersisa 5 menit.`);
+      utterance.lang = 'id-ID';
+      utterance.rate = 1.0;
+      window.speechSynthesis.speak(utterance);
+    }
+  }
+
+  triggerAlarmSound() {
+    const tone = appState.settings.alarmTone || 'siren';
+    switch (tone) {
+      case 'cyber_pulse':
+        this.playCyberPulse();
+        break;
+      case 'ps_trophy':
+        this.playPSTrophy();
+        break;
+      case 'game_over':
+        this.playGameOver();
+        break;
+      case 'klaxon_hazard':
+        this.playKlaxonHazard();
+        break;
+      case 'racing_alert':
+        this.playRacingAlert();
+        break;
+      case 'tekken_ko':
+        this.playTekkenKO();
+        break;
+      case 'digital':
+        this.playDigitalBeep();
+        break;
+      case 'arcade':
+        this.playRetroArcade();
+        break;
+      case 'chime':
+        this.playChime();
+        break;
+      case 'siren':
+      default:
+        this.playSiren();
+        break;
+    }
+    this.triggerVibration();
+  }
+
+  startAlarmLoop() {
+    if (this.isAlarmPlaying) return;
+    this.isAlarmPlaying = true;
+    this.init();
+
+    this.triggerAlarmSound();
+
+    this.alarmInterval = setInterval(() => {
+      if (appState.ringingStations.size > 0) {
+        this.triggerAlarmSound();
+      } else {
+        this.stopAlarmLoop();
+      }
+    }, 1500);
+  }
+
+  stopAlarmLoop() {
+    if (this.alarmInterval) {
+      clearInterval(this.alarmInterval);
+      this.alarmInterval = null;
+    }
+    this.isAlarmPlaying = false;
+  }
+}
+
+const soundEngine = new SoundEngine();
+
+// ==========================================
+// 3. STORAGE & MULTI-DEVICE SERVER SYNC
+// ==========================================
+async function loadStorage() {
+  // 1. Try local storage first for instant render
+  try {
+    const stations = localStorage.getItem(STORAGE_KEYS.STATIONS);
+    appState.stations = stations ? JSON.parse(stations) : DEFAULT_STATIONS;
+
+    const fnb = localStorage.getItem(STORAGE_KEYS.FNB);
+    appState.fnb = fnb ? JSON.parse(fnb) : DEFAULT_FNB;
+
+    const history = localStorage.getItem(STORAGE_KEYS.HISTORY);
+    appState.history = history ? JSON.parse(history) : [];
+
+    const settings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+    appState.settings = settings ? { ...DEFAULT_SETTINGS, ...JSON.parse(settings) } : DEFAULT_SETTINGS;
+
+    const dailyRentals = localStorage.getItem(STORAGE_KEYS.DAILY_RENTALS);
+    appState.dailyRentals = dailyRentals ? JSON.parse(dailyRentals) : [];
+
+    const dailyHistory = localStorage.getItem(STORAGE_KEYS.DAILY_RENTAL_HISTORY);
+    appState.dailyRentalHistory = dailyHistory ? JSON.parse(dailyHistory) : [];
+  } catch (e) {
+    appState.stations = DEFAULT_STATIONS;
+    appState.fnb = DEFAULT_FNB;
+    appState.history = [];
+    appState.settings = DEFAULT_SETTINGS;
+    appState.dailyRentals = [];
+    appState.dailyRentalHistory = [];
+  }
+
+  // 2. If running on HTTP server (Python), fetch server database
+  if (window.location.protocol.startsWith('http')) {
+    await fetchServerData();
+  }
+}
+
+async function fetchServerData() {
+  if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+    try {
+      const { data: row, error } = await supabaseClient.from('app_store').select('data').eq('id', 'main').single();
+      if (!error && row && row.data && row.data.stations && row.data.stations.length > 0) {
+        const data = row.data;
+        appState.stations = data.stations;
+        appState.fnb = data.fnb || appState.fnb;
+        appState.history = data.history || appState.history;
+        appState.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+        appState.dailyRentals = data.dailyRentals || appState.dailyRentals || [];
+        appState.dailyRentalHistory = data.dailyRentalHistory || appState.dailyRentalHistory || [];
+        appState.bookings = data.bookings || appState.bookings || [];
+        appState.serverConnected = true;
+        updateConnectionBadge(true);
+        saveLocalCopyOnly();
+        renderStations();
+        updateStatsHeader();
+        return;
+      }
+    } catch (e) {}
+  }
+  try {
+    const res = await fetch('/api/data', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.stations && data.stations.length > 0) {
+        appState.stations = data.stations;
+        appState.fnb = data.fnb || appState.fnb;
+        appState.history = data.history || appState.history;
+        appState.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+        appState.dailyRentals = data.dailyRentals || appState.dailyRentals || [];
+        appState.dailyRentalHistory = data.dailyRentalHistory || appState.dailyRentalHistory || [];
+        appState.bookings = data.bookings || appState.bookings || [];
+        appState.serverConnected = true;
+        updateConnectionBadge(true);
+        saveLocalCopyOnly();
+        renderStations();
+        updateStatsHeader();
+      } else {
+        // If server DB is empty, initialize server with current local data
+        syncToServer();
+      }
+    }
+  } catch (e) {
+    appState.serverConnected = false;
+    updateConnectionBadge(false);
+  }
+}
+
+function updateConnectionBadge(isConnected) {
+  const badge = document.getElementById('deviceSyncBadge');
+  if (!badge) return;
+  if (isConnected) {
+    badge.innerHTML = '🟢 Terhubung ke Server (Sinkronisasi Multi-Device)';
+    badge.style.display = 'inline-flex';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function saveLocalCopyOnly() {
+  try {
+    localStorage.setItem(STORAGE_KEYS.STATIONS, JSON.stringify(appState.stations));
+    localStorage.setItem(STORAGE_KEYS.FNB, JSON.stringify(appState.fnb));
+    localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(appState.history));
+    localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(appState.settings));
+    localStorage.setItem(STORAGE_KEYS.DAILY_RENTALS, JSON.stringify(appState.dailyRentals || []));
+    localStorage.setItem(STORAGE_KEYS.DAILY_RENTAL_HISTORY, JSON.stringify(appState.dailyRentalHistory || []));
+    localStorage.setItem(STORAGE_KEYS.BOOKINGS, JSON.stringify(appState.bookings || []));
+  } catch (e) {}
+}
+
+async function syncToServer() {
+  saveLocalCopyOnly();
+  const payload = {
+    updatedAt: Date.now(),
+    stations: appState.stations,
+    fnb: appState.fnb,
+    history: appState.history,
+    settings: appState.settings,
+    dailyRentals: appState.dailyRentals || [],
+    dailyRentalHistory: appState.dailyRentalHistory || [],
+    bookings: appState.bookings || []
+  };
+  if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+    try {
+      const { error } = await supabaseClient.from('app_store').upsert({ id: 'main', data: payload, updated_at: new Date().toISOString() });
+      if (!error) {
+        appState.serverConnected = true;
+        updateConnectionBadge(true);
+        return;
+      }
+    } catch (e) {}
+  }
+  if (window.location.protocol.startsWith('http')) {
+    try {
+      await fetch('/api/data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      appState.serverConnected = true;
+      updateConnectionBadge(true);
+    } catch (e) {
+      appState.serverConnected = false;
+    }
+  }
+}
+
+function saveStations() { syncToServer(); }
+function saveFnb() { syncToServer(); }
+function saveHistory() { syncToServer(); }
+function saveSettings() { syncToServer(); }
+function saveDailyRentals() { syncToServer(); }
+
+// Periodically sync from server to catch updates made on other devices (e.g. Android phone or PC)
+function startServerPolling() {
+  if (!window.location.protocol.startsWith('http')) return;
+  setInterval(async () => {
+    try {
+      const res = await fetch('/api/data', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.updatedAt && data.updatedAt > (appState.lastSyncTimestamp || 0)) {
+          // If server has newer data, update stations
+          appState.lastSyncTimestamp = data.updatedAt;
+          appState.stations = data.stations || appState.stations;
+          appState.fnb = data.fnb || appState.fnb;
+          appState.history = data.history || appState.history;
+          saveLocalCopyOnly();
+          renderStations();
+          updateStatsHeader();
+        }
+      }
+    } catch (e) {}
+  }, 2500);
+}
+
+// Format Currency Rupiah
+function formatRp(num) {
+  if (isNaN(num)) return 'Rp 0';
+  return 'Rp ' + Math.round(num).toLocaleString('id-ID');
+}
+
+// Format Time HH:MM:SS
+function formatDuration(ms) {
+  if (ms <= 0) return '00:00:00';
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function formatClock(date) {
+  const d = new Date(date);
+  return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatDate(date) {
+  const d = new Date(date);
+  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+// ==========================================
+// 4. TIMER & REALTIME ENGINE
+// ==========================================
+function startTimerLoop() {
+  setInterval(() => {
+    updateClock();
+    evaluateStations();
+  }, 1000);
+}
+
+function updateClock() {
+  const clockEl = document.getElementById('liveClock');
+  if (clockEl) {
+    const now = new Date();
+    clockEl.textContent = now.toLocaleDateString('id-ID', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    }) + ' ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+}
+
+function evaluateStations() {
+  const now = Date.now();
+  let hasAlarmRinging = false;
+  let stateModified = false;
+
+  appState.stations.forEach(station => {
+    // Jika meja sedang di-pause, lewati pemrosesan pengurangan waktu/alarm
+    if (station.isPaused) {
+      return;
+    }
+
+    if (station.status === 'active' || station.status === 'warning' || station.status === 'ended') {
+      if (station.mode === 'package') {
+        const remaining = station.endTime - now;
+
+        if (remaining <= 0) {
+          if (station.status !== 'ended') {
+            station.status = 'ended';
+            station.warned5Min = true;
+            station.alarmStartTime = now; // Catat waktu awal mulai alarm berbunyi
+            stateModified = true;
+
+            // SMART TV AUTO-OFF: Matikan TV secara otomatis saat waktu habis
+            triggerTvPowerOff(station);
+
+            if (appState.settings.speechAlert && 'speechSynthesis' in window) {
+              const utterance = new SpeechSynthesisUtterance(`Waktu ${station.name} telah habis!`);
+              utterance.lang = 'id-ID';
+              window.speechSynthesis.speak(utterance);
+            }
+          }
+
+          if (!station.alarmStartTime) {
+            station.alarmStartTime = now;
+          }
+
+          const alarmDurationMs = (appState.settings.alarmDurationSeconds || 30) * 1000;
+          const elapsedAlarm = now - station.alarmStartTime;
+
+          if (!station.alarmDismissed) {
+            if (elapsedAlarm < alarmDurationMs) {
+              // Alarm berbunyi terus selama 30 detik
+              appState.ringingStations.add(station.id);
+              hasAlarmRinging = true;
+              station.alarmRemainingSec = Math.ceil((alarmDurationMs - elapsedAlarm) / 1000);
+            } else {
+              // Lewat 30 detik: suara otomatis berhenti, status meja tetap ended/merah
+              appState.ringingStations.delete(station.id);
+              station.alarmRemainingSec = 0;
+              station.alarmSoundTimeout = true;
+            }
+          }
+        } else if (remaining <= 5 * 60 * 1000) {
+          if (!station.warned5Min) {
+            station.warned5Min = true;
+            stateModified = true;
+            // Kirim notifikasi pengingat ke layar Smart TV
+            triggerTvNotification5Min(station);
+            if (appState.settings.warning5Min) {
+              soundEngine.playWarning5Min(station.name);
+              showToast(`Peringatan: ${station.name} sisa waktu < 5 menit!`, 'warning');
+            }
+          }
+          if (station.status !== 'warning') {
+            station.status = 'warning';
+            stateModified = true;
+          }
+        } else {
+          if (station.status !== 'active') {
+            station.status = 'active';
+            stateModified = true;
+          }
+        }
+      }
+    }
+  });
+
+  if (hasAlarmRinging) {
+    soundEngine.startAlarmLoop();
+    updateMasterAlarmBanner();
+  } else {
+    soundEngine.stopAlarmLoop();
+    updateMasterAlarmBanner();
+  }
+
+  if (stateModified) {
+    saveStations();
+  }
+
+  renderActiveTimers();
+  updateStatsHeader();
+}
+
+function updateMasterAlarmBanner() {
+  const banner = document.getElementById('masterAlarmBanner');
+  const countEl = document.getElementById('alarmCountText');
+  if (!banner || !countEl) return;
+
+  if (appState.ringingStations.size > 0) {
+    banner.style.display = 'flex';
+    const names = [];
+    let maxSec = 30;
+    appState.ringingStations.forEach(id => {
+      const st = appState.stations.find(s => s.id === id);
+      if (st) {
+        names.push(st.name);
+        if (st.alarmRemainingSec) maxSec = Math.max(maxSec, st.alarmRemainingSec);
+      }
+    });
+    countEl.textContent = `WAKTU HABIS (${names.join(', ')}) - Alarm bunyi (${maxSec}s)...`;
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+function dismissAlarm(stationId) {
+  const st = appState.stations.find(s => s.id === stationId);
+  if (st) {
+    st.alarmDismissed = true;
+    appState.ringingStations.delete(stationId);
+    saveStations();
+    renderStations();
+    evaluateStations();
+    showToast(`Alarm untuk ${st.name} dimatikan.`, 'info');
+  }
+}
+
+function dismissAllAlarms() {
+  appState.ringingStations.forEach(id => {
+    const st = appState.stations.find(s => s.id === id);
+    if (st) st.alarmDismissed = true;
+  });
+  appState.ringingStations.clear();
+  soundEngine.stopAlarmLoop();
+  saveStations();
+  renderStations();
+  evaluateStations();
+  showToast('Semua alarm telah dimatikan.', 'info');
+}
+
+// ==========================================
+// 5. RENDERING FUNCTIONS
+// ==========================================
+function getActiveDailyRentalForStation(station) {
+  if (!station) return null;
+  const activeRentals = (appState.dailyRentals || []).filter(r => r.status === 'active');
+  const unitLabel = typeof getBookingUnitLabel === 'function' ? getBookingUnitLabel(station) : '';
+  const stNameLower = (station.name || '').toLowerCase();
+  return activeRentals.find(r => {
+    const rUnit = (r.unitName || '').toLowerCase();
+    if (unitLabel && rUnit === unitLabel.toLowerCase()) return true;
+    if (station.id === 'st-1' && rUnit.includes('digital')) return true;
+    if (station.id === 'st-ps5-disc' && rUnit.includes('disc')) return true;
+    if (stNameLower && rUnit.includes(stNameLower)) return true;
+    return false;
+  }) || null;
+}
+
+function renderStations() {
+  const container = document.getElementById('stationsContainer');
+  if (!container) return;
+
+  let filtered = appState.stations.filter(station => {
+    if (appState.activeFilter === 'available') return station.status === 'available';
+    if (appState.activeFilter === 'active') return station.status === 'active' || station.status === 'warning' || station.status === 'ended';
+    if (appState.activeFilter === 'ps3') return station.console.toUpperCase().includes('PS3');
+    if (appState.activeFilter === 'ps4') return station.console.toUpperCase().includes('PS4');
+    if (appState.activeFilter === 'ps5') return station.console.toUpperCase().includes('PS5');
+    if (appState.activeFilter === 'vip') return station.console.toUpperCase().includes('VIP');
+    return true;
+  });
+
+  if (appState.searchQuery.trim()) {
+    const q = appState.searchQuery.toLowerCase();
+    filtered = filtered.filter(s => s.name.toLowerCase().includes(q) || (s.customerName && s.customerName.toLowerCase().includes(q)));
+  }
+
+  if (filtered.length === 0) {
+    container.innerHTML = `
+      <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; background: var(--bg-card); border-radius: 12px; border: 1px dashed var(--border-color);">
+        <p style="font-size: 1.1rem; color: var(--text-muted); margin-bottom: 0.5rem;">Tidak ada meja yang sesuai kriteria.</p>
+        <button class="btn btn-outline btn-sm" onclick="resetFilters()">Reset Filter</button>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = filtered.map(station => {
+    const isAvailable = station.status === 'available';
+    const isActive = station.status === 'active';
+    const isWarning = station.status === 'warning';
+    const isEnded = station.status === 'ended';
+    const isRinging = appState.ringingStations.has(station.id);
+    const activeDaily = isAvailable ? getActiveDailyRentalForStation(station) : null;
+
+    let badgeClass = 'console-ps4';
+    const cUpper = (station.console || '').toUpperCase();
+    if (cUpper.includes('PS3')) badgeClass = 'console-ps3';
+    else if (cUpper.includes('PS5')) badgeClass = 'console-ps5';
+    else if (cUpper.includes('VIP')) badgeClass = 'console-vip';
+    else if (!cUpper.includes('PS4')) badgeClass = 'console-other';
+
+    let statusBadge = '<span class="station-status-badge badge-available">🟢 KOSONG</span>';
+    let cardStatusClass = 'status-available';
+
+    if (activeDaily) {
+      statusBadge = '<span class="station-status-badge badge-ended" style="background:rgba(239,68,68,0.2); color:#f87171;">🛵 DIBAWA PULANG</span>';
+      cardStatusClass = 'status-ended';
+    } else if (station.isPaused) {
+      statusBadge = '<span class="station-status-badge badge-warning" style="background:#f59e0b; color:#000; font-weight:700;">⏸️ DIJEDA (PAUSE)</span>';
+      cardStatusClass = 'status-warning';
+    } else if (isActive) {
+      statusBadge = '<span class="station-status-badge badge-active">🔵 MAIN</span>';
+      cardStatusClass = 'status-active';
+    } else if (isWarning) {
+      statusBadge = '<span class="station-status-badge badge-warning">🟡 SISA &lt; 5 MENIT</span>';
+      cardStatusClass = 'status-warning';
+    } else if (isEnded) {
+      statusBadge = '<span class="station-status-badge badge-ended">🔴 WAKTU HABIS</span>';
+      cardStatusClass = 'status-ended';
+    }
+
+    const fnbCount = (station.orders || []).reduce((sum, item) => sum + item.qty, 0);
+    const fnbTotal = (station.orders || []).reduce((sum, item) => sum + (item.price * item.qty), 0);
+
+    return `
+      <div class="station-card ${cardStatusClass}" id="card-${station.id}">
+        <div class="station-header">
+          <div class="station-identity">
+            <span class="station-badge-console ${badgeClass}">${station.console}</span>
+            <span class="station-name">${station.name}</span>
+          </div>
+          <div>${statusBadge}</div>
+        </div>
+
+        <div class="station-body">
+          <div class="rate-info">
+            <span>Tarif Rental:</span>
+            <span class="rate-amount">${formatRp(station.hourlyRate)} / jam</span>
+          </div>
+
+          ${isRinging ? `
+            <div class="card-alarm-banner">
+              <span>🔔 WAKTU HABIS (${station.alarmRemainingSec || 30}s)</span>
+              <button class="btn btn-sm btn-secondary" onclick="dismissAlarm('${station.id}')" title="Hentikan bunyi alarm">Mute</button>
+            </div>
+          ` : (isEnded ? `
+            <div class="card-alarm-banner" style="background: #991b1b; animation: none;">
+              <span>⚠️ WAKTU HABIS (Alarm Selesai)</span>
+              <button class="btn btn-sm btn-secondary" onclick="openCheckoutModal('${station.id}')">Bayar</button>
+            </div>
+          ` : '')}
+
+          <div class="timer-container">
+            <div class="timer-label" id="timer-label-${station.id}">
+              ${isAvailable ? 'STATUS' : (station.mode === 'open' ? 'DURASI BERJALAN (OPEN PLAY)' : 'SISA WAKTU')}
+            </div>
+            <div class="timer-clock" id="timer-${station.id}">
+              ${isAvailable ? 'READY' : '--:--:--'}
+            </div>
+            <div class="timer-progress-wrap">
+              <div class="timer-progress-bar" id="progress-${station.id}"></div>
+            </div>
+          </div>
+
+          ${!isAvailable ? `
+            <div class="session-meta">
+              <div class="session-meta-item">
+                <span>Pelanggan:</span>
+                <strong>${station.customerName || 'Tamu Umum'}</strong>
+              </div>
+              <div class="session-meta-item">
+                <span>Mulai:</span>
+                <strong>${formatClock(station.startTime)}</strong>
+              </div>
+              <div class="session-meta-item">
+                <span>Mode:</span>
+                <strong>${station.mode === 'open' ? 'Bebas (Open)' : (station.packageName ? `<span style="color:#fbbf24;">⭐️ ${station.packageName}</span>` : (station.durationMinutes + ' Menit'))}</strong>
+              </div>
+              <div class="session-meta-item">
+                <span>Selesai:</span>
+                <strong>${station.mode === 'open' ? 'Menunggu Stop' : formatClock(station.endTime)}</strong>
+              </div>
+            </div>
+
+            ${fnbCount > 0 ? `
+              <div class="fnb-badge">
+                <span>🍿 ${fnbCount} Pesanan (${formatRp(fnbTotal)})</span>
+              </div>
+            ` : ''}
+          ` : ''}
+
+          ${station.tvIp ? `
+            <div style="margin-top: 6px; padding: 4px 8px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 6px; display: flex; align-items: center; justify-content: space-between; font-size: 0.75rem;">
+              <span style="color: #38bdf8; display:flex; align-items:center; gap:4px;">
+                📺 <b>TV:</b> ${escapeHtml(station.tvIp)} <small style="color:var(--text-muted);">(${station.tvType === 'vidaa' ? 'Toshiba' : (station.tvType === 'android' ? 'Xiaomi' : 'Auto')})</small>
+              </span>
+              <button class="btn btn-outline btn-sm" style="font-size: 10px; padding: 2px 6px; line-height: 1.2; border-color: rgba(56,189,248,0.4); color: #38bdf8;" onclick="triggerTvPowerOffDirect('${station.id}')" title="Kirim sinyal matikan TV sekarang">
+                Matikan TV
+              </button>
+            </div>
+          ` : ''}
+
+          <div class="station-actions">
+            ${activeDaily ? `
+              <div style="width:100%; font-size:0.78rem; color:#fca5a5; margin-bottom:4px; text-align:center;">
+                Disewa oleh <b>${escapeHtml(activeDaily.customerName)}</b> (s/d ${formatDate(activeDaily.dueDate)})
+              </div>
+              <button class="btn btn-secondary" disabled style="opacity:0.55; cursor:not-allowed; width:100%;">
+                🔒 Sedang Disewa Harian
+              </button>
+            ` : (isAvailable ? `
+              <button class="btn btn-primary" onclick="openStartModal('${station.id}')">
+                🎮 Mulai Rental
+              </button>
+            ` : `
+              <button class="btn btn-sm ${station.isPaused ? 'btn-success' : 'btn-warning'}" onclick="toggleStationPause('${station.id}')" title="${station.isPaused ? 'Lanjutkan billing (Listrik nyala)' : 'Jeda billing sementara (Mati listrik)'}" style="${station.isPaused ? 'background:#16a34a; font-weight:700;' : 'background:#d97706; font-weight:700;'}">
+                ${station.isPaused ? '▶️ Lanjut' : '⏸️ Jeda'}
+              </button>
+              ${station.mode === 'package' ? `
+                <button class="btn btn-warning btn-sm" onclick="openTimeAdjustModal('${station.id}', 'add')" title="Tambah Waktu Bermain">
+                  ⏱️ + Waktu
+                </button>
+                <button class="btn btn-secondary btn-sm" onclick="openTimeAdjustModal('${station.id}', 'reduce')" title="Kurangi Waktu Bermain" style="background: #334155; color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4);">
+                  ➖ Kurang
+                </button>
+              ` : ''}
+              <button class="btn btn-secondary btn-sm" onclick="openOrderModal('${station.id}')" title="Pesan Snack/Stik">
+                🍿 Pesan
+              </button>
+              <button class="btn btn-outline btn-sm" onclick="openTransferModal('${station.id}')" title="Pindah Meja">
+                🔄 Pindah
+              </button>
+              <button class="btn btn-danger btn-sm" onclick="openCheckoutModal('${station.id}')" title="Selesai & Bayar">
+                💵 Selesai
+              </button>
+            `)}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  renderActiveTimers();
+}
+
+function renderActiveTimers() {
+  const now = Date.now();
+  appState.stations.forEach(station => {
+    const timerEl = document.getElementById(`timer-${station.id}`);
+    const progressEl = document.getElementById(`progress-${station.id}`);
+    if (!timerEl) return;
+
+    if (station.status === 'available') {
+      timerEl.textContent = 'READY';
+      if (progressEl) progressEl.style.width = '0%';
+      return;
+    }
+
+    if (station.isPaused) {
+      if (station.mode === 'open') {
+        const elapsed = (station.pausedElapsedMs != null) ? station.pausedElapsedMs : Math.max(0, now - station.startTime);
+        timerEl.textContent = `⏸ ${formatDuration(elapsed)}`;
+        if (progressEl) progressEl.style.width = '100%';
+      } else {
+        const remaining = (station.pausedRemainingMs != null) ? station.pausedRemainingMs : Math.max(0, station.endTime - now);
+        timerEl.textContent = `⏸ ${formatDuration(remaining)}`;
+        if (progressEl) {
+          const totalDurationMs = station.durationMinutes * 60 * 1000;
+          const elapsed = totalDurationMs - remaining;
+          const pct = Math.min(100, Math.max(0, (elapsed / totalDurationMs) * 100));
+          progressEl.style.width = `${pct}%`;
+        }
+      }
+      return;
+    }
+
+    if (station.mode === 'open') {
+      const elapsed = Math.max(0, now - station.startTime);
+      timerEl.textContent = formatDuration(elapsed);
+      if (progressEl) progressEl.style.width = '100%';
+      return;
+    }
+
+    const totalDurationMs = station.durationMinutes * 60 * 1000;
+    const remaining = station.endTime - now;
+
+    if (remaining <= 0) {
+      timerEl.textContent = '00:00:00';
+      if (progressEl) progressEl.style.width = '100%';
+    } else {
+      timerEl.textContent = formatDuration(remaining);
+      if (progressEl) {
+        const elapsed = totalDurationMs - remaining;
+        const pct = Math.min(100, Math.max(0, (elapsed / totalDurationMs) * 100));
+        progressEl.style.width = `${pct}%`;
+      }
+    }
+  });
+}
+
+function updateStatsHeader() {
+  const activeCount = appState.stations.filter(s => s.status !== 'available').length;
+  const availableCount = appState.stations.filter(s => s.status === 'available').length;
+
+  const todayStr = new Date().toDateString();
+  const todayTx = appState.history.filter(h => new Date(h.date).toDateString() === todayStr);
+  const todayRevenue = todayTx.reduce((sum, h) => sum + (h.totalAmount || 0), 0);
+
+  const elActive = document.getElementById('statActiveUnits');
+  const elAvail = document.getElementById('statAvailUnits');
+  const elRev = document.getElementById('statTodayRevenue');
+  const elTx = document.getElementById('statTotalTx');
+
+  if (elActive) elActive.textContent = activeCount;
+  if (elAvail) elAvail.textContent = availableCount;
+  if (elRev) elRev.textContent = formatRp(todayRevenue);
+  if (elTx) elTx.textContent = todayTx.length;
+}
+
+// ==========================================
+// 6. MODALS LOGIC
+// ==========================================
+function openModal(modalId) {
+  soundEngine.init();
+  const modal = document.getElementById(modalId);
+  if (modal) modal.classList.add('active');
+}
+
+function closeModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (modal) modal.classList.remove('active');
+}
+
+// ------------------------------------------
+// MODAL: START RENTAL
+// ------------------------------------------
+let startModalStationId = null;
+let selectedDurationMinutes = 60;
+let selectedRentalMode = 'package';
+let selectedSpecialPackage = null;
+
+function openStartModal(stationId) {
+  startModalStationId = stationId;
+  const station = appState.stations.find(s => s.id === stationId);
+  if (!station) return;
+
+  document.getElementById('startStationTitle').textContent = `Mulai Rental - ${station.name} (${station.console || 'PS'})`;
+  document.getElementById('startCustomerName').value = '';
+  document.getElementById('startCustomMinutes').value = '';
+
+  selectedSpecialPackage = null;
+
+  // Cek konsol PS4 atau PS5 untuk menampilkan promo paket khusus
+  const consoleStr = (station.console || station.name || '').toUpperCase();
+  const pkgContainer = document.getElementById('specialPackageContainer');
+  const pkgList = document.getElementById('specialPackageList');
+  const pkgHeading = document.getElementById('specialPackageHeading');
+
+  let pkgs = null;
+  if (consoleStr.includes('PS4')) {
+    pkgs = SPECIAL_PACKAGES.PS4;
+    if (pkgHeading) pkgHeading.textContent = '🎁 Paket Hemat Khusus PS4';
+  } else if (consoleStr.includes('PS5')) {
+    pkgs = SPECIAL_PACKAGES.PS5;
+    if (pkgHeading) pkgHeading.textContent = '🎁 Paket Hemat Khusus PS5';
+  }
+
+  if (pkgs && pkgs.length > 0 && pkgContainer && pkgList) {
+    pkgList.innerHTML = pkgs.map((p, idx) => `
+      <div class="special-pkg-card" id="specialPkgCard_${idx}" onclick="selectSpecialPackage(${p.minutes}, ${p.price}, '${p.name}', ${idx})">
+        <span class="special-pkg-badge">${p.badge}</span>
+        <div class="special-pkg-title">${p.name}</div>
+        <div class="special-pkg-price">${formatRp(p.price)}</div>
+        <div class="special-pkg-saving">${p.saving}</div>
+      </div>
+    `).join('');
+    pkgContainer.style.display = 'block';
+  } else if (pkgContainer) {
+    pkgContainer.style.display = 'none';
+  }
+
+  setRentalMode('package');
+  selectDurationPreset(60);
+
+  updateStartRentalSummary();
+  openModal('modalStartRental');
+}
+
+function selectSpecialPackage(minutes, price, name, idx) {
+  selectedDurationMinutes = minutes;
+  selectedSpecialPackage = { minutes, price, name };
+
+  document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.special-pkg-card').forEach((c, i) => {
+    c.classList.toggle('selected', i === idx);
+  });
+  document.getElementById('startCustomMinutes').value = '';
+
+  updateStartRentalSummary();
+}
+
+function setRentalMode(mode) {
+  selectedRentalMode = mode;
+  document.querySelectorAll('.mode-card').forEach(el => {
+    el.classList.toggle('selected', el.dataset.mode === mode);
+  });
+
+  const durationBlock = document.getElementById('packageDurationGroup');
+  if (durationBlock) {
+    durationBlock.style.display = mode === 'package' ? 'block' : 'none';
+  }
+  updateStartRentalSummary();
+}
+
+function selectDurationPreset(minutes) {
+  selectedDurationMinutes = minutes;
+  selectedSpecialPackage = null;
+  document.querySelectorAll('.special-pkg-card').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.classList.toggle('active', parseInt(btn.dataset.min, 10) === minutes);
+  });
+  document.getElementById('startCustomMinutes').value = '';
+  updateStartRentalSummary();
+}
+
+function handleCustomDurationInput(val) {
+  const num = parseInt(val, 10);
+  if (!isNaN(num) && num > 0) {
+    selectedDurationMinutes = num;
+    selectedSpecialPackage = null;
+    document.querySelectorAll('.special-pkg-card').forEach(c => c.classList.remove('selected'));
+    document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+    updateStartRentalSummary();
+  }
+}
+
+function updateStartRentalSummary() {
+  const station = appState.stations.find(s => s.id === startModalStationId);
+  if (!station) return;
+
+  const summaryEl = document.getElementById('startRentalSummary');
+  if (!summaryEl) return;
+
+  if (selectedRentalMode === 'open') {
+    summaryEl.innerHTML = `
+      <div style="background: rgba(15, 23, 42, 0.4); padding: 0.75rem; border-radius: 8px;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+          <span>Mode:</span> <strong>Main Bebas (Open Play)</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between;">
+          <span>Tarif per jam:</span> <strong>${formatRp(station.hourlyRate)}</strong>
+        </div>
+        <small style="color: var(--text-muted); display: block; margin-top: 0.25rem;">Biaya akan dihitung otomatis sesuai durasi pemakaian saat selesai.</small>
+      </div>
+    `;
+  } else {
+    const hours = (selectedDurationMinutes / 60).toFixed(1);
+    const estCost = selectedSpecialPackage ? selectedSpecialPackage.price : Math.round((selectedDurationMinutes / 60) * station.hourlyRate);
+    const now = Date.now();
+    const estEnd = new Date(now + selectedDurationMinutes * 60 * 1000);
+
+    const packageNotice = selectedSpecialPackage 
+      ? `<span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); margin-left: 0.4rem;">⭐️ ${selectedSpecialPackage.name}</span>`
+      : '';
+
+    summaryEl.innerHTML = `
+      <div style="background: rgba(15, 23, 42, 0.4); padding: 0.75rem; border-radius: 8px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+          <span>Durasi:</span> <strong>${selectedDurationMinutes} Menit (${hours} Jam) ${packageNotice}</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+          <span>Perkiraan Selesai:</span> <strong>${formatClock(estEnd)}</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; color: #38bdf8; font-weight: 700;">
+          <span>Biaya Rental:</span> <strong>${formatRp(estCost)}</strong>
+        </div>
+      </div>
+    `;
+  }
+}
+
+function confirmStartRental() {
+  const station = appState.stations.find(s => s.id === startModalStationId);
+  if (!station) return;
+
+  const customerName = document.getElementById('startCustomerName').value.trim() || 'Tamu';
+  const now = Date.now();
+
+  station.customerName = customerName;
+  station.mode = selectedRentalMode;
+  station.startTime = now;
+  station.status = 'active';
+  station.orders = [];
+  station.alarmDismissed = false;
+  station.warned5Min = false;
+  station.isPaused = false;
+  station.pauseTime = null;
+  station.pausedRemainingMs = null;
+  station.pausedElapsedMs = null;
+  station.tvTurnedOff = false; // Reset status TV agar bisa mati otomatis lagi saat sesi baru habis
+
+  if (selectedRentalMode === 'package') {
+    station.durationMinutes = selectedDurationMinutes;
+    station.endTime = now + (selectedDurationMinutes * 60 * 1000);
+    if (selectedSpecialPackage) {
+      station.packageName = selectedSpecialPackage.name;
+      station.lockedRentalFee = selectedSpecialPackage.price;
+    } else {
+      station.packageName = null;
+      station.lockedRentalFee = null;
+    }
+  } else {
+    station.durationMinutes = 0;
+    station.endTime = null;
+    station.packageName = null;
+    station.lockedRentalFee = null;
+  }
+
+  saveStations();
+  closeModal('modalStartRental');
+  renderStations();
+  showToast(`Rental ${station.name} dimulai: ${selectedSpecialPackage ? selectedSpecialPackage.name : (selectedDurationMinutes + 'm')} (${customerName})!`, 'success');
+}
+
+// ------------------------------------------
+// MODAL: ATUR WAKTU (TAMBAH & KURANGI WAKTU)
+// ------------------------------------------
+let timeAdjustStationId = null;
+let currentTimeAdjustMode = 'add'; // 'add' or 'reduce'
+
+function openTimeAdjustModal(stationId, mode = 'add') {
+  timeAdjustStationId = stationId;
+  const station = appState.stations.find(s => s.id === stationId);
+  if (!station) return;
+
+  document.getElementById('timeAdjustTitle').textContent = `Atur Waktu - ${station.name}`;
+  document.getElementById('addTimeCustomMinutes').value = '';
+  document.getElementById('reduceTimeCustomMinutes').value = '';
+
+  switchTimeAdjustMode(mode);
+  openModal('modalTimeAdjust');
+}
+
+// Backward compatibility alias
+function openAddTimeModal(stationId) {
+  openTimeAdjustModal(stationId, 'add');
+}
+
+function switchTimeAdjustMode(mode) {
+  currentTimeAdjustMode = mode;
+  const btnAdd = document.getElementById('btnTabAddTime');
+  const btnReduce = document.getElementById('btnTabReduceTime');
+  const secAdd = document.getElementById('sectionAddTime');
+  const secReduce = document.getElementById('sectionReduceTime');
+
+  if (mode === 'add') {
+    btnAdd.className = 'btn btn-sm btn-primary';
+    btnReduce.className = 'btn btn-sm btn-outline';
+    secAdd.style.display = 'flex';
+    secReduce.style.display = 'none';
+  } else {
+    btnAdd.className = 'btn btn-sm btn-outline';
+    btnReduce.className = 'btn btn-sm btn-danger';
+    secAdd.style.display = 'none';
+    secReduce.style.display = 'flex';
+  }
+}
+
+// addTimeToStation: tambah waktu + tambah biaya (untuk tombol preset)
+function addTimeToStation(minutes, skipFeeUpdate) {
+  const station = appState.stations.find(s => s.id === timeAdjustStationId);
+  if (!station) return;
+
+  const now = Date.now();
+  if (station.endTime < now) {
+    station.endTime = now + (minutes * 60 * 1000);
+  } else {
+    station.endTime += (minutes * 60 * 1000);
+  }
+
+  station.durationMinutes += minutes;
+  station.status = 'active';
+  station.alarmDismissed = false;
+  station.warned5Min = false;
+  station.alarmStartTime = null;
+  station.tvTurnedOff = false; // Reset status TV agar bisa mati lagi saat waktu baru habis
+  if (station.isPaused) {
+    station.pausedRemainingMs = (station.pausedRemainingMs || 0) + (minutes * 60 * 1000);
+  }
+  appState.ringingStations.delete(station.id);
+
+  // Jika skipFeeUpdate = true (custom menit), kunci biaya agar tidak berubah saat checkout
+  if (skipFeeUpdate) {
+    if (station.lockedRentalFee == null) {
+      // Belum pernah dikunci — kunci sekarang pakai biaya SEBELUM menit ini ditambah
+      const minutesBeforeAdd = station.durationMinutes - minutes;
+      station.lockedRentalFee = Math.round((minutesBeforeAdd / 60) * station.hourlyRate);
+    }
+    // Sudah dikunci sebelumnya → pertahankan (tidak timpa)
+  } else {
+    // Tombol preset → jika sebelumnya pakai paket/lockedRentalFee, tambahkan biaya waktu tambahannya saja
+    if (station.lockedRentalFee != null) {
+      station.lockedRentalFee += Math.round((minutes / 60) * station.hourlyRate);
+    }
+  }
+
+  saveStations();
+  closeModal('modalTimeAdjust');
+  renderStations();
+  evaluateStations();
+  showToast(`+${minutes} menit untuk ${station.name}${skipFeeUpdate ? ' (biaya tidak berubah)' : ''}!`, 'success');
+}
+
+// reduceTimeFromStation: kurang waktu + boleh tanpa ubah biaya (skipFeeUpdate)
+function reduceTimeFromStation(minutes, skipFeeUpdate) {
+  const station = appState.stations.find(s => s.id === timeAdjustStationId);
+  if (!station) return;
+
+  if (station.mode !== 'package') {
+    alert('Pengurangan waktu hanya dapat dilakukan pada Mode Paket.');
+    return;
+  }
+
+  const now = Date.now();
+  const currentRemainingMs = station.endTime - now;
+  const reduceMs = minutes * 60 * 1000;
+
+  // Sebelum kurangi, simpan biaya saat ini jika skipFeeUpdate
+  if (skipFeeUpdate) {
+    if (station.lockedRentalFee == null) {
+      // Belum pernah dikunci — kunci sekarang pakai biaya sebelum pengurangan
+      station.lockedRentalFee = Math.round((station.durationMinutes / 60) * station.hourlyRate);
+    }
+    // Sudah dikunci sebelumnya → pertahankan (tidak timpa)
+  } else {
+    // Tombol preset → jika sebelumnya pakai paket/lockedRentalFee, tambahkan biaya waktu tambahannya saja
+    if (station.lockedRentalFee != null) {
+      station.lockedRentalFee += Math.round((minutes / 60) * station.hourlyRate);
+    }
+  }
+
+  if (currentRemainingMs <= reduceMs) {
+    station.endTime = now;
+    station.durationMinutes = Math.max(1, station.durationMinutes - Math.ceil(currentRemainingMs / 60000));
+    station.status = 'ended';
+    station.alarmStartTime = now;
+    station.alarmDismissed = false;
+    station.warned5Min = true;
+    appState.ringingStations.add(station.id);
+    showToast(`Waktu ${station.name} dikurangi ${minutes} menit dan telah HABIS!`, 'warning');
+  } else {
+    station.endTime -= reduceMs;
+    station.durationMinutes = Math.max(1, station.durationMinutes - minutes);
+    showToast(`-${minutes} menit untuk ${station.name}${skipFeeUpdate ? ' (biaya tidak berubah)' : ''}.`, 'info');
+  }
+
+  saveStations();
+  closeModal('modalTimeAdjust');
+  renderStations();
+  evaluateStations();
+}
+
+// Custom menit: HANYA ubah waktu, biaya TIDAK berubah
+function handleAddCustomTime() {
+  const val = parseInt(document.getElementById('addTimeCustomMinutes').value, 10);
+  if (val && val > 0) {
+    addTimeToStation(val, true); // skipFeeUpdate = true
+  } else {
+    alert('Masukkan jumlah menit penambahan yang valid.');
+  }
+}
+
+function handleReduceCustomTime() {
+  const val = parseInt(document.getElementById('reduceTimeCustomMinutes').value, 10);
+  if (val && val > 0) {
+    reduceTimeFromStation(val, true); // skipFeeUpdate = true
+  } else {
+    alert('Masukkan jumlah menit pengurangan yang valid.');
+  }
+}
+
+// ------------------------------------------
+// MODAL: ORDER F&B / EXTRAS
+// ------------------------------------------
+let orderStationId = null;
+
+function openOrderModal(stationId) {
+  orderStationId = stationId;
+  const station = appState.stations.find(s => s.id === stationId);
+  if (!station) return;
+
+  document.getElementById('orderTitle').textContent = `Pesan Makanan & Stik - ${station.name}`;
+  renderOrderFnbCatalog();
+  renderCurrentStationOrders();
+  openModal('modalOrder');
+}
+
+function renderOrderFnbCatalog() {
+  const grid = document.getElementById('orderFnbPickerGrid');
+  if (!grid) return;
+
+  grid.innerHTML = appState.fnb.map(item => `
+    <div class="fnb-item-btn" onclick="addOrderItemToStation('${item.id}')">
+      <div class="fnb-item-icon">${item.icon || '🎮'}</div>
+      <div class="fnb-item-name">${item.name}</div>
+      <div class="fnb-item-price">${formatRp(item.price)}</div>
+      <span style="font-size: 0.7rem; color: #10b981; font-weight: 700;">+ Tambah</span>
+    </div>
+  `).join('');
+}
+
+function renderCurrentStationOrders() {
+  const station = appState.stations.find(s => s.id === orderStationId);
+  const container = document.getElementById('currentOrderList');
+  if (!container || !station) return;
+
+  if (!station.orders || station.orders.length === 0) {
+    container.innerHTML = '<p style="color: var(--text-muted); font-size: 0.85rem; text-align: center; padding: 1rem;">Belum ada pesanan F&B/Stik.</p>';
+    document.getElementById('orderSubtotalDisplay').textContent = 'Rp 0';
+    return;
+  }
+
+  let subtotal = 0;
+  container.innerHTML = station.orders.map((ord, idx) => {
+    const itemTotal = ord.price * ord.qty;
+    subtotal += itemTotal;
+    return `
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 0.85rem;">
+        <div>
+          <strong>${ord.name}</strong>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">${formatRp(ord.price)} x ${ord.qty} = ${formatRp(itemTotal)}</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.4rem;">
+          <button class="btn btn-sm btn-secondary" onclick="modifyOrderQty(${idx}, -1)" style="padding: 0.2rem 0.5rem;">-</button>
+          <span>${ord.qty}</span>
+          <button class="btn btn-sm btn-secondary" onclick="modifyOrderQty(${idx}, 1)" style="padding: 0.2rem 0.5rem;">+</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteOrderItem(${idx})" style="padding: 0.2rem 0.5rem; margin-left: 0.25rem;">✕</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('orderSubtotalDisplay').textContent = formatRp(subtotal);
+}
+
+function addOrderItemToStation(fnbId) {
+  const station = appState.stations.find(s => s.id === orderStationId);
+  const item = appState.fnb.find(f => f.id === fnbId);
+  if (!station || !item) return;
+
+  if (!station.orders) station.orders = [];
+  const existing = station.orders.find(o => o.id === fnbId);
+
+  if (existing) {
+    existing.qty += 1;
+  } else {
+    station.orders.push({
+      id: item.id,
+      name: item.name,
+      price: item.price,
+      qty: 1
+    });
+  }
+
+  saveStations();
+  renderCurrentStationOrders();
+  renderStations();
+  showToast(`Ditambahkan: ${item.name}`, 'info');
+}
+
+function modifyOrderQty(idx, change) {
+  const station = appState.stations.find(s => s.id === orderStationId);
+  if (!station || !station.orders[idx]) return;
+
+  station.orders[idx].qty += change;
+  if (station.orders[idx].qty <= 0) {
+    station.orders.splice(idx, 1);
+  }
+
+  saveStations();
+  renderCurrentStationOrders();
+  renderStations();
+}
+
+function deleteOrderItem(idx) {
+  const station = appState.stations.find(s => s.id === orderStationId);
+  if (!station || !station.orders[idx]) return;
+
+  station.orders.splice(idx, 1);
+  saveStations();
+  renderCurrentStationOrders();
+  renderStations();
+}
+
+// ------------------------------------------
+// MODAL: TRANSFER STATION (PINDAH MEJA)
+// ------------------------------------------
+let transferFromStationId = null;
+
+function openTransferModal(stationId) {
+  transferFromStationId = stationId;
+  const fromStation = appState.stations.find(s => s.id === stationId);
+  if (!fromStation) return;
+
+  document.getElementById('transferTitle').textContent = `Pindah Meja - dari ${fromStation.name}`;
+
+  const select = document.getElementById('transferTargetSelect');
+  const availableStations = appState.stations.filter(s => s.status === 'available');
+
+  if (availableStations.length === 0) {
+    select.innerHTML = '<option value="">Semua meja lain sedang penuh!</option>';
+    document.getElementById('btnConfirmTransfer').disabled = true;
+  } else {
+    select.innerHTML = availableStations.map(s => `
+      <option value="${s.id}">${s.name} (${s.console} - ${formatRp(s.hourlyRate)}/jam)</option>
+    `).join('');
+    document.getElementById('btnConfirmTransfer').disabled = false;
+  }
+
+  openModal('modalTransfer');
+}
+
+function confirmTransfer() {
+  const targetId = document.getElementById('transferTargetSelect').value;
+  if (!targetId) return;
+
+  const fromStation = appState.stations.find(s => s.id === transferFromStationId);
+  const targetStation = appState.stations.find(s => s.id === targetId);
+
+  if (!fromStation || !targetStation) return;
+
+  targetStation.customerName = fromStation.customerName;
+  targetStation.mode = fromStation.mode;
+  targetStation.startTime = fromStation.startTime;
+  targetStation.durationMinutes = fromStation.durationMinutes;
+  targetStation.endTime = fromStation.endTime;
+  targetStation.orders = fromStation.orders || [];
+  targetStation.status = fromStation.status;
+  targetStation.alarmDismissed = fromStation.alarmDismissed;
+  targetStation.warned5Min = fromStation.warned5Min;
+
+  fromStation.status = 'available';
+  fromStation.customerName = null;
+  fromStation.mode = null;
+  fromStation.startTime = null;
+  fromStation.endTime = null;
+  fromStation.orders = [];
+  fromStation.durationMinutes = 0;
+  fromStation.alarmDismissed = false;
+  fromStation.warned5Min = false;
+  appState.ringingStations.delete(fromStation.id);
+
+  saveStations();
+  closeModal('modalTransfer');
+  renderStations();
+  evaluateStations();
+  showToast(`Berhasil dipindah ke ${targetStation.name}!`, 'success');
+}
+
+// ------------------------------------------
+// MODAL: CHECKOUT & PAYMENT
+// ------------------------------------------
+let checkoutStationId = null;
+let currentCheckoutData = null;
+
+function openCheckoutModal(stationId) {
+  checkoutStationId = stationId;
+  const station = appState.stations.find(s => s.id === stationId);
+  if (!station) return;
+
+  dismissAlarm(stationId);
+
+  const now = Date.now();
+  let durationMinutes = 0;
+  let rentalFee = 0;
+
+  if (station.mode === 'open') {
+    const elapsedMs = (station.isPaused && station.pausedElapsedMs != null)
+      ? station.pausedElapsedMs
+      : Math.max(0, now - station.startTime);
+    durationMinutes = Math.ceil(elapsedMs / (60 * 1000));
+    const hours = durationMinutes / 60;
+    // Gunakan lockedRentalFee jika kasir pernah pakai custom menit (agar harga tidak berubah)
+    rentalFee = (station.lockedRentalFee != null) ? station.lockedRentalFee : Math.round(hours * station.hourlyRate);
+  } else {
+    durationMinutes = station.durationMinutes;
+    const hours = durationMinutes / 60;
+    rentalFee = (station.lockedRentalFee != null) ? station.lockedRentalFee : Math.round(hours * station.hourlyRate);
+  }
+
+  const fnbOrders = station.orders || [];
+  const fnbFee = fnbOrders.reduce((sum, item) => sum + (item.price * item.qty), 0);
+  const totalAmount = rentalFee + fnbFee;
+
+  currentCheckoutData = {
+    stationId: station.id,
+    stationName: station.name,
+    console: station.console,
+    customerName: station.customerName || 'Tamu',
+    mode: station.mode,
+    packageName: station.packageName || null,
+    startTime: station.startTime,
+    endTime: now,
+    durationMinutes,
+    hourlyRate: station.hourlyRate,
+    rentalFee,
+    orders: fnbOrders,
+    fnbFee,
+    totalAmount
+  };
+
+  document.getElementById('checkoutTitle').textContent = `Kasir & Pembayaran - ${station.name}`;
+  document.getElementById('checkoutCustomer').textContent = currentCheckoutData.customerName;
+  document.getElementById('checkoutDuration').textContent = station.packageName 
+    ? `${station.packageName} (${durationMinutes} Mnt)` 
+    : `${durationMinutes} Menit (${(durationMinutes / 60).toFixed(1)} Jam)`;
+  document.getElementById('checkoutRentalFee').textContent = formatRp(rentalFee);
+  document.getElementById('checkoutFnbFee').textContent = formatRp(fnbFee);
+  document.getElementById('checkoutTotal').textContent = formatRp(totalAmount);
+
+  const cashInput = document.getElementById('checkoutCash');
+  cashInput.value = totalAmount;
+  calculateChange();
+
+  openModal('modalCheckout');
+}
+
+function calculateChange() {
+  if (!currentCheckoutData) return;
+  const cash = parseFloat(document.getElementById('checkoutCash').value) || 0;
+  const change = cash - currentCheckoutData.totalAmount;
+  const changeEl = document.getElementById('checkoutChange');
+
+  if (change < 0) {
+    changeEl.textContent = 'Kurang: ' + formatRp(Math.abs(change));
+    changeEl.style.color = '#ef4444';
+  } else {
+    changeEl.textContent = formatRp(change);
+    changeEl.style.color = '#10b981';
+  }
+}
+
+function setQuickCash(amount) {
+  if (!currentCheckoutData) return;
+  let cashVal = 0;
+  if (amount === 'exact') {
+    cashVal = currentCheckoutData.totalAmount;
+  } else {
+    cashVal = amount;
+  }
+  document.getElementById('checkoutCash').value = cashVal;
+  calculateChange();
+}
+
+function completeCheckout(andPrint = false) {
+  if (!currentCheckoutData) return;
+
+  const cash = parseFloat(document.getElementById('checkoutCash').value) || 0;
+  if (cash < currentCheckoutData.totalAmount) {
+    if (!confirm('Uang yang dibayarkan masih kurang! Lanjutkan tetap simpan?')) {
+      return;
+    }
+  }
+
+  const txRecord = {
+    id: 'TX-' + Date.now().toString(36).toUpperCase(),
+    date: new Date().toISOString(),
+    ...currentCheckoutData,
+    cashReceived: cash,
+    changeAmount: Math.max(0, cash - currentCheckoutData.totalAmount)
+  };
+
+  appState.history.unshift(txRecord);
+  saveHistory();
+
+  const station = appState.stations.find(s => s.id === currentCheckoutData.stationId);
+  if (station) {
+    station.status = 'available';
+    station.customerName = null;
+    station.mode = null;
+    station.packageName = null;
+    station.lockedRentalFee = null;
+    station.startTime = null;
+    station.endTime = null;
+    station.durationMinutes = 0;
+    station.orders = [];
+    station.alarmDismissed = false;
+    station.warned5Min = false;
+    station.isPaused = false;
+    station.pauseTime = null;
+    station.pausedRemainingMs = null;
+    station.pausedElapsedMs = null;
+    station.tvTurnedOff = false;
+    appState.ringingStations.delete(station.id);
+    saveStations();
+  }
+
+  closeModal('modalCheckout');
+  renderStations();
+  evaluateStations();
+  renderHistoryTable();
+  updateStatsHeader();
+
+  showToast(`Transaksi ${txRecord.id} berhasil diselesaikan!`, 'success');
+
+  if (andPrint) {
+    showReceiptModal(txRecord);
+  }
+}
+
+// ------------------------------------------
+// MODAL: THERMAL RECEIPT PREVIEW & PRINT
+// ------------------------------------------
+function showReceiptModal(tx) {
+  const container = document.getElementById('receiptPreview');
+  if (!container) return;
+
+  let fnbRows = '';
+  if (tx.orders && tx.orders.length > 0) {
+    fnbRows = `
+      <div class="receipt-divider"></div>
+      <div style="font-weight: 700; margin-bottom: 0.25rem;">Pesanan Makanan / Minuman:</div>
+      ${tx.orders.map(o => `
+        <div class="receipt-row">
+          <span>${o.name} x${o.qty}</span>
+          <span>${formatRp(o.price * o.qty)}</span>
+        </div>
+      `).join('')}
+    `;
+  }
+
+  container.innerHTML = `
+    <div class="receipt-box" id="print-area">
+      <div class="receipt-header">
+        <h2>${appState.settings.shopName}</h2>
+        <p style="font-size: 0.75rem;">${appState.settings.shopAddress}</p>
+        <p style="font-size: 0.75rem;">Telp: ${appState.settings.shopPhone}</p>
+      </div>
+
+      <div class="receipt-row">
+        <span>No. Struk:</span>
+        <strong>${tx.id}</strong>
+      </div>
+      <div class="receipt-row">
+        <span>Waktu:</span>
+        <span>${formatDate(tx.date)} ${formatClock(tx.date)}</span>
+      </div>
+      <div class="receipt-row">
+        <span>Pelanggan:</span>
+        <span>${tx.customerName}</span>
+      </div>
+      <div class="receipt-row">
+        <span>Unit Meja:</span>
+        <strong>${tx.stationName}</strong>
+      </div>
+
+      <div class="receipt-divider"></div>
+
+      <div class="receipt-row">
+        <span>${tx.packageName ? `Sewa (${tx.packageName})` : `Rental (${tx.durationMinutes} mnt @ ${formatRp(tx.hourlyRate)}/j)`}</span>
+        <span>${formatRp(tx.rentalFee)}</span>
+      </div>
+
+      ${fnbRows}
+
+      <div class="receipt-divider"></div>
+
+      <div class="receipt-row receipt-total">
+        <span>TOTAL BAYAR:</span>
+        <span>${formatRp(tx.totalAmount)}</span>
+      </div>
+      <div class="receipt-row">
+        <span>Tunai:</span>
+        <span>${formatRp(tx.cashReceived)}</span>
+      </div>
+      <div class="receipt-row">
+        <span>Kembalian:</span>
+        <span>${formatRp(tx.changeAmount)}</span>
+      </div>
+
+      <div class="receipt-footer">
+        <p>${appState.settings.receiptFooter}</p>
+        <p style="margin-top: 0.35rem; font-size: 0.65rem;">Sistem Billing PS by Antigravity</p>
+      </div>
+    </div>
+  `;
+
+  openModal('modalReceipt');
+}
+
+function printReceipt() {
+  window.print();
+}
+
+// ------------------------------------------
+// MODAL: ANDROID / MOBILE CONNECT
+// ------------------------------------------
+async function openMobileConnectModal() {
+  const urlBox = document.getElementById('mobileIpUrl');
+  let currentIp = window.location.hostname || '192.168.1.9';
+  let port = window.location.port || '5000';
+
+  if (window.location.protocol.startsWith('http')) {
+    try {
+      const res = await fetch('/api/ip');
+      if (res.ok) {
+        const d = await res.json();
+        currentIp = d.ip;
+        port = d.port;
+      }
+    } catch (e) {}
+  }
+
+  const fullUrl = `http://${currentIp}:${port}`;
+  if (urlBox) {
+    urlBox.textContent = fullUrl;
+    urlBox.href = fullUrl;
+  }
+  openModal('modalMobileConnect');
+}
+
+// ==========================================
+// 7. RIWAYAT & LAPORAN TRANSAKSI
+// ==========================================
+
+/**
+ * Gabungkan daily rental history ke dalam tampilan tabel riwayat.
+ * Daily rental yang statusnya 'returned' (sudah kembali) ikut ditampilkan.
+ * Daily rental yang masih aktif tidak ditampilkan di sini.
+ */
+function getMergedHistory() {
+  const regularHistory = appState.history || [];
+  // Ambil sewa harian yang sudah selesai (returned)
+  const dailyHistory = (appState.dailyRentalHistory || []).map(r => ({
+    ...r,
+    type: 'daily_rent',
+    // Normalize fields agar kompatibel dengan kolom tabel regular
+    date: r.returnDate || r.startDate,
+    stationName: `${r.console} - ${r.unitName || 'Harian'}`,
+    durationMinutes: (r.durationDays || 1) * 24 * 60, // convert hari ke menit
+    fnbFee: 0,
+    totalAmount: (r.rentalFee || 0) + (r.fineAmount || 0)
+  }));
+  // Merge dan sort by date descending
+  return [...regularHistory, ...dailyHistory].sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+
+function renderHistoryTable() {
+  const tbody = document.getElementById('historyTableBody');
+  if (!tbody) return;
+
+  const masterEl = document.getElementById('checkAllHistory');
+  if (masterEl) masterEl.checked = false;
+  updateSelectedHistoryCount();
+
+  const dateFilter = document.getElementById('historyDateFilter')?.value;
+  let list = getMergedHistory();
+
+  if (dateFilter) {
+    list = list.filter(item => {
+      const itemDate = new Date(item.date).toISOString().split('T')[0];
+      return itemDate === dateFilter;
+    });
+  }
+
+  if (list.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="10" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+          Belum ada data transaksi yang tercatat.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = list.map(item => {
+    const isDailyRent = item.type === 'daily_rent';
+    const badgeHtml = isDailyRent
+      ? `<span style="font-size:0.7rem; background:rgba(234,179,8,0.2); color:#fbbf24; border-radius:4px; padding:1px 5px; margin-left:4px;">🛵 Harian</span>`
+      : '';
+    const durationLabel = isDailyRent
+      ? `${item.durationDays || Math.round(item.durationMinutes / 1440)} Hari`
+      : `${item.durationMinutes} Mnt`;
+    const fnbLabel = isDailyRent
+      ? (item.fineAmount ? `<span style="color:#f87171;font-size:0.78rem;">Denda: ${formatRp(item.fineAmount)}</span>` : '-')
+      : formatRp(item.fnbFee || 0);
+
+    // Tombol aksi
+    const actionBtns = isDailyRent
+      ? `<div style="display:flex;gap:0.3rem;align-items:center;flex-wrap:wrap;">
+           <button class="btn btn-sm btn-outline" onclick="showDailyRentalReceipt('${item.id}', true)" title="Cetak Ulang Nota">🖨️ Nota</button>
+           <button class="btn btn-sm btn-outline" onclick="sendDailyReceiptWA('${item.id}', true)" title="Kirim Nota ke WA" style="color:#22c55e;border-color:rgba(34,197,94,0.4);">📱 WA</button>
+           <button class="btn btn-sm btn-danger" onclick="deleteSingleHistory('${item.id}')" title="Hapus" style="padding:0.3rem 0.6rem;">🗑️</button>
+         </div>`
+      : `<div style="display:flex;gap:0.35rem;align-items:center;">
+           <button class="btn btn-sm btn-outline" onclick='showReceiptModal(${JSON.stringify(item)})' title="Cetak Ulang Struk">🖨️ Struk</button>
+           <button class="btn btn-sm btn-danger" onclick="deleteSingleHistory('${item.id}')" title="Hapus transaksi ini" style="padding:0.3rem 0.6rem;">🗑️</button>
+         </div>`;
+
+    return `
+    <tr>
+      <td style="text-align:center;">
+        <input type="checkbox" class="history-checkbox" value="${item.id}" onchange="updateSelectedHistoryCount()" style="width:16px;height:16px;cursor:pointer;">
+      </td>
+      <td><strong>${item.id}</strong>${badgeHtml}</td>
+      <td>${formatDate(item.date)} ${formatClock(item.date)}</td>
+      <td>${item.stationName}</td>
+      <td>${item.customerName || '-'}</td>
+      <td>${durationLabel}</td>
+      <td>${formatRp(item.rentalFee)}</td>
+      <td>${fnbLabel}</td>
+      <td><strong style="color:#38bdf8;">${formatRp(item.totalAmount)}</strong></td>
+      <td>${actionBtns}</td>
+    </tr>`;
+  }).join('');
+}
+
+function toggleSelectAllHistory(masterEl) {
+  const checkboxes = document.querySelectorAll('.history-checkbox');
+  checkboxes.forEach(cb => { cb.checked = masterEl.checked; });
+  updateSelectedHistoryCount();
+}
+
+function updateSelectedHistoryCount() {
+  const checked = document.querySelectorAll('.history-checkbox:checked');
+  const count = checked.length;
+  const btn = document.getElementById('btnDeleteSelectedHistory');
+  const masterEl = document.getElementById('checkAllHistory');
+
+  if (btn) {
+    if (count > 0) {
+      btn.style.display = 'inline-flex';
+      btn.textContent = `🗑️ Hapus yang Dipilih (${count})`;
+    } else {
+      btn.style.display = 'none';
+    }
+  }
+
+  const all = document.querySelectorAll('.history-checkbox');
+  if (masterEl && all.length > 0) {
+    masterEl.checked = (checked.length === all.length);
+  }
+}
+
+function deleteSingleHistory(txId) {
+  // Cek apakah ID ini dari daily rental history atau regular history
+  const isDailyRent = txId.startsWith('RNT-');
+  if (isDailyRent) {
+    const item = (appState.dailyRentalHistory || []).find(h => h.id === txId);
+    const label = item ? `${item.id} (Sewa Harian - ${item.customerName || '-'})` : txId;
+    if (confirm(`Hapus riwayat sewa harian ${label} dari laporan?`)) {
+      appState.dailyRentalHistory = (appState.dailyRentalHistory || []).filter(h => h.id !== txId);
+      saveDailyRentals();
+      renderHistoryTable();
+      renderDailyRentals();
+      updateStatsHeader();
+      showToast(`Riwayat sewa ${txId} berhasil dihapus.`, 'info');
+    }
+  } else {
+    const item = appState.history.find(h => h.id === txId);
+    const itemLabel = item ? `${item.id} (${item.stationName} - ${item.customerName || 'Tamu'})` : txId;
+    if (confirm(`Hapus transaksi ${itemLabel} dari riwayat?`)) {
+      appState.history = appState.history.filter(h => h.id !== txId);
+      saveHistory();
+      renderHistoryTable();
+      updateStatsHeader();
+      showToast(`Transaksi ${txId} berhasil dihapus.`, 'info');
+    }
+  }
+}
+
+function deleteSelectedHistory() {
+  const checked = document.querySelectorAll('.history-checkbox:checked');
+  const selectedIds = Array.from(checked).map(cb => cb.value);
+
+  if (selectedIds.length === 0) {
+    alert('Pilih setidaknya satu transaksi yang ingin dihapus.');
+    return;
+  }
+
+  if (confirm(`Yakin ingin menghapus ${selectedIds.length} transaksi yang dipilih dari riwayat?`)) {
+    const idSet = new Set(selectedIds);
+    const dailyIds = [...idSet].filter(id => id.startsWith('RNT-'));
+    const regularIds = [...idSet].filter(id => !id.startsWith('RNT-'));
+    if (regularIds.length > 0) {
+      appState.history = appState.history.filter(h => !regularIds.includes(h.id));
+      saveHistory();
+    }
+    if (dailyIds.length > 0) {
+      appState.dailyRentalHistory = (appState.dailyRentalHistory || []).filter(h => !dailyIds.includes(h.id));
+      saveDailyRentals();
+    }
+    renderHistoryTable();
+    renderDailyRentals();
+    updateStatsHeader();
+
+    const masterEl = document.getElementById('checkAllHistory');
+    if (masterEl) masterEl.checked = false;
+    updateSelectedHistoryCount();
+
+    showToast(`${selectedIds.length} transaksi berhasil dihapus dari riwayat.`, 'info');
+  }
+}
+
+function exportHistoryCSV() {
+  const mergedList = getMergedHistory();
+  if (mergedList.length === 0) {
+    alert('Belum ada transaksi untuk diexport.');
+    return;
+  }
+
+  const headers = ['ID Transaksi', 'Tipe', 'Tanggal', 'Jam', 'Meja / Unit', 'Pelanggan', 'Durasi', 'Biaya Rental', 'Biaya F&B / Denda', 'Total', 'Tunai', 'Kembalian'];
+  const rows = mergedList.map(h => {
+    const isDailyRent = h.type === 'daily_rent';
+    return [
+      h.id,
+      isDailyRent ? 'Sewa Harian' : 'Rental Biasa',
+      new Date(h.date).toLocaleDateString('id-ID'),
+      new Date(h.date).toLocaleTimeString('id-ID'),
+      `"${h.stationName}"`,
+      `"${h.customerName || ''}"`,
+      isDailyRent ? `${h.durationDays || 1} Hari` : `${h.durationMinutes} Menit`,
+      h.rentalFee,
+      isDailyRent ? (h.fineAmount || 0) : (h.fnbFee || 0),
+      h.totalAmount,
+      h.cashReceived || 0,
+      h.changeAmount || 0
+    ];
+  });
+
+  const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement('a');
+  link.setAttribute('href', encodedUri);
+  link.setAttribute('download', `Laporan_Rental_PS_${new Date().toISOString().slice(0, 10)}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function clearHistory() {
+  if (confirm('Yakin ingin menghapus seluruh riwayat transaksi (rental biasa)? Tindakan ini tidak dapat dibatalkan.')) {
+    appState.history = [];
+    saveHistory();
+    renderHistoryTable();
+    updateStatsHeader();
+    showToast('Seluruh riwayat rental biasa berhasil dihapus.', 'info');
+  }
+}
+
+// ==========================================
+// 7b. KALENDER LAPORAN KEUANGAN
+// ==========================================
+let calendarDate = new Date(); // tracks currently-viewed month
+let calSelectedDateStr = null; // 'YYYY-MM-DD' of clicked cell
+
+/** Switch between Tabel Transaksi and Kalender Pendapatan sub-views */
+function switchHistoryView(view) {
+  const tableView = document.getElementById('historyTableView');
+  const calView   = document.getElementById('historyCalendarView');
+  const btnTable  = document.getElementById('btnViewTable');
+  const btnCal    = document.getElementById('btnViewCalendar');
+
+  if (view === 'calendar') {
+    if (tableView) tableView.style.display = 'none';
+    if (calView)   calView.style.display   = 'block';
+    if (btnTable)  btnTable.classList.remove('active');
+    if (btnCal)    btnCal.classList.add('active');
+    renderCalendar();
+  } else {
+    if (tableView) tableView.style.display = 'block';
+    if (calView)   calView.style.display   = 'none';
+    if (btnTable)  btnTable.classList.add('active');
+    if (btnCal)    btnCal.classList.remove('active');
+  }
+}
+
+/** Advance/retreat the viewed month by `offset` (+1 or -1) */
+function navigateCalendar(offset) {
+  calendarDate.setMonth(calendarDate.getMonth() + offset);
+  calSelectedDateStr = null;
+  renderCalendar();
+}
+
+/**
+ * Returns an object keyed by 'YYYY-MM-DD' with
+ * { total: number, count: number } for the given year/month.
+ * Includes both regular history AND returned daily rentals.
+ */
+function getDailyRevenue(year, month) {
+  const map = {};
+
+  // Regular rental transactions
+  (appState.history || []).forEach(tx => {
+    const d = new Date(tx.date);
+    if (d.getFullYear() !== year || d.getMonth() !== month) return;
+    const key = `${year}-${String(month + 1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    if (!map[key]) map[key] = { total: 0, count: 0 };
+    map[key].total += (tx.totalAmount || 0);
+    map[key].count += 1;
+  });
+
+  // Daily rental transactions (returned) - berdasarkan tanggal pengembalian
+  (appState.dailyRentalHistory || []).forEach(r => {
+    const d = new Date(r.returnDate || r.startDate);
+    if (d.getFullYear() !== year || d.getMonth() !== month) return;
+    const key = `${year}-${String(month + 1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    if (!map[key]) map[key] = { total: 0, count: 0 };
+    map[key].total += ((r.rentalFee || 0) + (r.fineAmount || 0));
+    map[key].count += 1;
+  });
+
+  return map;
+}
+
+/** Build & render the calendar grid for calendarDate's month */
+function renderCalendar() {
+  const grid     = document.getElementById('calGrid');
+  const label    = document.getElementById('calMonthLabel');
+  const summary  = document.getElementById('calMonthSummary');
+  if (!grid) return;
+
+  const year  = calendarDate.getFullYear();
+  const month = calendarDate.getMonth();
+
+  // Month label
+  const monthNames = ['Januari','Februari','Maret','April','Mei','Juni',
+                      'Juli','Agustus','September','Oktober','November','Desember'];
+  if (label) label.textContent = `${monthNames[month]} ${year}`;
+
+  // Revenue data
+  const revenueMap = getDailyRevenue(year, month);
+  const totalMonth = Object.values(revenueMap).reduce((s, v) => s + v.total, 0);
+  const txCount    = Object.values(revenueMap).reduce((s, v) => s + v.count, 0);
+  if (summary) {
+    summary.textContent = txCount > 0
+      ? `Total bulan ini: ${formatRp(totalMonth)} dari ${txCount} transaksi`
+      : 'Belum ada transaksi bulan ini';
+  }
+
+  // Build calendar cells
+  const firstDay  = new Date(year, month, 1).getDay(); // 0=Sun
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const todayStr = new Date().toISOString().split('T')[0];
+
+  let cells = '';
+
+  // Leading empty cells
+  for (let i = 0; i < firstDay; i++) {
+    cells += `<div class="cal-day empty"></div>`;
+  }
+
+  // Date cells
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${year}-${String(month + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const data    = revenueMap[dateStr];
+    const isToday = dateStr === todayStr;
+    const isSelected = dateStr === calSelectedDateStr;
+
+    let classes = 'cal-day';
+    if (data)       classes += ' has-revenue';
+    if (isToday)    classes += ' today';
+    if (isSelected) classes += ' selected';
+
+    const revenueHtml = data
+      ? `<div class="cal-day-revenue">${formatRp(data.total)}</div>
+         <div class="cal-day-txcount">${data.count} transaksi</div>`
+      : '';
+
+    const clickAttr = data
+      ? `onclick="selectCalDay('${dateStr}')"`
+      : '';
+
+    cells += `
+      <div class="${classes}" ${clickAttr} title="${dateStr}">
+        <div class="cal-day-num">${d}</div>
+        ${revenueHtml}
+      </div>`;
+  }
+
+  grid.innerHTML = cells;
+
+  // Re-render day detail if a date is already selected
+  if (calSelectedDateStr) renderCalDayDetail(calSelectedDateStr);
+}
+
+/** Called when a revenue day cell is clicked */
+function selectCalDay(dateStr) {
+  calSelectedDateStr = dateStr;
+  renderCalendar();        // re-render to update .selected class
+  renderCalDayDetail(dateStr);
+}
+
+/** Render the detail table below the calendar for a specific date */
+function renderCalDayDetail(dateStr) {
+  const detailDiv  = document.getElementById('calDayDetail');
+  const titleEl    = document.getElementById('calDayDetailTitle');
+  const tbody      = document.getElementById('calDayTableBody');
+  if (!detailDiv || !titleEl || !tbody) return;
+
+  // Filter regular history
+  const regularList = (appState.history || []).filter(tx => {
+    const d = new Date(tx.date);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    return key === dateStr;
+  });
+
+  // Filter daily rental history (by returnDate)
+  const dailyList = (appState.dailyRentalHistory || []).filter(r => {
+    const d = new Date(r.returnDate || r.startDate);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    return key === dateStr;
+  });
+
+  const allList = [...regularList, ...dailyList];
+
+  if (allList.length === 0) {
+    detailDiv.style.display = 'none';
+    return;
+  }
+
+  // Format date for title
+  const [y, m, day] = dateStr.split('-');
+  const monthNames = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  const totalDay = allList.reduce((s, tx) => {
+    if (tx.type === 'daily_rent' || tx.id?.startsWith('RNT-')) {
+      return s + (tx.rentalFee || 0) + (tx.fineAmount || 0);
+    }
+    return s + (tx.totalAmount || 0);
+  }, 0);
+  titleEl.textContent = `Transaksi ${day} ${monthNames[parseInt(m)-1]} ${y}  —  Total: ${formatRp(totalDay)}`;
+
+  tbody.innerHTML = allList.map(item => {
+    const isDailyRent = item.id?.startsWith('RNT-');
+    if (isDailyRent) {
+      const total = (item.rentalFee || 0) + (item.fineAmount || 0);
+      return `
+      <tr>
+        <td><strong>${item.id}</strong> <span style="font-size:0.7rem;background:rgba(234,179,8,0.2);color:#fbbf24;border-radius:4px;padding:1px 5px;">🛵 Harian</span></td>
+        <td>${formatDate(item.returnDate || item.startDate)} ${formatClock(item.returnDate || item.startDate)}</td>
+        <td>${item.console} - ${item.unitName || '-'}</td>
+        <td>${item.customerName || '-'}</td>
+        <td>${item.durationDays || 1} Hari</td>
+        <td>${formatRp(item.rentalFee)}</td>
+        <td>${item.fineAmount ? `<span style="color:#f87171;">Denda: ${formatRp(item.fineAmount)}</span>` : '-'}</td>
+        <td><strong style="color: #38bdf8;">${formatRp(total)}</strong></td>
+      </tr>`;
+    }
+    return `
+    <tr>
+      <td><strong>${item.id}</strong></td>
+      <td>${formatDate(item.date)} ${formatClock(item.date)}</td>
+      <td>${item.stationName}</td>
+      <td>${item.customerName || '-'}</td>
+      <td>${item.durationMinutes} Mnt</td>
+      <td>${formatRp(item.rentalFee)}</td>
+      <td>${formatRp(item.fnbFee || 0)}</td>
+      <td><strong style="color: #38bdf8;">${formatRp(item.totalAmount)}</strong></td>
+    </tr>`;
+  }).join('');
+
+  detailDiv.style.display = 'block';
+  detailDiv.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/** Close the day detail panel */
+function closeCalDayDetail() {
+  calSelectedDateStr = null;
+  const detailDiv = document.getElementById('calDayDetail');
+  if (detailDiv) detailDiv.style.display = 'none';
+  renderCalendar(); // remove selected highlight
+}
+
+// ==========================================
+// 8. MANAJEMEN MEJA & F&B
+// ==========================================
+function renderManageStationsTable() {
+  const tbody = document.getElementById('manageStationsTableBody');
+  if (!tbody) return;
+
+  tbody.innerHTML = appState.stations.map((st, idx) => `
+    <tr>
+      <td>${idx + 1}</td>
+      <td>
+        <strong>${st.name}</strong>
+        ${st.tvIp ? `<br><small style="color:#38bdf8;">📺 TV: ${escapeHtml(st.tvIp)} (${st.tvType || 'auto'})</small>` : ''}
+      </td>
+      <td><span class="station-badge-console">${st.console}</span></td>
+      <td>${formatRp(st.hourlyRate)} / jam</td>
+      <td>${st.isPaused ? '<span style="color:#f59e0b; font-weight:700;">⏸️ Dijeda</span>' : (st.status === 'available' ? '🟢 Tersedia' : '🔵 Digunakan')}</td>
+      <td>
+        <button class="btn btn-sm btn-secondary" onclick="openEditStationModal('${st.id}')">✏️ Edit</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteStation('${st.id}')" ${st.status !== 'available' ? 'disabled title="Meja sedang aktif"' : ''}>🗑️ Hapus</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openAddStationModal() {
+  document.getElementById('editStationId').value = '';
+  document.getElementById('editStationName').value = `Meja ${String(appState.stations.length + 1).padStart(2, '0')} - PS4`;
+  document.getElementById('editStationConsole').value = 'PS4';
+  document.getElementById('editStationRate').value = '8000';
+  document.getElementById('stationModalTitle').textContent = 'Tambah Meja Rental Baru';
+
+  const tvTypeEl = document.getElementById('editStationTvType');
+  const tvIpEl = document.getElementById('editStationTvIp');
+  const tvAutoOffEl = document.getElementById('editStationTvAutoOff');
+  const tvStatusEl = document.getElementById('modalTvTestStatus');
+  const tvScanEl = document.getElementById('modalTvScanResults');
+  if (tvTypeEl) tvTypeEl.value = 'auto';
+  if (tvIpEl) tvIpEl.value = '';
+  if (tvAutoOffEl) tvAutoOffEl.checked = true;
+  if (tvStatusEl) { tvStatusEl.style.display = 'none'; tvStatusEl.innerHTML = ''; }
+  if (tvScanEl) { tvScanEl.style.display = 'none'; tvScanEl.innerHTML = ''; }
+
+  openModal('modalEditStation');
+}
+
+function openEditStationModal(id) {
+  const st = appState.stations.find(s => s.id === id);
+  if (!st) return;
+
+  document.getElementById('editStationId').value = st.id;
+  document.getElementById('editStationName').value = st.name;
+  document.getElementById('editStationConsole').value = st.console;
+  document.getElementById('editStationRate').value = st.hourlyRate;
+  document.getElementById('stationModalTitle').textContent = 'Edit Data Meja';
+
+  const tvTypeEl = document.getElementById('editStationTvType');
+  const tvIpEl = document.getElementById('editStationTvIp');
+  const tvAutoOffEl = document.getElementById('editStationTvAutoOff');
+  const tvStatusEl = document.getElementById('modalTvTestStatus');
+  const tvScanEl = document.getElementById('modalTvScanResults');
+  if (tvTypeEl) tvTypeEl.value = st.tvType || 'auto';
+  if (tvIpEl) tvIpEl.value = st.tvIp || '';
+  if (tvAutoOffEl) tvAutoOffEl.checked = st.tvAutoOff !== false;
+  if (tvStatusEl) { tvStatusEl.style.display = 'none'; tvStatusEl.innerHTML = ''; }
+  if (tvScanEl) { tvScanEl.style.display = 'none'; tvScanEl.innerHTML = ''; }
+
+  openModal('modalEditStation');
+}
+
+function saveStationFromModal() {
+  const id = document.getElementById('editStationId').value;
+  const name = document.getElementById('editStationName').value.trim();
+  const consoleType = document.getElementById('editStationConsole').value;
+  const rate = parseInt(document.getElementById('editStationRate').value, 10);
+
+  const tvType = document.getElementById('editStationTvType') ? document.getElementById('editStationTvType').value : 'auto';
+  const tvIp = document.getElementById('editStationTvIp') ? document.getElementById('editStationTvIp').value.trim() : '';
+  const tvAutoOff = document.getElementById('editStationTvAutoOff') ? document.getElementById('editStationTvAutoOff').checked : true;
+
+  if (!name || isNaN(rate) || rate <= 0) {
+    alert('Harap isi nama meja dan tarif per jam dengan benar.');
+    return;
+  }
+
+  if (id) {
+    const st = appState.stations.find(s => s.id === id);
+    if (st) {
+      st.name = name;
+      st.console = consoleType;
+      st.hourlyRate = rate;
+      st.tvType = tvType;
+      st.tvIp = tvIp;
+      st.tvAutoOff = tvAutoOff;
+    }
+  } else {
+    const newStation = {
+      id: 'st-' + Date.now().toString(36),
+      name,
+      console: consoleType,
+      hourlyRate: rate,
+      status: 'available',
+      tvType,
+      tvIp,
+      tvAutoOff
+    };
+    appState.stations.push(newStation);
+  }
+
+  saveStations();
+  closeModal('modalEditStation');
+  renderStations();
+  renderManageStationsTable();
+  showToast('Data meja & pengaturan Smart TV berhasil disimpan!', 'success');
+}
+
+function deleteStation(id) {
+  const st = appState.stations.find(s => s.id === id);
+  if (!st) return;
+  if (st.status !== 'available') {
+    alert('Meja ini sedang digunakan bermain dan tidak dapat dihapus!');
+    return;
+  }
+
+  if (confirm(`Yakin ingin menghapus ${st.name}?`)) {
+    appState.stations = appState.stations.filter(s => s.id !== id);
+    saveStations();
+    renderStations();
+    renderManageStationsTable();
+    showToast(`${st.name} dihapus.`, 'info');
+  }
+}
+
+// F&B Management
+function renderManageFnbTable() {
+  const tbody = document.getElementById('manageFnbTableBody');
+  if (!tbody) return;
+
+  if (appState.fnb.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="5" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+          Belum ada data menu makanan/minuman yang tersimpan.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = appState.fnb.map(f => `
+    <tr>
+      <td style="font-size: 1.25rem; text-align: center;">${f.icon || '🍿'}</td>
+      <td><strong>${f.name}</strong></td>
+      <td><span class="badge" style="background: rgba(56,189,248,0.15); color: #38bdf8; font-size: 0.78rem; padding: 0.2rem 0.5rem; border-radius: 4px;">${f.category}</span></td>
+      <td><strong style="color: #4ade80;">${formatRp(f.price)}</strong></td>
+      <td>
+        <div style="display: flex; gap: 0.4rem; align-items: center;">
+          <button class="btn btn-sm btn-outline" onclick="openEditFnbModal('${f.id}')" title="Edit Menu & Harga">
+            ✏️ Edit
+          </button>
+          <button class="btn btn-sm btn-danger" onclick="deleteFnbItem('${f.id}')" title="Hapus Menu" style="padding: 0.35rem 0.6rem;">
+            🗑️ Hapus
+          </button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openAddFnbModal() {
+  const titleEl = document.getElementById('modalFnbTitle');
+  const btnSave = document.getElementById('btnSaveFnb');
+  const editIdEl = document.getElementById('editFnbId');
+
+  if (titleEl) titleEl.textContent = '➕ Tambah Menu Makanan / Minuman / Stik';
+  if (btnSave) btnSave.textContent = 'Simpan Menu';
+  if (editIdEl) editIdEl.value = '';
+
+  document.getElementById('newFnbName').value = '';
+  document.getElementById('newFnbPrice').value = '';
+  document.getElementById('newFnbCategory').value = 'Makanan';
+  document.getElementById('newFnbIcon').value = '🍜';
+  openModal('modalAddFnb');
+}
+
+function openEditFnbModal(id) {
+  const item = appState.fnb.find(f => f.id === id);
+  if (!item) return;
+
+  const titleEl = document.getElementById('modalFnbTitle');
+  const btnSave = document.getElementById('btnSaveFnb');
+  const editIdEl = document.getElementById('editFnbId');
+
+  if (titleEl) titleEl.textContent = `✏️ Edit Menu: ${item.name}`;
+  if (btnSave) btnSave.textContent = '💾 Simpan Perubahan';
+  if (editIdEl) editIdEl.value = id;
+
+  document.getElementById('newFnbName').value = item.name || '';
+  document.getElementById('newFnbPrice').value = item.price || '';
+  document.getElementById('newFnbCategory').value = item.category || 'Makanan';
+  document.getElementById('newFnbIcon').value = item.icon || '🍿';
+
+  openModal('modalAddFnb');
+}
+
+function saveFnbItem() {
+  const editId = document.getElementById('editFnbId')?.value;
+  const name = document.getElementById('newFnbName').value.trim();
+  const price = parseInt(document.getElementById('newFnbPrice').value, 10);
+  const category = document.getElementById('newFnbCategory').value;
+  const icon = document.getElementById('newFnbIcon').value.trim() || '🍿';
+
+  if (!name || isNaN(price) || price < 0) {
+    alert('Harap isi nama menu dan harga yang valid.');
+    return;
+  }
+
+  if (editId) {
+    const item = appState.fnb.find(f => f.id === editId);
+    if (item) {
+      item.name = name;
+      item.price = price;
+      item.category = category;
+      item.icon = icon;
+      showToast(`Menu "${name}" berhasil diperbarui!`, 'success');
+    }
+  } else {
+    appState.fnb.push({
+      id: 'fnb-' + Date.now().toString(36),
+      name,
+      price,
+      category,
+      icon
+    });
+    showToast(`Menu "${name}" berhasil ditambahkan!`, 'success');
+  }
+
+  saveFnb();
+  closeModal('modalAddFnb');
+  renderManageFnbTable();
+}
+
+function saveNewFnbItem() {
+  saveFnbItem();
+}
+
+function deleteFnbItem(id) {
+  const item = appState.fnb.find(f => f.id === id);
+  const itemName = item ? item.name : 'ini';
+  if (confirm(`Yakin ingin menghapus menu "${itemName}"?`)) {
+    appState.fnb = appState.fnb.filter(f => f.id !== id);
+    saveFnb();
+    renderManageFnbTable();
+    showToast('Menu berhasil dihapus.', 'info');
+  }
+}
+
+// ==========================================
+// 9. SETTINGS & BACKUP
+// ==========================================
+function loadSettingsToForm() {
+  const s = appState.settings;
+  document.getElementById('settingShopName').value = s.shopName || '';
+  document.getElementById('settingShopAddress').value = s.shopAddress || '';
+  document.getElementById('settingShopPhone').value = s.shopPhone || '';
+  document.getElementById('settingReceiptFooter').value = s.receiptFooter || '';
+  document.getElementById('settingAlarmTone').value = s.alarmTone || 'siren';
+  document.getElementById('settingAlarmVolume').value = s.alarmVolume || 0.85;
+  const durEl = document.getElementById('settingAlarmDurationSeconds');
+  if (durEl) durEl.value = s.alarmDurationSeconds || 30;
+  document.getElementById('settingSpeechAlert').checked = s.speechAlert !== false;
+  document.getElementById('settingWarning5Min').checked = s.warning5Min !== false;
+}
+
+function saveSettingsFromForm() {
+  const durVal = parseInt(document.getElementById('settingAlarmDurationSeconds')?.value, 10);
+  appState.settings = {
+    shopName: document.getElementById('settingShopName').value.trim() || DEFAULT_SETTINGS.shopName,
+    shopAddress: document.getElementById('settingShopAddress').value.trim() || DEFAULT_SETTINGS.shopAddress,
+    shopPhone: document.getElementById('settingShopPhone').value.trim() || DEFAULT_SETTINGS.shopPhone,
+    receiptFooter: document.getElementById('settingReceiptFooter').value.trim() || DEFAULT_SETTINGS.receiptFooter,
+    alarmTone: document.getElementById('settingAlarmTone').value,
+    alarmVolume: parseFloat(document.getElementById('settingAlarmVolume').value),
+    alarmDurationSeconds: (!isNaN(durVal) && durVal > 0) ? durVal : 30,
+    speechAlert: document.getElementById('settingSpeechAlert').checked,
+    warning5Min: document.getElementById('settingWarning5Min').checked
+  };
+
+  saveSettings();
+  showToast('Pengaturan berhasil disimpan!', 'success');
+}
+
+function testCurrentAlarm() {
+  soundEngine.init();
+  const tone = document.getElementById('settingAlarmTone')?.value || appState.settings.alarmTone;
+  const volEl = document.getElementById('settingAlarmVolume');
+  const oldTone = appState.settings.alarmTone;
+  const oldVol = appState.settings.alarmVolume;
+
+  if (volEl) appState.settings.alarmVolume = parseFloat(volEl.value) || oldVol;
+  appState.settings.alarmTone = tone;
+
+  soundEngine.triggerAlarmSound();
+
+  appState.settings.alarmTone = oldTone;
+  appState.settings.alarmVolume = oldVol;
+
+  if (document.getElementById('settingSpeechAlert')?.checked && 'speechSynthesis' in window) {
+    setTimeout(() => {
+      const u = new SpeechSynthesisUtterance('Tes suara alarm billing rental PS.');
+      u.lang = 'id-ID';
+      window.speechSynthesis.speak(u);
+    }, 800);
+  }
+}
+
+function exportBackupJSON() {
+  const backup = {
+    exportDate: new Date().toISOString(),
+    stations: appState.stations,
+    fnb: appState.fnb,
+    history: appState.history,
+    settings: appState.settings
+  };
+
+  const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backup, null, 2));
+  const dl = document.createElement('a');
+  dl.setAttribute('href', dataStr);
+  dl.setAttribute('download', `PlayHouseStation_Backup_${new Date().toISOString().slice(0, 10)}.json`);
+  document.body.appendChild(dl);
+  dl.click();
+  document.body.removeChild(dl);
+}
+
+function importBackupJSON(fileInput) {
+  const file = fileInput.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.stations && data.settings) {
+        if (confirm('Import data ini akan menimpa data yang ada saat ini. Lanjutkan?')) {
+          appState.stations = data.stations;
+          appState.fnb = data.fnb || DEFAULT_FNB;
+          appState.history = data.history || [];
+          appState.settings = data.settings || DEFAULT_SETTINGS;
+
+          saveStations();
+          saveFnb();
+          saveHistory();
+          saveSettings();
+
+          renderStations();
+          renderHistoryTable();
+          renderManageStationsTable();
+          renderManageFnbTable();
+          loadSettingsToForm();
+          updateStatsHeader();
+
+          showToast('Data berhasil dipulihkan dari file backup!', 'success');
+        }
+      } else {
+        alert('Format file JSON tidak sesuai.');
+      }
+    } catch (err) {
+      alert('Gagal membaca file JSON backup.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ==========================================
+// 10. NAVIGATION, TOAST & FILTERS
+// ==========================================
+function switchTab(tabId) {
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tabId);
+  });
+
+  document.querySelectorAll('.tab-content').forEach(c => {
+    c.style.display = (c.id === tabId) ? 'block' : 'none';
+  });
+
+  if (tabId === 'tabHistory') {
+    renderHistoryTable();
+    // If calendar view is currently shown, re-render it too
+    const calView = document.getElementById('historyCalendarView');
+    if (calView && calView.style.display !== 'none') renderCalendar();
+  } else if (tabId === 'tabDailyRent') {
+    renderDailyRentals();
+  } else if (tabId === 'tabBooking') {
+    renderBookingTab();
+  } else if (tabId === 'tabManage') {
+    renderManageStationsTable();
+    renderManageFnbTable();
+  } else if (tabId === 'tabSettings') {
+    loadSettingsToForm();
+  }
+}
+
+function setStationFilter(filterType) {
+  appState.activeFilter = filterType;
+  document.querySelectorAll('.filter-pill').forEach(pill => {
+    pill.classList.toggle('active', pill.dataset.filter === filterType);
+  });
+  renderStations();
+}
+
+function resetFilters() {
+  appState.activeFilter = 'all';
+  appState.searchQuery = '';
+  const searchInput = document.getElementById('searchStationInput');
+  if (searchInput) searchInput.value = '';
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p.dataset.filter === 'all'));
+  renderStations();
+}
+
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.textContent = message;
+
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(100%)';
+    toast.style.transition = 'all 0.3s ease';
+    setTimeout(() => toast.remove(), 300);
+  }, 3500);
+}
+
+// ==========================================
+// 10b. SEWA PS HARIAN (RENTAL BAWA PULANG)
+// ==========================================
+let currentDailyView = 'active'; // 'active' or 'history'
+let currentDailyConsole = 'PS4'; // 'PS4' or 'PS5'
+let selectedDailyDays = 1;
+let selectedDailyPackage = null;
+
+function switchDailyRentSubView(view) {
+  currentDailyView = view;
+  const activeView = document.getElementById('dailyRentActiveView');
+  const historyView = document.getElementById('dailyRentHistoryView');
+  const btnActive = document.getElementById('btnDailyViewActive');
+  const btnHistory = document.getElementById('btnDailyViewHistory');
+
+  if (view === 'active') {
+    if (activeView) activeView.style.display = 'block';
+    if (historyView) historyView.style.display = 'none';
+    if (btnActive) { btnActive.classList.add('btn-primary'); btnActive.classList.remove('btn-secondary'); }
+    if (btnHistory) { btnHistory.classList.add('btn-secondary'); btnHistory.classList.remove('btn-primary'); }
+  } else {
+    if (activeView) activeView.style.display = 'none';
+    if (historyView) historyView.style.display = 'block';
+    if (btnActive) { btnActive.classList.add('btn-secondary'); btnActive.classList.remove('btn-primary'); }
+    if (btnHistory) { btnHistory.classList.add('btn-primary'); btnHistory.classList.remove('btn-secondary'); }
+  }
+  renderDailyRentals();
+}
+
+const DAILY_PS5_UNITS = [
+  'PS5 Slim Digital CFI-2018 (E4560110T10533971)',
+  'PS5 Slim Disc CFI-2118 (F55801GNH10251046)'
+];
+
+function populateDailyPs5UnitSelector() {
+  const wrap = document.getElementById('dailyPs5UnitSelector');
+  const sel = document.getElementById('dailyPs5UnitSelect');
+  const unitInput = document.getElementById('dailyUnitName');
+  if (!wrap || !sel) return;
+
+  const activeRentals = (appState.dailyRentals || []).filter(r => r.status === 'active');
+  let firstAvailable = null;
+
+  sel.innerHTML = DAILY_PS5_UNITS.map(unit => {
+    const rented = activeRentals.find(r => r.unitName === unit);
+    const label = rented ? `${unit} — [Sedang Disewa: ${rented.customerName}]` : `${unit} — [Tersedia]`;
+    if (!rented && !firstAvailable) firstAvailable = unit;
+    return `<option value="${escapeHtml(unit)}">${escapeHtml(label)}</option>`;
+  }).join('');
+
+  if (firstAvailable && unitInput && (!unitInput.value || DAILY_PS5_UNITS.includes(unitInput.value))) {
+    sel.value = firstAvailable;
+    unitInput.value = firstAvailable;
+  } else if (unitInput && DAILY_PS5_UNITS.includes(unitInput.value)) {
+    sel.value = unitInput.value;
+  }
+}
+
+function onSelectDailyPs5Unit() {
+  const sel = document.getElementById('dailyPs5UnitSelect');
+  const unitInput = document.getElementById('dailyUnitName');
+  if (sel && unitInput) {
+    unitInput.value = sel.value;
+  }
+}
+
+function selectDailyConsole(consoleType) {
+  currentDailyConsole = consoleType;
+  const btnPS4 = document.getElementById('btnConsolePS4');
+  const btnPS5 = document.getElementById('btnConsolePS5');
+  const ps5Wrap = document.getElementById('dailyPs5UnitSelector');
+
+  if (consoleType === 'PS4') {
+    if (btnPS4) { btnPS4.className = 'btn btn-primary'; }
+    if (btnPS5) { btnPS5.className = 'btn btn-outline'; }
+    if (ps5Wrap) { ps5Wrap.style.display = 'none'; }
+  } else {
+    if (btnPS4) { btnPS4.className = 'btn btn-outline'; }
+    if (btnPS5) { btnPS5.className = 'btn btn-primary'; }
+    if (ps5Wrap) {
+      ps5Wrap.style.display = 'block';
+      populateDailyPs5UnitSelector();
+    }
+  }
+
+  // Render paket tarif sesuai konsol
+  renderDailyPackageButtons();
+}
+
+function renderDailyPackageButtons() {
+  const container = document.getElementById('dailyPackageButtons');
+  if (!container) return;
+
+  const tariff = DAILY_TARIFFS[currentDailyConsole] || DAILY_TARIFFS.PS4;
+  container.innerHTML = tariff.packages.map((pkg, idx) => `
+    <div class="daily-pkg-btn ${selectedDailyDays === pkg.days ? 'active' : ''}" 
+         id="dailyPkgBtn_${idx}" 
+         onclick="selectDailyPackage(${pkg.days}, ${pkg.price}, ${idx})">
+      <span class="daily-pkg-btn-title">${pkg.title}</span>
+      <span class="daily-pkg-btn-price">${formatRp(pkg.price)}</span>
+      <span class="daily-pkg-btn-saving">${pkg.saving}</span>
+    </div>
+  `).join('');
+
+  // Default select 1 Hari if not chosen
+  if (!selectedDailyPackage) {
+    selectDailyPackage(tariff.packages[0].days, tariff.packages[0].price, 0);
+  }
+}
+
+function selectDailyPackage(days, price, idx) {
+  selectedDailyDays = days;
+  selectedDailyPackage = { days, price };
+
+  document.querySelectorAll('.daily-pkg-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', i === idx);
+  });
+
+  const customInput = document.getElementById('dailyCustomDays');
+  if (customInput) customInput.value = '';
+
+  const feeInput = document.getElementById('dailyRentalFee');
+  if (feeInput) feeInput.value = price;
+
+  recalculateDailyDueDate();
+}
+
+function handleDailyCustomDays(val) {
+  const num = parseInt(val, 10);
+  if (!isNaN(num) && num > 0) {
+    selectedDailyDays = num;
+    selectedDailyPackage = null;
+    document.querySelectorAll('.daily-pkg-btn').forEach(btn => btn.classList.remove('active'));
+
+    const tariff = DAILY_TARIFFS[currentDailyConsole] || DAILY_TARIFFS.PS4;
+    let fee = num * tariff.dailyRate;
+    const match = tariff.packages.find(p => p.days === num);
+    if (match) fee = match.price;
+
+    const feeInput = document.getElementById('dailyRentalFee');
+    if (feeInput) feeInput.value = fee;
+
+    recalculateDailyDueDate();
+  }
+}
+
+function recalculateDailyDueDate() {
+  const startInput = document.getElementById('dailyStartDate');
+  const dueInput = document.getElementById('dailyDueDate');
+  if (!startInput || !dueInput) return;
+
+  const startVal = startInput.value ? new Date(startInput.value).getTime() : Date.now();
+  const dueTime = startVal + (selectedDailyDays * 24 * 60 * 60 * 1000);
+
+  const d = new Date(dueTime);
+  const pad = n => String(n).padStart(2, '0');
+  dueInput.value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatDaysHours(ms) {
+  if (ms <= 0) return '0 Jam';
+  const totalHours = Math.floor(ms / (1000 * 60 * 60));
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  if (days > 0) {
+    return `${days} Hari ${hours} Jam`;
+  }
+  return `${hours} Jam`;
+}
+
+function openNewDailyRentModal() {
+  document.getElementById('dailyRentEditId').value = '';
+  document.getElementById('modalDailyRentTitle').textContent = '🛵 Form Sewa PS Harian (Bawa Pulang)';
+  document.getElementById('dailyUnitName').value = '';
+  document.getElementById('dailyCustomerName').value = '';
+  document.getElementById('dailyCustomerPhone').value = '';
+  document.getElementById('dailyCustomerAddress').value = '';
+  if (document.getElementById('dailyGuaranteeNumber1')) document.getElementById('dailyGuaranteeNumber1').value = '';
+  if (document.getElementById('dailyGuaranteeType2')) document.getElementById('dailyGuaranteeType2').value = 'SIM A / C Aktif';
+  if (document.getElementById('dailyGuaranteeNumber2')) document.getElementById('dailyGuaranteeNumber2').value = '';
+  document.getElementById('dailyPaymentStatus').value = 'Lunas';
+  document.getElementById('dailyNotes').value = '';
+
+  document.getElementById('itemConsole').checked = true;
+  document.getElementById('itemController').checked = true;
+  document.getElementById('itemHdmi').checked = true;
+  document.getElementById('itemPower').checked = true;
+  document.getElementById('itemCharge').checked = true;
+  document.getElementById('itemBag').checked = true;
+
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const nowStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  document.getElementById('dailyStartDate').value = nowStr;
+
+  selectedDailyPackage = null;
+  selectDailyConsole('PS4');
+  selectDailyPackage(1, 100000, 0);
+
+  openModal('modalDailyRentForm');
+}
+
+function openEditDailyRentModal(id) {
+  const item = (appState.dailyRentals || []).find(r => r.id === id);
+  if (!item) return;
+
+  document.getElementById('dailyRentEditId').value = item.id;
+  document.getElementById('modalDailyRentTitle').textContent = `✏️ Edit Sewa PS Harian - ${item.id}`;
+  document.getElementById('dailyUnitName').value = item.unitName || '';
+  document.getElementById('dailyCustomerName').value = item.customerName || '';
+  document.getElementById('dailyCustomerPhone').value = item.customerPhone || '';
+  document.getElementById('dailyCustomerAddress').value = item.customerAddress || '';
+  if (document.getElementById('dailyGuaranteeNumber1')) document.getElementById('dailyGuaranteeNumber1').value = item.guaranteeNumber1 || item.guaranteeNumber || '';
+  if (document.getElementById('dailyGuaranteeType2')) document.getElementById('dailyGuaranteeType2').value = item.guaranteeType2 || 'SIM A / C Aktif';
+  if (document.getElementById('dailyGuaranteeNumber2')) document.getElementById('dailyGuaranteeNumber2').value = item.guaranteeNumber2 || '';
+  document.getElementById('dailyPaymentStatus').value = item.paymentStatus || 'Lunas';
+  document.getElementById('dailyRentalFee').value = item.rentalFee || 0;
+  document.getElementById('dailyNotes').value = item.notes || '';
+
+  const pad = n => String(n).padStart(2, '0');
+  if (item.startDate) {
+    const s = new Date(item.startDate);
+    document.getElementById('dailyStartDate').value = `${s.getFullYear()}-${pad(s.getMonth()+1)}-${pad(s.getDate())}T${pad(s.getHours())}:${pad(s.getMinutes())}`;
+  }
+  if (item.dueDate) {
+    const d = new Date(item.dueDate);
+    document.getElementById('dailyDueDate').value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  const eq = item.equipment || {};
+  document.getElementById('itemConsole').checked = eq.console !== false;
+  document.getElementById('itemController').checked = eq.controllers !== false;
+  document.getElementById('itemHdmi').checked = eq.hdmi !== false;
+  document.getElementById('itemPower').checked = eq.power !== false;
+  document.getElementById('itemCharge').checked = eq.charge !== false;
+  document.getElementById('itemBag').checked = eq.bag !== false;
+
+  selectDailyConsole(item.console || 'PS4');
+  selectedDailyDays = item.durationDays || 1;
+
+  openModal('modalDailyRentForm');
+}
+
+function saveDailyRental() {
+  const editId = document.getElementById('dailyRentEditId').value;
+  const customerName = document.getElementById('dailyCustomerName').value.trim();
+  const customerPhone = document.getElementById('dailyCustomerPhone').value.trim();
+  const customerAddress = document.getElementById('dailyCustomerAddress').value.trim();
+  const unitName = document.getElementById('dailyUnitName').value.trim() || `${currentDailyConsole} Harian`;
+
+  // Ambil data jaminan ganda (baru) atau fallback ke lama
+  const guaranteeNumber1 = (document.getElementById('dailyGuaranteeNumber1') || {}).value?.trim() || '';
+  const guaranteeType2 = (document.getElementById('dailyGuaranteeType2') || {}).value || 'SIM A / C Aktif';
+  const guaranteeNumber2 = (document.getElementById('dailyGuaranteeNumber2') || {}).value?.trim() || '';
+  // Combined label for display
+  const guaranteeType = `KTP Asli + ${guaranteeType2}`;
+  const guaranteeNumber = guaranteeNumber1;
+
+  const startDateVal = document.getElementById('dailyStartDate').value;
+  const dueDateVal = document.getElementById('dailyDueDate').value;
+  const fee = parseInt(document.getElementById('dailyRentalFee').value, 10);
+  const paymentStatus = document.getElementById('dailyPaymentStatus').value;
+  const notes = document.getElementById('dailyNotes').value.trim();
+
+  if (!customerName || !customerPhone) {
+    alert('Harap isi Nama Lengkap dan No. WhatsApp/HP penyewa!');
+    return;
+  }
+  if (!guaranteeNumber1) {
+    alert('Harap isi Nomor NIK KTP penyewa (Jaminan 1 wajib diisi)!');
+    return;
+  }
+  if (!guaranteeNumber2) {
+    alert('Harap isi Nomor SIM/STNK/BPKB penyewa (Jaminan 2 wajib diisi)!');
+    return;
+  }
+  if (isNaN(fee) || fee <= 0) {
+    alert('Harap masukkan total biaya sewa yang valid!');
+    return;
+  }
+
+  const equipment = {
+    console: document.getElementById('itemConsole').checked,
+    controllers: document.getElementById('itemController').checked,
+    hdmi: document.getElementById('itemHdmi').checked,
+    power: document.getElementById('itemPower').checked,
+    charge: document.getElementById('itemCharge').checked,
+    bag: document.getElementById('itemBag').checked
+  };
+
+  const startDate = startDateVal ? new Date(startDateVal).toISOString() : new Date().toISOString();
+  const dueDate = dueDateVal ? new Date(dueDateVal).toISOString() : new Date(Date.now() + selectedDailyDays * 86400000).toISOString();
+
+  if (!appState.dailyRentals) appState.dailyRentals = [];
+
+  if (editId) {
+    const idx = appState.dailyRentals.findIndex(r => r.id === editId);
+    if (idx !== -1) {
+      appState.dailyRentals[idx] = {
+        ...appState.dailyRentals[idx],
+        console: currentDailyConsole,
+        unitName,
+        customerName,
+        customerPhone,
+        customerAddress,
+        guaranteeType,
+        guaranteeNumber,
+        guaranteeNumber1,
+        guaranteeType2,
+        guaranteeNumber2,
+        startDate,
+        dueDate,
+        durationDays: selectedDailyDays,
+        rentalFee: fee,
+        paymentStatus,
+        equipment,
+        notes
+      };
+      showToast(`Data sewa ${editId} berhasil diperbarui!`, 'success');
+    }
+  } else {
+    const newRent = {
+      id: 'RNT-' + Date.now().toString(36).toUpperCase(),
+      console: currentDailyConsole,
+      unitName,
+      customerName,
+      customerPhone,
+      customerAddress,
+      guaranteeType,
+      guaranteeNumber,
+      guaranteeNumber1,
+      guaranteeType2,
+      guaranteeNumber2,
+      startDate,
+      dueDate,
+      durationDays: selectedDailyDays,
+      rentalFee: fee,
+      paymentStatus,
+      equipment,
+      notes,
+      createdAt: Date.now(),
+      status: 'active'
+    };
+    appState.dailyRentals.unshift(newRent);
+    showToast(`Sewa harian baru untuk ${customerName} berhasil disimpan!`, 'success');
+  }
+
+  saveDailyRentals();
+  closeModal('modalDailyRentForm');
+  renderDailyRentals();
+}
+
+function renderDailyRentals() {
+  const activeTbody = document.getElementById('dailyRentActiveTableBody');
+  const historyTbody = document.getElementById('dailyRentHistoryTableBody');
+  if (!activeTbody && !historyTbody) return;
+
+  const q = (document.getElementById('dailyRentSearchInput')?.value || '').toLowerCase().trim();
+  const now = Date.now();
+
+  const activeList = appState.dailyRentals || [];
+  const historyList = appState.dailyRentalHistory || [];
+
+  // Update Stats
+  const activeCount = activeList.length;
+  let dueCount = 0;
+  activeList.forEach(r => {
+    const due = new Date(r.dueDate).getTime();
+    if (due - now <= 24 * 3600 * 1000) dueCount++;
+  });
+
+  const totalIncome = [...activeList, ...historyList].reduce((sum, r) => sum + (r.rentalFee || 0) + (r.fineAmount || 0), 0);
+
+  const statActiveEl = document.getElementById('statDailyActiveCount');
+  const statDueEl = document.getElementById('statDailyDueCount');
+  const statIncomeEl = document.getElementById('statDailyTotalIncome');
+  const badgeActiveEl = document.getElementById('dailyActiveBadgeCount');
+  const badgeHistoryEl = document.getElementById('dailyHistoryBadgeCount');
+
+  if (statActiveEl) statActiveEl.textContent = `${activeCount} Unit`;
+  if (statDueEl) statDueEl.textContent = `${dueCount} Unit`;
+  if (statIncomeEl) statIncomeEl.textContent = formatRp(totalIncome);
+  if (badgeActiveEl) badgeActiveEl.textContent = activeCount;
+  if (badgeHistoryEl) badgeHistoryEl.textContent = historyList.length;
+
+  const filteredActive = activeList.filter(r => {
+    if (!q) return true;
+    return (r.customerName || '').toLowerCase().includes(q) ||
+           (r.customerPhone || '').toLowerCase().includes(q) ||
+           (r.unitName || '').toLowerCase().includes(q) ||
+           (r.id || '').toLowerCase().includes(q);
+  });
+
+  const filteredHistory = historyList.filter(r => {
+    if (!q) return true;
+    return (r.customerName || '').toLowerCase().includes(q) ||
+           (r.customerPhone || '').toLowerCase().includes(q) ||
+           (r.unitName || '').toLowerCase().includes(q) ||
+           (r.id || '').toLowerCase().includes(q);
+  });
+
+  // Render Active Table
+  if (activeTbody) {
+    if (filteredActive.length === 0) {
+      activeTbody.innerHTML = `
+        <tr>
+          <td colspan="9" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+            Belum ada unit yang sedang disewa harian saat ini.<br>
+            <button class="btn btn-primary btn-sm" onclick="openNewDailyRentModal()" style="margin-top: 0.75rem;">
+              ➕ Buat Sewa Unit Baru
+            </button>
+          </td>
+        </tr>
+      `;
+    } else {
+      activeTbody.innerHTML = filteredActive.map(item => {
+        const dueTime = new Date(item.dueDate).getTime();
+        const diffMs = dueTime - now;
+
+        let statusBadge = '';
+        if (diffMs < 0) {
+          statusBadge = `<span class="daily-status-badge daily-status-overdue">🔴 Terlambat ${formatDaysHours(Math.abs(diffMs))}</span>`;
+        } else if (diffMs <= 24 * 3600 * 1000) {
+          statusBadge = `<span class="daily-status-badge daily-status-due-today">🟡 Sisa ${formatDaysHours(diffMs)} (Jatuh Tempo!)</span>`;
+        } else {
+          statusBadge = `<span class="daily-status-badge daily-status-active">🟢 Sisa ${formatDaysHours(diffMs)}</span>`;
+        }
+
+        let payBadge = '';
+        if (item.paymentStatus === 'Lunas') {
+          payBadge = `<span class="badge" style="background: rgba(74, 222, 128, 0.15); color: #4ade80;">Lunas</span>`;
+        } else if (item.paymentStatus === 'DP') {
+          payBadge = `<span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24;">DP</span>`;
+        } else {
+          payBadge = `<span class="badge" style="background: rgba(239, 68, 68, 0.2); color: #f87171;">Belum Bayar</span>`;
+        }
+
+        const consoleColor = item.console === 'PS5' ? '#38bdf8' : '#60a5fa';
+
+        return `
+          <tr>
+            <td><strong>${item.id}</strong></td>
+            <td>
+              <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: ${consoleColor}; font-weight: 700;">${item.console}</span>
+              <div style="font-size: 0.82rem; color: #cbd5e1; margin-top: 0.15rem;">${item.unitName || '-'}</div>
+            </td>
+            <td>
+              <strong>${item.customerName}</strong>
+              <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.35rem; margin-top: 0.15rem;">
+                <span>📞 ${item.customerPhone}</span>
+              </div>
+            </td>
+            <td>
+              <span style="font-size: 0.85rem; color: #cbd5e1;">${item.guaranteeType || '-'}</span>
+              ${item.guaranteeNumber ? `<div style="font-size: 0.75rem; color: var(--text-muted);">${item.guaranteeNumber}</div>` : ''}
+            </td>
+            <td>
+              <strong>${item.durationDays} Hari</strong>
+              <div style="font-size: 0.8rem; color: #38bdf8; font-weight: 700;">${formatRp(item.rentalFee)}</div>
+            </td>
+            <td>
+              <div style="font-size: 0.82rem;">${formatDate(item.startDate)} ${formatClock(item.startDate)}</div>
+            </td>
+            <td>
+              <div style="font-size: 0.82rem; margin-bottom: 0.25rem;">${formatDate(item.dueDate)} ${formatClock(item.dueDate)}</div>
+              ${statusBadge}
+            </td>
+            <td>
+              <div>${payBadge}</div>
+            </td>
+            <td>
+              <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+                <button class="btn btn-sm btn-warning" onclick="extendDailyRental('${item.id}')" title="Tambah Durasi Sewa (Otomatis Tambah Biaya)" style="padding: 0.3rem 0.6rem; font-weight: 700;">
+                  ⏱️ + Hari
+                </button>
+                <button class="btn btn-sm btn-success" onclick="openReturnDailyRentModal('${item.id}')" title="Selesai & Kembalikan Unit" style="padding: 0.3rem 0.6rem;">
+                  ✅ Selesai
+                </button>
+                <button class="btn btn-sm btn-outline" onclick="openWhatsAppReminder('${item.id}')" title="Kirim Pengingat WhatsApp" style="color: #22c55e; border-color: rgba(34,197,94,0.4); padding: 0.3rem 0.5rem;">
+                  💬 WA
+                </button>
+                <button class="btn btn-sm btn-outline" onclick="showDailyRentalReceipt('${item.id}')" title="Cetak Surat Perjanjian & Bukti Sewa" style="padding: 0.3rem 0.5rem;">
+                  📄 Surat
+                </button>
+                <button class="btn btn-sm btn-secondary" onclick="openEditDailyRentModal('${item.id}')" title="Edit Data" style="padding: 0.3rem 0.5rem;">
+                  ✏️
+                </button>
+                <button class="btn btn-sm btn-danger" onclick="deleteDailyRental('${item.id}', false)" title="Hapus" style="padding: 0.3rem 0.5rem;">
+                  🗑️
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+  }
+
+  // Render History Table
+  if (historyTbody) {
+    if (filteredHistory.length === 0) {
+      historyTbody.innerHTML = `
+        <tr>
+          <td colspan="9" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+            Belum ada data riwayat pengembalian sewa harian.
+          </td>
+        </tr>
+      `;
+    } else {
+      historyTbody.innerHTML = filteredHistory.map(item => `
+        <tr>
+          <td><strong>${item.id}</strong></td>
+          <td>
+            <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">${item.console}</span>
+            <div style="font-size: 0.8rem; color: #cbd5e1;">${item.unitName || '-'}</div>
+          </td>
+          <td>
+            <strong>${item.customerName}</strong>
+            <div style="font-size: 0.78rem; color: var(--text-muted);">${item.customerPhone}</div>
+          </td>
+          <td>${item.durationDays} Hari</td>
+          <td>${formatDate(item.startDate)}</td>
+          <td>${formatDate(item.returnDate || item.dueDate)}</td>
+          <td>
+            <strong style="color: #4ade80;">${formatRp((item.rentalFee || 0) + (item.fineAmount || 0))}</strong>
+            ${item.fineAmount ? `<div style="font-size: 0.72rem; color: #f87171;">(Denda: ${formatRp(item.fineAmount)})</div>` : ''}
+          </td>
+          <td>
+            <span style="font-size: 0.8rem; color: #94a3b8;">${item.returnNotes || 'Kondisi baik & lengkap'}</span>
+          </td>
+          <td>
+            <div style="display: flex; gap: 0.35rem; align-items: center;">
+              <button class="btn btn-sm btn-outline" onclick="showDailyRentalReceipt('${item.id}', true)" title="Cetak / Buka Bukti Sewa">
+                📄 Surat
+              </button>
+              <button class="btn btn-sm btn-danger" onclick="deleteDailyRental('${item.id}', true)" title="Hapus dari riwayat" style="padding: 0.3rem 0.5rem;">
+                🗑️
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+  }
+}
+
+/**
+ * Hitung denda keterlambatan sewa harian secara otomatis:
+ * - PS4: Rp 10.000 / jam
+ * - PS5: Rp 13.000 / jam
+ * - Dihitung flat dan dibulatkan ke atas per jam berjalan:
+ *   Contoh: telat 50 menit -> denda 1 jam (PS4: 10.000, PS5: 13.000)
+ *   Contoh: telat 1 jam 20 menit -> denda 2 jam (PS4: 20.000, PS5: 26.000)
+ * - Jika keterlambatan melewati 24 jam, dihitung sebagai tambahan 1 hari sewa (atau kelipatannya).
+ */
+function calculateDailyRentPenalty(item) {
+  if (!item || !item.dueDate) {
+    return { isLate: false, inTolerance: true, totalMinutes: 0, lateHours: 0, hourlyRate: 10000, dailyRate: 100000, fine: 0, breakdownText: 'Tepat waktu', timeDesc: '0 menit' };
+  }
+
+  const now = Date.now();
+  const dueTime = new Date(item.dueDate).getTime();
+  const diffMs = now - dueTime;
+
+  const isPS5 = (item.console || '').toUpperCase().includes('PS5');
+  const hourlyRate = isPS5 ? 13000 : 10000;
+  const tariff = DAILY_TARIFFS[isPS5 ? 'PS5' : 'PS4'] || DAILY_TARIFFS.PS4;
+  const dailyRate = tariff.dailyRate || (isPS5 ? 200000 : 100000);
+
+  if (diffMs <= 0) {
+    return {
+      isLate: false,
+      inTolerance: true,
+      totalMinutes: 0,
+      lateHours: 0,
+      hourlyRate,
+      dailyRate,
+      fine: 0,
+      breakdownText: 'Unit belum jatuh tempo (Tepat waktu)',
+      timeDesc: '0 menit'
+    };
+  }
+
+  const totalMinutes = Math.floor(diffMs / 60000);
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  const timeDesc = h > 0 ? `${h} jam ${m} menit` : `${m} menit`;
+
+  let lateHours = 0;
+  let fine = 0;
+  let breakdownText = '';
+  const inTolerance = totalMinutes <= 20;
+
+  if (inTolerance) {
+    lateHours = 0;
+    fine = 0;
+    breakdownText = `Terlambat ${timeDesc} (Masih dalam batas toleransi 20 menit, Denda: Rp 0)`;
+  } else {
+    // Lewat dari 20 menit: pembulatan ke atas per jam
+    const lateMinutesBeyondTolerance = totalMinutes - 20;
+    lateHours = Math.ceil(lateMinutesBeyondTolerance / 60);
+
+    if (lateHours <= 24) {
+      fine = lateHours * hourlyRate;
+      breakdownText = `Terlambat ${timeDesc} (Melewati toleransi 20 menit, terhitung denda ${lateHours} jam x ${formatRp(hourlyRate)}/jam = ${formatRp(fine)})`;
+    } else {
+      const extraDays = Math.ceil(lateHours / 24);
+      fine = extraDays * dailyRate;
+      breakdownText = `Terlambat ${timeDesc} (${lateHours} jam denda / lewat 24 jam, dihitung tambahan ${extraDays} hari sewa x ${formatRp(dailyRate)} = ${formatRp(fine)})`;
+    }
+  }
+
+  return {
+    isLate: true,
+    inTolerance,
+    totalMinutes,
+    timeDesc,
+    lateHours,
+    hourlyRate,
+    dailyRate,
+    fine,
+    breakdownText
+  };
+}
+
+function openReturnDailyRentModal(id) {
+  const item = (appState.dailyRentals || []).find(r => r.id === id);
+  if (!item) return;
+
+  document.getElementById('returnRentId').value = item.id;
+  const penalty = calculateDailyRentPenalty(item);
+
+  let lateHtml = '';
+  if (penalty.isLate) {
+    if (penalty.fine === 0) {
+      lateHtml = `
+        <div style="background: rgba(234, 179, 8, 0.15); border: 1px solid rgba(234, 179, 8, 0.4); border-radius: 6px; padding: 0.6rem 0.8rem; margin-top: 0.5rem; color: #facc15;">
+          <div style="font-weight: 700; font-size: 0.92rem;">⏱️ Lewat Jadwal: ${penalty.timeDesc} (Dalam Toleransi 20 Menit)</div>
+          <div style="font-size: 0.82rem; color: #fef08a; margin-top: 0.2rem;">
+            Unit melewati jam pengembalian tetapi masih dalam batas toleransi 20 menit (Denda: Rp 0).
+          </div>
+        </div>
+      `;
+    } else {
+      lateHtml = `
+        <div style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 6px; padding: 0.6rem 0.8rem; margin-top: 0.5rem; color: #f87171;">
+          <div style="font-weight: 700; font-size: 0.92rem;">⚠️ Terlambat: ${penalty.timeDesc} (${penalty.lateHours} Jam Denda)!</div>
+          <div style="font-size: 0.82rem; color: #fca5a5; margin-top: 0.2rem;">
+            ${penalty.breakdownText}
+          </div>
+        </div>
+      `;
+    }
+  } else {
+    lateHtml = `
+      <div style="background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.3); border-radius: 6px; padding: 0.45rem 0.75rem; margin-top: 0.5rem; color: #4ade80; font-size: 0.85rem; font-weight: 600;">
+        ✅ Pengembalian tepat waktu (Tidak ada denda keterlambatan).
+      </div>
+    `;
+  }
+
+  document.getElementById('returnRentSummary').innerHTML = `
+    <div style="background: rgba(15, 23, 42, 0.4); padding: 0.85rem; border-radius: 8px; font-size: 0.88rem;">
+      <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem;">
+        <span>Penyewa:</span> <strong>${item.customerName} (${item.customerPhone})</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem;">
+        <span>Konsol & Unit:</span> <strong>${item.console} - ${item.unitName}</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin-bottom: 0.3rem;">
+        <span>Jatuh Tempo:</span> <span>${formatDate(item.dueDate)} ${formatClock(item.dueDate)}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span>Biaya Sewa Awal:</span> <strong style="color: #38bdf8;">${formatRp(item.rentalFee)}</strong>
+      </div>
+      ${lateHtml}
+    </div>
+  `;
+
+  document.getElementById('chkReturnConsole').checked = true;
+  document.getElementById('chkReturnControllers').checked = true;
+  document.getElementById('chkReturnCables').checked = true;
+  document.getElementById('chkReturnGuarantee').checked = true;
+
+  // Set nilai denda awal otomatis (namun bebas diedit manual oleh kasir)
+  const fineInput = document.getElementById('returnFineAmount');
+  if (fineInput) {
+    fineInput.value = penalty.fine;
+  }
+
+  // Tampilkan hint di bawah input denda manual
+  const hintEl = document.getElementById('returnFineCalculationHint');
+  if (hintEl) {
+    if (!penalty.isLate) {
+      hintEl.innerHTML = `💡 <em>Unit tepat waktu (denda Rp 0). Anda dapat mengetik nominal denda manual di atas jika ada kerusakan/kehilangan kelengkapan.</em>`;
+    } else if (penalty.fine === 0) {
+      hintEl.innerHTML = `💡 <em>Unit terlambat ${penalty.timeDesc} tetapi masih dalam batas toleransi 20 menit (denda Rp 0). Anda tetap dapat mengubah nominal secara manual di atas jika diperlukan.</em>`;
+    } else {
+      hintEl.innerHTML = `💡 <em>Denda terhitung otomatis: ${formatRp(penalty.fine)} (${penalty.breakdownText}). Anda dapat mengubah nominal ini secara manual di atas jika ada penyesuaian/diskon.</em>`;
+    }
+  }
+
+  document.getElementById('returnNotes').value = !penalty.isLate
+    ? 'Unit kembali tepat waktu dalam kondisi lengkap & normal.'
+    : (penalty.fine === 0
+        ? `Unit kembali lewat ${penalty.timeDesc} (masih dalam toleransi 20 menit, denda Rp 0).`
+        : `Unit kembali terlambat ${penalty.timeDesc}. Denda: ${formatRp(penalty.fine)}.`);
+
+  openModal('modalDailyRentReturn');
+}
+
+function extendDailyRental(id) {
+  const item = (appState.dailyRentals || []).find(r => r.id === id);
+  if (!item) return;
+
+  const tariff = DAILY_TARIFFS[item.console] || DAILY_TARIFFS.PS4;
+  const dailyRate = tariff.dailyRate || 100000;
+
+  const input = prompt(
+    `Tambah durasi sewa untuk ${item.customerName} (${item.console}):\n` +
+    `Tarif tambahan: ${formatRp(dailyRate)} / hari\n` +
+    `Masukkan jumlah hari tambahan:`,
+    '1'
+  );
+  if (input === null) return;
+
+  const extraDays = parseInt(input, 10);
+  if (isNaN(extraDays) || extraDays <= 0) {
+    showToast('Jumlah hari tambahan harus angka lebih dari 0.', 'error');
+    return;
+  }
+
+  const extraFee = extraDays * dailyRate;
+  item.durationDays = (Number(item.durationDays) || 0) + extraDays;
+  item.rentalFee = (Number(item.rentalFee) || 0) + extraFee;
+  item.dueDate = new Date(new Date(item.dueDate).getTime() + extraDays * 24 * 60 * 60 * 1000).toISOString();
+
+  syncToServer();
+  renderDailyRentals();
+  showToast(
+    `Durasi ditambah +${extraDays} Hari (+${formatRp(extraFee)}). Total sekarang: ${item.durationDays} Hari (${formatRp(item.rentalFee)}).`,
+    'success'
+  );
+}
+
+function confirmReturnDailyRental() {
+  const id = document.getElementById('returnRentId').value;
+  const item = (appState.dailyRentals || []).find(r => r.id === id);
+  if (!item) return;
+
+  // Baca nominal denda (mendukung input manual kasir)
+  const fineVal = document.getElementById('returnFineAmount').value;
+  const fine = parseInt(fineVal, 10);
+  const finalFine = isNaN(fine) || fine < 0 ? 0 : fine;
+  const returnNotes = document.getElementById('returnNotes').value.trim();
+
+  const completedRecord = {
+    ...item,
+    status: 'returned',
+    returnDate: new Date().toISOString(),
+    fineAmount: finalFine,
+    returnNotes
+  };
+
+  if (!appState.dailyRentalHistory) appState.dailyRentalHistory = [];
+  appState.dailyRentalHistory.unshift(completedRecord);
+
+  appState.dailyRentals = appState.dailyRentals.filter(r => r.id !== id);
+
+  saveDailyRentals();
+  closeModal('modalDailyRentReturn');
+  renderDailyRentals();
+  renderHistoryTable();
+  updateStatsHeader();
+
+  showToast(`Unit sewa ${item.unitName} milik ${item.customerName} berhasil dikembalikan! Total: ${formatRp((item.rentalFee || 0) + finalFine)}`, 'success');
+}
+
+function deleteDailyRental(id, isHistory = false) {
+  if (confirm(`Yakin ingin menghapus data sewa ${id}? Tindakan ini tidak dapat dibatalkan.`)) {
+    if (isHistory) {
+      appState.dailyRentalHistory = (appState.dailyRentalHistory || []).filter(r => r.id !== id);
+    } else {
+      appState.dailyRentals = (appState.dailyRentals || []).filter(r => r.id !== id);
+    }
+    saveDailyRentals();
+    renderDailyRentals();
+    renderHistoryTable();
+    updateStatsHeader();
+    showToast(`Data sewa ${id} berhasil dihapus.`, 'info');
+  }
+}
+
+function openWhatsAppReminder(id) {
+  const item = (appState.dailyRentals || []).find(r => r.id === id);
+  if (!item) return;
+
+  let phone = (item.customerPhone || '').replace(/[^0-9]/g, '');
+  if (phone.startsWith('0')) {
+    phone = '62' + phone.slice(1);
+  }
+  if (!phone) {
+    alert('Nomor WhatsApp penyewa belum diisi atau tidak valid!');
+    return;
+  }
+
+  const shopName = appState.settings.shopName || 'PlayHouseStation Billing';
+  const dueDateStr = `${formatDate(item.dueDate)} pukul ${formatClock(item.dueDate)}`;
+  const penalty = calculateDailyRentPenalty(item);
+
+  const consoleName = item.console || 'PlayStation';
+  const unitName = item.unitName || 'Unit';
+
+  let msg = '';
+  if (penalty.isLate) {
+    if (penalty.fine === 0) {
+      // Telat tetapi masih dalam batas toleransi 20 menit
+      msg =
+        `Halo Kak *${item.customerName}*, kami dari *${shopName}* 🎮\n\n` +
+        `⚠️ *PEMBERITAHUAN WAKTU PENGEMBALIAN UNIT*\n` +
+        `Masa sewa konsol *${consoleName} (${unitName})* telah melewati waktu pengembalian pada *${dueDateStr}* (lewat *${penalty.timeDesc}*).\n\n` +
+        `Saat ini unit masih dalam *masa batas toleransi 20 menit* (Denda: *Rp 0*).\n` +
+        `Mohon segera mengembalikan unit konsol beserta seluruh kelengkapannya sebelum batas waktu toleransi 20 menit berakhir agar tidak dikenakan denda keterlambatan.\n\n` +
+        `📌 *Ketentuan Denda Keterlambatan:*\n` +
+        `• Toleransi keterlambatan maksimal 20 menit dari jam pengembalian yang disepakati.\n` +
+        `• Keterlambatan pengembalian dikenakan denda *Rp 10.000/jam (PS4)* dan *Rp 13.000/jam (PS5)* dengan sistem pembulatan ke atas setiap melewati batas 20 menit.\n` +
+        `• Jika melewati 24 jam, dihitung sebagai *tambahan 1 hari sewa*.\n\n` +
+        `Jaminan Anda (KTP Asli Wajib + Dokumen Pendukung) akan kami kembalikan utuh setelah unit dicek dalam kondisi lengkap & normal. Terima kasih! 🙏`;
+    } else {
+      // Telat melewati batas toleransi 20 menit
+      msg =
+        `Halo Kak *${item.customerName}*, kami dari *${shopName}* 🎮\n\n` +
+        `⚠️ *PEMBERITAHUAN KETERLAMBATAN PENGEMBALIAN UNIT*\n` +
+        `Masa sewa konsol *${consoleName} (${unitName})* telah *LEWAT JATUH TEMPO* sejak *${dueDateStr}*.\n\n` +
+        `📊 *Status Keterlambatan Saat Ini:*\n` +
+        `• Durasi Keterlambatan : *${penalty.timeDesc}* (terhitung denda *${penalty.lateHours} jam*)\n` +
+        `• Tarif Denda : *${formatRp(penalty.hourlyRate)} / jam*\n` +
+        `• *TOTAL ESTIMASI DENDA SAAT INI : ${formatRp(penalty.fine)}*\n` +
+        `  (${penalty.breakdownText})\n\n` +
+        `📌 *Ketentuan Denda Keterlambatan:*\n` +
+        `• Toleransi keterlambatan maksimal 20 menit dari jam pengembalian yang disepakati.\n` +
+        `• Keterlambatan pengembalian dikenakan denda *Rp 10.000/jam (PS4)* dan *Rp 13.000/jam (PS5)* dengan sistem pembulatan ke atas setiap melewati batas 20 menit.\n` +
+        `• Jika melewati 24 jam, dihitung sebagai *tambahan 1 hari sewa*.\n\n` +
+        `Mohon untuk segera mengembalikan unit konsol beserta seluruh kelengkapannya (stik controller, kabel HDMI, kabel power, charger, dan tas) ke rental agar denda tidak terus bertambah.\n` +
+        `Jaminan Anda (KTP Asli Wajib + Dokumen Pendukung) akan kami kembalikan utuh setelah unit dicek dalam kondisi lengkap & normal. Terima kasih! 🙏`;
+    }
+  } else {
+    // Pesan jika BELUM JATUH TEMPO (Pengingat)
+    msg =
+      `Halo Kak *${item.customerName}*, kami dari *${shopName}* 🎮\n\n` +
+      `Mengingatkan bahwa masa sewa konsol *${consoleName} (${unitName})* akan jatuh tempo pada:\n` +
+      `🗓️ *${dueDateStr}*\n\n` +
+      `Mohon dipersiapkan unit konsol serta seluruh kelengkapannya (stik controller, kabel HDMI, kabel power, charger, dan tas) untuk pengembalian tepat waktu.\n\n` +
+      `📋 *Ketentuan Pengembalian & Denda:*\n` +
+      `• Toleransi keterlambatan maksimal 20 menit dari jam pengembalian yang disepakati.\n` +
+      `• Keterlambatan pengembalian dikenakan denda *Rp 10.000/jam (PS4)* dan *Rp 13.000/jam (PS5)* dengan sistem pembulatan ke atas setiap melewati batas 20 menit.\n` +
+      `• Jika melewati 24 jam, dihitung sebagai *tambahan 1 hari sewa*.\n\n` +
+      `Jaminan Anda (KTP Asli Wajib + Dokumen Pendukung) akan kami kembalikan utuh saat unit dicek dalam kondisi lengkap & normal. Terima kasih banyak! 🙏🎮`;
+  }
+
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+/** Variabel global untuk menyimpan ID sewa yang sedang dibuka di modal receipt */
+let _currentDailyReceiptId = null;
+let _currentDailyReceiptIsHistory = false;
+
+function showDailyRentalReceipt(id, isHistory = false) {
+  _currentDailyReceiptId = id;
+  _currentDailyReceiptIsHistory = isHistory;
+
+  const list = isHistory ? (appState.dailyRentalHistory || []) : (appState.dailyRentals || []);
+  const item = list.find(r => r.id === id);
+  if (!item) return;
+
+  const container = document.getElementById('dailyReceiptPreview');
+  if (!container) return;
+
+  const eq = item.equipment || {};
+  const eqList = [];
+  if (eq.console !== false) eqList.push('1x Unit Konsol PS');
+  if (eq.controllers !== false) eqList.push('2x Stik Controller Original');
+  if (eq.hdmi !== false) eqList.push('1x Kabel HDMI');
+  if (eq.power !== false) eqList.push('1x Kabel Power');
+  if (eq.charge !== false) eqList.push('1x Kabel Charger Stik');
+  if (eq.bag !== false) eqList.push('1x Box / Tas Pelindung');
+
+  // Tampilkan jaminan (baru 2 dokumen atau lama)
+  const jaminan1Label = item.guaranteeNumber1
+    ? `KTP Asli (NIK: ${item.guaranteeNumber1})`
+    : `${item.guaranteeType || 'KTP Asli'} (${item.guaranteeNumber || '-'})`;
+  const jaminan2Html = item.guaranteeType2
+    ? `<div style="display:flex;justify-content:space-between;"><span>Jaminan 2:</span> <strong>${item.guaranteeType2} (${item.guaranteeNumber2 || '-'})</strong></div>`
+    : '';
+
+  container.innerHTML = `
+    <div class="receipt-box" id="print-area" style="font-family: monospace; font-size: 0.85rem; line-height: 1.4;">
+      <div class="receipt-header" style="text-align: center; border-bottom: 1px dashed #000; padding-bottom: 0.5rem; margin-bottom: 0.5rem;">
+        <h2 style="font-size: 1.15rem; font-weight: 800; margin: 0;">${appState.settings.shopName || 'PlayHouseStation Billing'}</h2>
+        <p style="margin: 0.2rem 0; font-size: 0.75rem;">${appState.settings.shopAddress || ''}</p>
+        <p style="margin: 0; font-size: 0.75rem;">WhatsApp/Telp: ${appState.settings.shopPhone || ''}</p>
+        <div style="font-weight: 800; margin-top: 0.4rem; text-transform: uppercase;">SURAT BUKTI SEWA PS HARIAN</div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; margin-bottom: 0.2rem;">
+        <span>No. Transaksi:</span> <strong>${item.id}</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin-bottom: 0.2rem;">
+        <span>Tanggal Mulai:</span> <span>${formatDate(item.startDate)} ${formatClock(item.startDate)}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin-bottom: 0.2rem;">
+        <span>Jatuh Tempo:</span> <strong>${formatDate(item.dueDate)} ${formatClock(item.dueDate)}</strong>
+      </div>
+
+      <div style="border-top: 1px dashed #000; margin: 0.4rem 0;"></div>
+
+      <div style="font-weight: 700; margin-bottom: 0.2rem;">DATA PENYEWA:</div>
+      <div style="display: flex; justify-content: space-between;">
+        <span>Nama:</span> <strong>${item.customerName}</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span>No. WhatsApp/HP:</span> <span>${item.customerPhone}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span>Alamat:</span> <span>${item.customerAddress || '-'}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span>Jaminan 1 (Wajib):</span> <strong>${jaminan1Label}</strong>
+      </div>
+      ${jaminan2Html}
+
+      <div style="border-top: 1px dashed #000; margin: 0.4rem 0;"></div>
+
+      <div style="font-weight: 700; margin-bottom: 0.2rem;">UNIT & KELENGKAPAN:</div>
+      <div style="display: flex; justify-content: space-between;">
+        <span>Tipe Konsol:</span> <strong>${item.console} (${item.unitName})</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span>Durasi Paket:</span> <strong>${item.durationDays} Hari</strong>
+      </div>
+      <div style="margin-top: 0.25rem; font-size: 0.78rem;">
+        Kelengkapan: ${eqList.join(', ')}
+      </div>
+
+      <div style="border-top: 1px dashed #000; margin: 0.4rem 0;"></div>
+
+      <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 0.95rem;">
+        <span>Total Biaya Sewa:</span>
+        <span>${formatRp(item.rentalFee)}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
+        <span>Status Bayar:</span>
+        <strong>${item.paymentStatus}</strong>
+      </div>
+      ${item.fineAmount ? `
+        <div style="display: flex; justify-content: space-between; color: red;">
+          <span>Denda Keterlambatan:</span>
+          <span>${formatRp(item.fineAmount)}</span>
+        </div>
+      ` : ''}
+
+      <div style="border-top: 1px dashed #000; margin: 0.5rem 0;"></div>
+
+      <div style="font-size: 0.73rem; color: #1e293b; line-height: 1.45; margin-bottom: 0.75rem; text-align: left;">
+        <div style="font-weight: 800; margin-bottom: 0.35rem; text-transform: uppercase;">ATURAN & KETENTUAN PENGEMBALIAN UNIT PS</div>
+        <div style="margin-bottom: 0.25rem;">
+          1. <strong>Perpanjangan Waktu (Extend):</strong> Jika ingin menambah durasi sewa, wajib konfirmasi ke admin minimal 1 jam sebelum waktu sewa habis (selama unit tidak ter-booking penyewa lain).
+        </div>
+        <div style="margin-bottom: 0.25rem;">
+          2. <strong>Toleransi Keterlambatan:</strong> Kami memberikan waktu toleransi maksimal 20 menit dari jam pengembalian yang disepakati.
+        </div>
+        <div>
+          3. <strong>Denda Keterlambatan:</strong>
+          <div style="padding-left: 0.75rem; margin-top: 0.15rem;">
+            • <strong>Rp 10.000/jam (PS4)</strong> | <strong>Rp 13.000/jam (PS5)</strong> dengan sistem pembulatan ke atas setiap melewati batas 20 menit.<br>
+            • <em>Contoh:</em> Telat PS4 dibawah 20 menit = 0 rupiah, Telat 21 menit – 1 jam 20 menit = denda Rp 10.000. Telat 1 jam 21 menit – 2 jam 20 menit = denda Rp 20.000, dst.<br>
+            • Jika melewati 24 jam, dihitung sebagai <strong>tambahan 1 hari sewa</strong>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; text-align: center; margin-top: 1rem; font-size: 0.78rem;">
+        <div style="width: 45%;">
+          Penyewa,<br><br><br>
+          ( ${item.customerName} )
+        </div>
+        <div style="width: 45%;">
+          Petugas Rental,<br><br><br>
+          ( ${appState.settings.shopName || 'PlayHouseStation'} )
+        </div>
+      </div>
+    </div>
+  `;
+
+  openModal('modalDailyRentReceipt');
+}
+
+/** Kirim nota sewa harian yang sedang terbuka di modal ke WhatsApp penyewa */
+function sendCurrentDailyReceiptWA() {
+  if (!_currentDailyReceiptId) return;
+  sendDailyReceiptWA(_currentDailyReceiptId, _currentDailyReceiptIsHistory);
+}
+
+/**
+ * Membuat canvas gambar nota kertas struk fisik resolusi tinggi (850px)
+ * Huruf dibuat besar & tebal agar sangat jelas terbaca di WhatsApp tanpa perlu di-zoom
+ */
+function generateReceiptCanvas(item) {
+  const settings = appState.settings || {};
+  const W = 850;
+
+  // Gunakan kanvas temporary untuk mengukur tinggi dinamis
+  const tempCanvas = document.createElement('canvas');
+  tempCanvas.width = W;
+  tempCanvas.height = 1800;
+  const ctx = tempCanvas.getContext('2d');
+
+  // Background putih bersih
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, 1800);
+
+  let y = 60;
+
+  function center(text, font, color = '#0f172a') {
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.fillText(text, W / 2, y);
+    ctx.textAlign = 'left';
+    y += 34;
+  }
+
+  function dashed() {
+    ctx.beginPath();
+    ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.moveTo(35, y);
+    ctx.lineTo(W - 35, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    y += 30;
+  }
+
+  function solidLine() {
+    ctx.beginPath();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.5;
+    ctx.moveTo(35, y);
+    ctx.lineTo(W - 35, y);
+    ctx.stroke();
+    y += 30;
+  }
+
+  function row(left, right, isBold = false, rightColor = '#0f172a', leftColor = '#334155') {
+    ctx.font = isBold ? 'bold 21px "Segoe UI", Arial, sans-serif' : '20px "Segoe UI", Arial, sans-serif';
+    ctx.fillStyle = leftColor;
+    ctx.fillText(left, 35, y);
+    ctx.fillStyle = rightColor;
+    ctx.font = 'bold 21px "Segoe UI", Arial, sans-serif';
+    const rW = ctx.measureText(right).width;
+    ctx.fillText(right, W - 35 - rW, y);
+    y += 32;
+  }
+
+  function sectionHeader(str) {
+    ctx.font = 'bold 23px "Segoe UI", Arial, sans-serif';
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText(str, 35, y);
+    y += 32;
+  }
+
+  function text(str, isBold = false, indent = 35, color = '#334155') {
+    ctx.font = isBold ? 'bold 20px "Segoe UI", Arial, sans-serif' : '20px "Segoe UI", Arial, sans-serif';
+    ctx.fillStyle = color;
+    ctx.fillText(str, indent, y);
+    y += 30;
+  }
+
+  function wrap(str, indent = 35, maxW = W - 70, font = '19px "Segoe UI", Arial, sans-serif', color = '#334155') {
+    ctx.font = font;
+    ctx.fillStyle = color;
+    const words = str.split(' ');
+    let currentLine = '';
+    for (let i = 0; i < words.length; i++) {
+      const test = currentLine + words[i] + ' ';
+      if (ctx.measureText(test).width > maxW && i > 0) {
+        ctx.fillText(currentLine, indent, y);
+        currentLine = words[i] + ' ';
+        y += 28;
+      } else {
+        currentLine = test;
+      }
+    }
+    ctx.fillText(currentLine, indent, y);
+    y += 30;
+  }
+
+  // Header toko
+  const shopName = settings.shopName || 'PlayHouseStation';
+  const shopAddress = settings.shopAddress || '';
+  const rawPhone = settings.shopPhone || '-';
+
+  center(shopName.toUpperCase(), 'bold 36px "Segoe UI", Arial, sans-serif', '#0f172a');
+  if (shopAddress) {
+    center(shopAddress, '20px "Segoe UI", Arial, sans-serif', '#475569');
+  }
+
+  // Format Telp & Instagram secara utuh
+  let phonePart = rawPhone;
+  let igPart = '';
+  if (rawPhone.toLowerCase().includes('ig')) {
+    const parts = rawPhone.split(/\||\s+ig\s+/i);
+    phonePart = (parts[0] || '').trim();
+    const igMatch = rawPhone.match(/@[\w\._]+/);
+    if (igMatch) igPart = igMatch[0];
+  }
+
+  if (igPart) {
+    center(`WhatsApp: ${phonePart}   •   Instagram: ${igPart}`, 'bold 21px "Segoe UI", Arial, sans-serif', '#1e293b');
+  } else {
+    center(`WhatsApp / Telp: ${rawPhone}`, 'bold 21px "Segoe UI", Arial, sans-serif', '#1e293b');
+  }
+
+  y += 5;
+  // Box title SURAT BUKTI SEWA PS HARIAN
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(35, y - 26, W - 70, 44);
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(35, y - 26, W - 70, 44);
+  center('SURAT BUKTI SEWA PS HARIAN', 'bold 23px "Segoe UI", Arial, sans-serif', '#0f172a');
+  y += 10;
+  solidLine();
+
+  row('No. Transaksi :', item.id, true, '#0f172a');
+  row('Tgl Mulai     :', `${formatDate(item.startDate)} ${formatClock(item.startDate)}`);
+  row('Jatuh Tempo   :', `${formatDate(item.dueDate)} ${formatClock(item.dueDate)}`, true, '#dc2626');
+  dashed();
+
+  sectionHeader('DATA PENYEWA:');
+  row('  Nama Penyewa :', item.customerName || '-', true);
+  row('  No. WhatsApp :', item.customerPhone || '-');
+  row('  Alamat       :', item.customerAddress || '-');
+  const j1 = item.guaranteeNumber1 ? `KTP (${item.guaranteeNumber1})` : (item.guaranteeType || 'KTP Asli');
+  row('  Jaminan 1    :', j1, true, '#0369a1');
+  if (item.guaranteeType2) {
+    row('  Jaminan 2    :', `${item.guaranteeType2} (${item.guaranteeNumber2 || '-'})`, true, '#0369a1');
+  }
+  dashed();
+
+  sectionHeader('UNIT & KELENGKAPAN:');
+  row('  Konsol & Unit :', `${item.console} (${item.unitName || '-'})`, true, '#0f172a');
+  row('  Durasi Sewa   :', `${item.durationDays} Hari`, true);
+  text('  Kelengkapan   :', true);
+  const eq = item.equipment || {};
+  const eqParts = [];
+  if (eq.console !== false) eqParts.push('1x Unit PS');
+  if (eq.controllers !== false) eqParts.push('2x Stik Original');
+  if (eq.hdmi !== false) eqParts.push('1x Kabel HDMI');
+  if (eq.power !== false) eqParts.push('1x Kabel Power');
+  if (eq.charge !== false) eqParts.push('1x Kabel Charger');
+  if (eq.bag !== false) eqParts.push('1x Box/Tas Pelindung');
+  wrap(eqParts.join(', '), 55, W - 100, '20px "Segoe UI", Arial, sans-serif', '#1e293b');
+  dashed();
+
+  row('TOTAL BIAYA SEWA :', formatRp(item.rentalFee), true, '#0284c7');
+  row('STATUS BAYAR     :', (item.paymentStatus || 'LUNAS').toUpperCase(), true, item.paymentStatus === 'Belum Bayar' ? '#dc2626' : '#16a34a');
+  if (item.fineAmount) {
+    row('DENDA TELAT      :', formatRp(item.fineAmount), true, '#dc2626');
+    const tot = (item.rentalFee || 0) + item.fineAmount;
+    row('TOTAL AKHIR      :', formatRp(tot), true, '#b91c1c');
+  }
+  solidLine();
+
+  sectionHeader('ATURAN & KETENTUAN PENGEMBALIAN UNIT PS:');
+  wrap('1. Perpanjangan Waktu (Extend): Jika ingin menambah durasi sewa, wajib konfirmasi ke admin minimal 1 jam sebelum waktu sewa habis (selama unit tidak ter-booking penyewa lain).', 35, W - 70, '19px "Segoe UI", Arial, sans-serif');
+  wrap('2. Toleransi Keterlambatan: Kami memberikan waktu toleransi maksimal 20 menit dari jam pengembalian yang disepakati.', 35, W - 70, '19px "Segoe UI", Arial, sans-serif');
+  wrap('3. Denda Keterlambatan: Rp 10.000/jam (PS4) | Rp 13.000/jam (PS5) dengan sistem pembulatan ke atas setiap melewati batas 20 menit.', 35, W - 70, 'bold 19px "Segoe UI", Arial, sans-serif', '#0f172a');
+  wrap('   • Contoh: Telat PS4 dibawah 20 menit = 0 rupiah, Telat 21 menit – 1 jam 20 menit = denda Rp 10.000. Telat 1 jam 21 menit – 2 jam 20 menit = denda Rp 20.000, dst.', 35, W - 70, '18px "Segoe UI", Arial, sans-serif', '#475569');
+  wrap('   • Jika melewati 24 jam, dihitung sebagai tambahan 1 hari sewa.', 35, W - 70, 'bold 18px "Segoe UI", Arial, sans-serif', '#dc2626');
+  dashed();
+
+  // Tanda Tangan
+  y += 10;
+  ctx.font = 'bold 22px "Segoe UI", Arial, sans-serif';
+  ctx.fillStyle = '#0f172a';
+  ctx.fillText('Penyewa,', 90, y);
+  ctx.fillText('Petugas Rental,', W - 250, y);
+  y += 85;
+  ctx.fillText(`( ${item.customerName} )`, 60, y);
+  ctx.fillText(`( ${shopName} )`, W - 280, y);
+  y += 35;
+  solidLine();
+
+  center('*** TERIMA KASIH TELAH MEMPERCAYAKAN SEWA KE KAMI ***', 'bold 20px "Segoe UI", Arial, sans-serif', '#334155');
+  center('Harap simpan bukti nota sewa ini dengan baik.', '17px "Segoe UI", Arial, sans-serif', '#64748b');
+
+  const finalHeight = y + 35;
+  const finalCanvas = document.createElement('canvas');
+  finalCanvas.width = W;
+  finalCanvas.height = finalHeight;
+  const fCtx = finalCanvas.getContext('2d');
+  fCtx.drawImage(tempCanvas, 0, 0, W, finalHeight, 0, 0, W, finalHeight);
+
+  // Border luar & dalam presisi
+  fCtx.strokeStyle = '#0f172a';
+  fCtx.lineWidth = 4;
+  fCtx.strokeRect(12, 12, W - 24, finalHeight - 24);
+  fCtx.strokeStyle = '#cbd5e1';
+  fCtx.lineWidth = 1.5;
+  fCtx.strokeRect(20, 20, W - 40, finalHeight - 40);
+
+  return finalCanvas;
+}
+
+/**
+ * Salin gambar nota kertas ke Clipboard dan otomatis buka WhatsApp pelanggan
+ */
+function copyDailyReceiptImage() {
+  if (!_currentDailyReceiptId) return;
+  const list = _currentDailyReceiptIsHistory ? (appState.dailyRentalHistory || []) : (appState.dailyRentals || []);
+  const item = list.find(r => r.id === _currentDailyReceiptId);
+  if (!item) return;
+
+  const canvas = generateReceiptCanvas(item);
+  let phone = (item.customerPhone || '').replace(/[^0-9]/g, '');
+  if (phone.startsWith('0')) phone = '62' + phone.slice(1);
+
+  if (canvas.toBlob && navigator.clipboard && navigator.clipboard.write) {
+    canvas.toBlob(blob => {
+      if (!blob) {
+        downloadDailyReceiptImage();
+        return;
+      }
+      try {
+        const itemClip = new ClipboardItem({ 'image/png': blob });
+        navigator.clipboard.write([itemClip]).then(() => {
+          showToast('📸 Gambar nota kertas struk berhasil disalin ke Clipboard! Membuka WhatsApp...', 'success');
+          setTimeout(() => {
+            if (phone) window.open(`https://wa.me/${phone}`, '_blank');
+          }, 800);
+        }).catch(err => {
+          console.warn('Clipboard write error, fallback to download', err);
+          downloadDailyReceiptImage();
+          if (phone) window.open(`https://wa.me/${phone}`, '_blank');
+        });
+      } catch (err) {
+        downloadDailyReceiptImage();
+        if (phone) window.open(`https://wa.me/${phone}`, '_blank');
+      }
+    }, 'image/png');
+  } else {
+    downloadDailyReceiptImage();
+    if (phone) window.open(`https://wa.me/${phone}`, '_blank');
+  }
+}
+
+/**
+ * Unduh gambar nota kertas fisik sebagai file PNG
+ */
+function downloadDailyReceiptImage() {
+  if (!_currentDailyReceiptId) return;
+  const list = _currentDailyReceiptIsHistory ? (appState.dailyRentalHistory || []) : (appState.dailyRentals || []);
+  const item = list.find(r => r.id === _currentDailyReceiptId);
+  if (!item) return;
+
+  const canvas = generateReceiptCanvas(item);
+  const link = document.createElement('a');
+  link.download = `Nota_Sewa_${item.id}_${(item.customerName || 'Penyewa').replace(/[^a-zA-Z0-9]/g, '_')}.png`;
+  link.href = canvas.toDataURL('image/png');
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  showToast('💾 Gambar nota kertas berhasil diunduh (PNG)!', 'info');
+}
+
+/** Kirim nota sewa harian ke WhatsApp penyewa berdasarkan ID */
+function sendDailyReceiptWA(id, isHistory = false) {
+  const list = isHistory ? (appState.dailyRentalHistory || []) : (appState.dailyRentals || []);
+  const item = list.find(r => r.id === id);
+  if (!item) return;
+
+  let phone = (item.customerPhone || '').replace(/[^0-9]/g, '');
+  if (phone.startsWith('0')) phone = '62' + phone.slice(1);
+  if (!phone) {
+    alert('Nomor WhatsApp penyewa tidak valid!');
+    return;
+  }
+
+  const settings = appState.settings || {};
+  const shopName = settings.shopName || 'PlayHouseStation';
+  const shopAddress = settings.shopAddress || '';
+  const rawPhone = settings.shopPhone || '-';
+
+  // Format phone & IG secara lengkap tanpa terpotong
+  let phonePart = rawPhone;
+  let igPart = '';
+  if (rawPhone.toLowerCase().includes('ig')) {
+    const parts = rawPhone.split(/\||\s+ig\s+/i);
+    phonePart = (parts[0] || '').trim();
+    const igMatch = rawPhone.match(/@[\w\._]+/);
+    if (igMatch) igPart = igMatch[0];
+  }
+
+  const startStr = `${formatDate(item.startDate)} ${formatClock(item.startDate)}`;
+  const dueStr = `${formatDate(item.dueDate)} ${formatClock(item.dueDate)}`;
+
+  const eq = item.equipment || {};
+  const eqParts = [];
+  if (eq.console !== false) eqParts.push('Unit PS');
+  if (eq.controllers !== false) eqParts.push('2x Stik Original');
+  if (eq.hdmi !== false) eqParts.push('Kabel HDMI');
+  if (eq.power !== false) eqParts.push('Kabel Power');
+  if (eq.charge !== false) eqParts.push('Kabel Charger');
+  if (eq.bag !== false) eqParts.push('Box/Tas Pelindung');
+
+  const jaminanInfo = item.guaranteeNumber1
+    ? `KTP Asli (NIK: ${item.guaranteeNumber1}) + ${item.guaranteeType2 || 'SIM'} (${item.guaranteeNumber2 || '-'})`
+    : `${item.guaranteeType || 'KTP Asli'} (${item.guaranteeNumber || '-'})`;
+
+  const totalBayar = (item.rentalFee || 0) + (item.fineAmount || 0);
+  const dendaLine = item.fineAmount
+    ? `\nDenda Keterlambatan: *${formatRp(item.fineAmount)}*\n*Total Akhir: ${formatRp(totalBayar)}*`
+    : '';
+
+  const contactLine = igPart
+    ? `Telp/WA: *${phonePart}* | IG: *${igPart}*`
+    : `Telp/WA: *${rawPhone}*`;
+
+  const msg =
+    `🎮 *SURAT BUKTI & NOTA SEWA PS HARIAN*\n` +
+    `*${shopName.toUpperCase()}*\n` +
+    (shopAddress ? `${shopAddress}\n` : '') +
+    `${contactLine}\n` +
+    `${'─'.repeat(32)}\n` +
+    `No. Transaksi : *${item.id}*\n` +
+    `Tgl Mulai     : ${startStr}\n` +
+    `Jatuh Tempo   : *${dueStr}*\n` +
+    `${'─'.repeat(32)}\n` +
+    `📋 *DATA PENYEWA:*\n` +
+    `• Nama Penyewa : *${item.customerName}*\n` +
+    `• No. WhatsApp : ${item.customerPhone}\n` +
+    `• Alamat       : ${item.customerAddress || '-'}\n` +
+    `• Jaminan      : ${jaminanInfo}\n` +
+    `${'─'.repeat(32)}\n` +
+    `🎮 *UNIT & KELENGKAPAN:*\n` +
+    `• Tipe Konsol  : *${item.console} (${item.unitName || '-'})*\n` +
+    `• Durasi Sewa  : *${item.durationDays} Hari*\n` +
+    `• Kelengkapan  : ${eqParts.join(', ')}\n` +
+    `${'─'.repeat(32)}\n` +
+    `💰 *RINCIAN BIAYA:*\n` +
+    `• Biaya Sewa   : *${formatRp(item.rentalFee)}*\n` +
+    `• Status Bayar : *${(item.paymentStatus || 'LUNAS').toUpperCase()}*` +
+    dendaLine + `\n` +
+    `${'─'.repeat(32)}\n` +
+    `📜 *ATURAN & KETENTUAN PENGEMBALIAN UNIT PS:*\n` +
+    `1. *Perpanjangan Waktu (Extend):* Jika ingin menambah durasi sewa, wajib konfirmasi ke admin minimal 1 jam sebelum waktu sewa habis (selama unit tidak ter-booking penyewa lain).\n` +
+    `2. *Toleransi Keterlambatan:* Kami memberikan waktu toleransi maksimal 20 menit dari jam pengembalian yang disepakati.\n` +
+    `3. *Denda Keterlambatan:*\n` +
+    `   • *Rp 10.000/jam (PS4)* | *Rp 13.000/jam (PS5)* dengan sistem pembulatan ke atas setiap melewati batas 20 menit.\n` +
+    `   • *Contoh:* Telat PS4 dibawah 20 menit = 0 rupiah, Telat 21 menit – 1 jam 20 menit = denda Rp 10.000. Telat 1 jam 21 menit – 2 jam 20 menit = denda Rp 20.000, dst.\n` +
+    `   • Jika melewati 24 jam, dihitung sebagai *tambahan 1 hari sewa*\n` +
+    `${'─'.repeat(32)}\n` +
+    `Jaminan dikembalikan utuh saat unit dicek lengkap & normal. Kerusakan/kehilangan menjadi tanggung jawab penyewa penuh.\n` +
+    `${'─'.repeat(32)}\n` +
+    `🙏 Terima kasih telah mempercayakan sewa PS ke *${shopName}*! 🎮`;
+
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+function printDailyReceipt() {
+  window.print();
+}
+
+function exportDailyRentalCSV() {
+  const activeList = appState.dailyRentals || [];
+  const historyList = appState.dailyRentalHistory || [];
+  const allList = [...activeList, ...historyList];
+
+  if (allList.length === 0) {
+    alert('Belum ada data sewa harian untuk diexport.');
+    return;
+  }
+
+  const headers = ['ID Sewa', 'Status', 'Konsol', 'Nama Unit', 'Pelanggan', 'No HP', 'Jaminan', 'No ID Jaminan', 'Durasi (Hari)', 'Biaya Sewa', 'Denda', 'Tgl Mulai', 'Jatuh Tempo', 'Tgl Kembali', 'Catatan'];
+  const rows = allList.map(r => [
+    r.id,
+    r.status === 'returned' ? 'Selesai' : 'Aktif',
+    r.console,
+    `"${r.unitName || ''}"`,
+    `"${r.customerName || ''}"`,
+    `"${r.customerPhone || ''}"`,
+    `"${r.guaranteeType || ''}"`,
+    `"${r.guaranteeNumber || ''}"`,
+    r.durationDays,
+    r.rentalFee || 0,
+    r.fineAmount || 0,
+    r.startDate ? new Date(r.startDate).toLocaleDateString('id-ID') : '',
+    r.dueDate ? new Date(r.dueDate).toLocaleDateString('id-ID') : '',
+    r.returnDate ? new Date(r.returnDate).toLocaleDateString('id-ID') : '',
+    `"${r.notes || r.returnNotes || ''}"`
+  ]);
+
+  const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement('a');
+  link.setAttribute('href', encodedUri);
+  link.setAttribute('download', `Sewa_PS_Harian_${new Date().toISOString().slice(0, 10)}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+// ==========================================
+// 11. INITIALIZATION ON LOAD
+// ==========================================
+window.addEventListener('DOMContentLoaded', async () => {
+  await loadStorage();
+  renderStations();
+  renderDailyRentals();
+  updateStatsHeader();
+  startTimerLoop();
+  startServerPolling();
+
+  const searchInput = document.getElementById('searchStationInput');
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      appState.searchQuery = e.target.value;
+      renderStations();
+    });
+  }
+
+  const dateFilter = document.getElementById('historyDateFilter');
+  if (dateFilter) {
+    dateFilter.value = new Date().toISOString().split('T')[0];
+  }
+
+  const unlockAudio = () => {
+    soundEngine.init();
+    document.removeEventListener('click', unlockAudio);
+    document.removeEventListener('keydown', unlockAudio);
+    document.removeEventListener('touchstart', unlockAudio);
+  };
+  document.addEventListener('click', unlockAudio);
+  document.addEventListener('keydown', unlockAudio);
+  document.addEventListener('touchstart', unlockAudio);
+});
+
+// ==========================================
+// DATA BOOKING & KETERSEDIAAN JADWAL
+// ==========================================
+function getLocalDateString(dateObj = new Date()) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function toDatetimeLocalValue(ms) {
+  const d = new Date(ms);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatBookingTimeRange(startMs, endMs) {
+  const s = new Date(startMs);
+  const e = new Date(endMs);
+  const optsDate = { day: '2-digit', month: 'short' };
+  const optsTime = { hour: '2-digit', minute: '2-digit', hour12: false };
+  const sameDay = s.toDateString() === e.toDateString();
+  if (sameDay) {
+    return `${s.toLocaleDateString('id-ID', optsDate)}, ${s.toLocaleTimeString('id-ID', optsTime)} - ${e.toLocaleTimeString('id-ID', optsTime)}`;
+  }
+  return `${s.toLocaleDateString('id-ID', optsDate)} ${s.toLocaleTimeString('id-ID', optsTime)} → ${e.toLocaleDateString('id-ID', optsDate)} ${e.toLocaleTimeString('id-ID', optsTime)}`;
+}
+
+function renderBookingTab() {
+  const dateInput = document.getElementById('bookingAvailDate');
+  if (dateInput && !dateInput.value) {
+    dateInput.value = getLocalDateString();
+  }
+  renderBookingAvailability();
+  renderBookingsTable();
+}
+
+function getBookingUnitLabel(st) {
+  if (!st) return '';
+  const nameLower = (st.name || '').toLowerCase();
+  if (st.id === 'st-1' || (st.console === 'PS5' && nameLower.includes('digital'))) return DAILY_PS5_UNITS[0];
+  if (st.id === 'st-ps5-disc' || (st.console === 'PS5' && nameLower.includes('disc'))) return DAILY_PS5_UNITS[1];
+  return `${st.name} (${st.console})`;
+}
+
+function updateBookingEndTimeFromHours() {
+  const hours = parseInt(document.getElementById('bookingDurationHours')?.value, 10);
+  const startVal = document.getElementById('bookingStartTime')?.value;
+  const endEl = document.getElementById('bookingEndTime');
+  const hintEl = document.getElementById('bookingDurationHint');
+
+  if (hintEl) {
+    if (!isNaN(hours) && hours >= 24) {
+      const d = Math.floor(hours / 24);
+      const rem = hours % 24;
+      hintEl.textContent = rem > 0 ? `${hours} jam (${d} hari ${rem} jam)` : `${hours} jam (${d} hari)`;
+    } else {
+      hintEl.textContent = '';
+    }
+  }
+
+  if (!endEl || !startVal || isNaN(hours) || hours <= 0) return;
+  const startMs = new Date(startVal).getTime();
+  if (isNaN(startMs)) return;
+  endEl.value = toDatetimeLocalValue(startMs + hours * 60 * 60 * 1000);
+  refreshBookingStationOptions();
+}
+
+function refreshBookingStationOptions(preferredStationId = null) {
+  const stationSelect = document.getElementById('bookingStationId');
+  const startVal = document.getElementById('bookingStartTime')?.value;
+  const endVal = document.getElementById('bookingEndTime')?.value;
+  const editId = document.getElementById('bookingEditId')?.value || '';
+  if (!stationSelect) return;
+
+  const startTime = startVal ? new Date(startVal).getTime() : NaN;
+  const endTime = endVal ? new Date(endVal).getTime() : NaN;
+  const hasValidRange = !isNaN(startTime) && !isNaN(endTime) && endTime > startTime;
+  const currentVal = preferredStationId || stationSelect.value;
+
+  let firstAvailableId = null;
+  let currentStillAvailable = false;
+
+  stationSelect.innerHTML = (appState.stations || []).map(st => {
+    const unitLabel = getBookingUnitLabel(st);
+    let conflictReason = '';
+
+    if (hasValidRange) {
+      const bkConflict = (appState.bookings || []).find(b =>
+        b.id !== editId &&
+        b.stationId === st.id &&
+        (b.status === 'confirmed' || b.status === 'checked_in') &&
+        startTime < b.endTime &&
+        endTime > b.startTime
+      );
+      if (bkConflict) {
+        conflictReason = `Dibooking: ${bkConflict.customerName}`;
+      } else {
+        const dailyConflict = (appState.dailyRentals || []).find(r => {
+          if (r.status !== 'active') return false;
+          const rStart = new Date(r.startDate).getTime();
+          const rDue = new Date(r.dueDate).getTime();
+          if (!(startTime < rDue && endTime > rStart)) return false;
+          if (r.unitName && unitLabel && r.unitName.toLowerCase() === unitLabel.toLowerCase()) return true;
+          if (st.id === 'st-1' && (r.unitName || '').toLowerCase().includes('digital')) return true;
+          if (st.id === 'st-ps5-disc' && (r.unitName || '').toLowerCase().includes('disc')) return true;
+          return false;
+        });
+        if (dailyConflict) {
+          conflictReason = `Disewa: ${dailyConflict.customerName}`;
+        }
+      }
+    }
+
+    const disabledAttr = conflictReason ? 'disabled' : '';
+    const text = conflictReason ? `${unitLabel} — [TIDAK TERSEDIA: ${conflictReason}]` : `${unitLabel} — [Tersedia]`;
+    if (!conflictReason) {
+      if (!firstAvailableId) firstAvailableId = st.id;
+      if (st.id === currentVal) currentStillAvailable = true;
+    }
+    return `<option value="${st.id}" ${disabledAttr}>${escapeHtml(text)}</option>`;
+  }).join('');
+
+  if (currentStillAvailable) {
+    stationSelect.value = currentVal;
+  } else if (firstAvailableId) {
+    stationSelect.value = firstAvailableId;
+  }
+}
+
+function renderBookingAvailability() {
+  const grid = document.getElementById('bookingAvailabilityGrid');
+  const dateInput = document.getElementById('bookingAvailDate');
+  if (!grid || !dateInput) return;
+
+  const selectedDateStr = dateInput.value || getLocalDateString();
+  const dayStart = new Date(`${selectedDateStr}T00:00:00`).getTime();
+  const dayEnd = new Date(`${selectedDateStr}T23:59:59`).getTime();
+  const nextDayEnd = dayEnd + 24 * 60 * 60 * 1000;
+  const isToday = selectedDateStr === getLocalDateString();
+
+  const activeBookings = (appState.bookings || []).filter(b => b.status === 'confirmed' || b.status === 'checked_in');
+  const activeDailyRentals = (appState.dailyRentals || []).filter(r => r.status === 'active');
+
+  if (!appState.stations || appState.stations.length === 0) {
+    grid.innerHTML = '<p style="color:var(--text-muted);">Belum ada data meja/unit.</p>';
+    return;
+  }
+
+  grid.innerHTML = appState.stations.map(st => {
+    const unitLabel = getBookingUnitLabel(st);
+    const dayBookings = activeBookings
+      .filter(b => b.stationId === st.id && b.startTime <= dayEnd && b.endTime >= dayStart)
+      .sort((a, b) => a.startTime - b.startTime);
+
+    const tomorrowBookings = activeBookings
+      .filter(b => b.stationId === st.id && b.startTime <= nextDayEnd && b.endTime > dayEnd);
+
+    const matchingDaily = activeDailyRentals.find(r => {
+      const rStart = new Date(r.startDate).getTime();
+      const rDue = new Date(r.dueDate).getTime();
+      const overlaps = rStart <= dayEnd && rDue >= dayStart;
+      if (!overlaps) return false;
+      if (r.unitName && unitLabel && r.unitName.toLowerCase() === unitLabel.toLowerCase()) return true;
+      if (st.id === 'st-1' && (r.unitName || '').toLowerCase().includes('digital')) return true;
+      if (st.id === 'st-ps5-disc' && (r.unitName || '').toLowerCase().includes('disc')) return true;
+      return false;
+    });
+
+    const hasTakeHomeToday = dayBookings.some(b => b.type === 'takehome');
+    const isCurrentlyPlaying = isToday && st.status !== 'available';
+
+    let badgeHtml = '';
+    let detailText = '';
+    let borderColor = 'rgba(34, 197, 94, 0.35)';
+
+    if (matchingDaily) {
+      badgeHtml = '<span style="background:rgba(239,68,68,0.18); color:#f87171; padding:3px 8px; border-radius:6px; font-size:0.75rem; font-weight:700;">🔴 Penuh (Sedang Disewa Harian)</span>';
+      borderColor = 'rgba(239, 68, 68, 0.35)';
+      detailText = `🛵 Disewa oleh <b>${escapeHtml(matchingDaily.customerName)}</b><br>Jatuh tempo: ${formatDate(matchingDaily.dueDate)} ${formatClock(matchingDaily.dueDate)}`;
+    } else if (hasTakeHomeToday) {
+      badgeHtml = '<span style="background:rgba(239,68,68,0.18); color:#f87171; padding:3px 8px; border-radius:6px; font-size:0.75rem; font-weight:700;">🔴 Penuh (Dibooking Bawa Pulang)</span>';
+      borderColor = 'rgba(239, 68, 68, 0.35)';
+      detailText = dayBookings.map(b => `📌 ${escapeHtml(b.customerName)} (${formatBookingTimeRange(b.startTime, b.endTime)})`).join('<br>');
+    } else if (dayBookings.length === 0 && tomorrowBookings.length === 0 && !isCurrentlyPlaying) {
+      badgeHtml = '<span style="background:rgba(34,197,94,0.18); color:#4ade80; padding:3px 8px; border-radius:6px; font-size:0.75rem; font-weight:700;">🟢 Bisa Main di Tempat & Bawa Pulang</span>';
+      detailText = 'Jadwal kosong seharian, bebas pilih main di tempat atau sewa bawa pulang.';
+    } else {
+      borderColor = 'rgba(245, 158, 11, 0.4)';
+      badgeHtml = '<span style="background:rgba(245,158,11,0.18); color:#fbbf24; padding:3px 8px; border-radius:6px; font-size:0.75rem; font-weight:700;">🟡 Hanya Bisa Main di Tempat</span>';
+      const notes = [];
+      if (isCurrentlyPlaying) {
+        notes.push(`🎮 Sedang dipakai main (${escapeHtml(st.customerName || 'Tamu')})`);
+      }
+      dayBookings.forEach(b => {
+        const sTime = new Date(b.startTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+        const eTime = new Date(b.endTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+        notes.push(`📌 Booking ${sTime}-${eTime} (${escapeHtml(b.customerName)})`);
+      });
+      if (tomorrowBookings.length > 0 && dayBookings.length === 0) {
+        notes.push('⏳ Besok sudah ada jadwal booking, tidak cukup waktu untuk bawa pulang.');
+      }
+      detailText = notes.join('<br>');
+    }
+
+    return `
+      <div style="background:rgba(15,23,42,0.55); border:1px solid ${borderColor}; border-radius:10px; padding:0.85rem; display:flex; flex-direction:column; gap:0.45rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+          <strong style="font-size:0.9rem;">${escapeHtml(unitLabel)}</strong>
+          <button class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.72rem; flex-shrink:0;" onclick="openBookingModal(null, '${st.id}')">+ Booking</button>
+        </div>
+        <div>${badgeHtml}</div>
+        <div style="font-size:0.78rem; color:var(--text-muted); line-height:1.4;">${detailText}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function openBookingModal(editId = null, prefillStationId = null) {
+  const modal = document.getElementById('modalBooking');
+  const titleEl = document.getElementById('modalBookingTitle');
+  const stationSelect = document.getElementById('bookingStationId');
+  if (!modal || !stationSelect) return;
+
+  stationSelect.innerHTML = (appState.stations || []).map(st =>
+    `<option value="${st.id}">${escapeHtml(getBookingUnitLabel(st))}</option>`
+  ).join('');
+
+  if (editId) {
+    const b = (appState.bookings || []).find(item => item.id === editId);
+    if (!b) return;
+    titleEl.textContent = '✏️ Edit Data Booking';
+    document.getElementById('bookingEditId').value = b.id;
+    document.getElementById('bookingCustomerName').value = b.customerName || '';
+    document.getElementById('bookingCustomerPhone').value = b.customerPhone || '';
+    document.getElementById('bookingType').value = b.type || 'inplace';
+    document.getElementById('bookingStartTime').value = toDatetimeLocalValue(b.startTime);
+    document.getElementById('bookingEndTime').value = toDatetimeLocalValue(b.endTime);
+    document.getElementById('bookingDpAmount').value = b.dpAmount || 0;
+    document.getElementById('bookingPayStatus').value = b.payStatus || 'unpaid';
+    document.getElementById('bookingNotes').value = b.notes || '';
+    refreshBookingStationOptions(b.stationId);
+  } else {
+    titleEl.textContent = '📅 Tambah Booking Fix';
+    document.getElementById('bookingEditId').value = '';
+    document.getElementById('bookingCustomerName').value = '';
+    document.getElementById('bookingCustomerPhone').value = '';
+    document.getElementById('bookingType').value = 'inplace';
+    const now = Date.now();
+    document.getElementById('bookingDurationHours').value = 2;
+    document.getElementById('bookingStartTime').value = toDatetimeLocalValue(now + 3600000);
+    document.getElementById('bookingEndTime').value = toDatetimeLocalValue(now + 3 * 3600000);
+    updateBookingEndTimeFromHours();
+    document.getElementById('bookingDpAmount').value = 0;
+    document.getElementById('bookingPayStatus').value = 'dp';
+    document.getElementById('bookingNotes').value = '';
+    refreshBookingStationOptions(prefillStationId);
+  }
+
+  modal.classList.add('active');
+}
+
+function saveBookingFromModal() {
+  const editId = document.getElementById('bookingEditId').value;
+  const customerName = document.getElementById('bookingCustomerName').value.trim();
+  const customerPhone = document.getElementById('bookingCustomerPhone').value.trim();
+  const type = document.getElementById('bookingType').value;
+  const stationId = document.getElementById('bookingStationId').value;
+  const startVal = document.getElementById('bookingStartTime').value;
+  const endVal = document.getElementById('bookingEndTime').value;
+  const dpAmount = Number(document.getElementById('bookingDpAmount').value) || 0;
+  const payStatus = document.getElementById('bookingPayStatus').value;
+  const notes = document.getElementById('bookingNotes').value.trim();
+
+  if (!customerName || !stationId || !startVal || !endVal) {
+    showToast('Mohon lengkapi nama pelanggan, unit, dan jadwal mulai/selesai.', 'error');
+    return;
+  }
+
+  const startTime = new Date(startVal).getTime();
+  const endTime = new Date(endVal).getTime();
+  if (isNaN(startTime) || isNaN(endTime) || endTime <= startTime) {
+    showToast('Waktu selesai harus lebih besar dari waktu mulai.', 'error');
+    return;
+  }
+
+  const conflict = (appState.bookings || []).find(b =>
+    b.id !== editId &&
+    b.stationId === stationId &&
+    (b.status === 'confirmed' || b.status === 'checked_in') &&
+    startTime < b.endTime &&
+    endTime > b.startTime
+  );
+
+  if (conflict) {
+    showToast(`Jadwal bentrok dengan booking ${conflict.customerName} (${formatBookingTimeRange(conflict.startTime, conflict.endTime)})!`, 'error');
+    return;
+  }
+
+  const station = (appState.stations || []).find(s => s.id === stationId);
+  const stationName = station ? getBookingUnitLabel(station) : stationId;
+
+  if (!appState.bookings) appState.bookings = [];
+
+  if (editId) {
+    const idx = appState.bookings.findIndex(b => b.id === editId);
+    if (idx !== -1) {
+      appState.bookings[idx] = {
+        ...appState.bookings[idx],
+        customerName, customerPhone, type, stationId, stationName,
+        startTime, endTime, dpAmount, payStatus, notes
+      };
+    }
+    showToast('Data booking berhasil diperbarui.', 'success');
+  } else {
+    appState.bookings.unshift({
+      id: 'bk-' + Date.now().toString(36),
+      customerName,
+      customerPhone,
+      type,
+      stationId,
+      stationName,
+      startTime,
+      endTime,
+      dpAmount,
+      payStatus,
+      notes,
+      status: 'confirmed',
+      createdAt: Date.now()
+    });
+    showToast('Booking fix berhasil disimpan!', 'success');
+  }
+
+  closeModal('modalBooking');
+  appState.bookings = (appState.bookings || []).filter(item => item.id !== id);
+  syncToServer();
+  renderBookingAvailability();
+  renderBookingsTable();
+}
+
+function setBookingFilter(filter) {
+  appState.bookingFilter = filter;
+  document.querySelectorAll('[data-bfilter]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.bfilter === filter);
+  });
+  renderBookingsTable();
+}
+
+function renderBookingsTable() {
+  const tbody = document.getElementById('bookingsTableBody');
+  if (!tbody) return;
+
+  const q = (document.getElementById('bookingSearchInput')?.value || '').trim().toLowerCase();
+  const filter = appState.bookingFilter || 'all';
+
+  let list = [...(appState.bookings || [])].sort((a, b) => a.startTime - b.startTime);
+  if (filter !== 'all') {
+    list = list.filter(b => b.status === filter);
+  }
+  if (q) {
+    list = list.filter(b =>
+      (b.customerName || '').toLowerCase().includes(q) ||
+      (b.customerPhone || '').toLowerCase().includes(q) ||
+      (b.stationName || '').toLowerCase().includes(q)
+    );
+  }
+
+  if (list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:2rem;">Belum ada data booking yang sesuai.</td></tr>';
+    return;
+  }
+
+  const statusLabels = {
+    confirmed: '<span class="station-status-badge badge-warning">📌 Terjadwal (Fix)</span>',
+    checked_in: '<span class="station-status-badge badge-active">🎮 Sedang Main</span>',
+    completed: '<span class="station-status-badge badge-available">✅ Selesai</span>',
+    cancelled: '<span class="station-status-badge badge-ended">❌ Dibatalkan</span>'
+  };
+
+  const payLabels = {
+    unpaid: '<span style="color:#f87171;">Belum Bayar</span>',
+    dp: '<span style="color:#fbbf24;">Sudah DP</span>',
+    paid: '<span style="color:#4ade80;">Lunas</span>'
+  };
+
+  tbody.innerHTML = list.map(b => {
+    const stObj = (appState.stations || []).find(s => s.id === b.stationId);
+    const displayUnitName = stObj ? getBookingUnitLabel(stObj) : (b.stationName || '-');
+    return `
+    <tr>
+      <td>
+        <strong>${escapeHtml(b.customerName)}</strong>
+        ${b.customerPhone ? `<br><small style="color:var(--text-muted);">📱 ${escapeHtml(b.customerPhone)}</small>` : ''}
+        ${b.notes ? `<br><small style="color:#94a3b8;">📝 ${escapeHtml(b.notes)}</small>` : ''}
+      </td>
+      <td><strong>${escapeHtml(displayUnitName)}</strong></td>
+      <td>${b.type === 'takehome' ? '🛵 Bawa Pulang' : '🎮 Main di Tempat'}</td>
+      <td style="font-size:0.85rem;">${formatBookingTimeRange(b.startTime, b.endTime)}</td>
+      <td>
+        ${payLabels[b.payStatus] || b.payStatus}
+        ${b.dpAmount > 0 ? `<br><small>DP: ${formatRp(b.dpAmount)}</small>` : ''}
+      </td>
+      <td>${statusLabels[b.status] || b.status}</td>
+      <td>
+        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+          ${b.status === 'confirmed' ? `<button class="btn btn-primary btn-sm" onclick="checkInBooking('${b.id}')" title="Mulai main / Check-in">▶️ Check-in</button>` : ''}
+          ${b.status === 'checked_in' ? `<button class="btn btn-success btn-sm" onclick="completeBooking('${b.id}')">✅ Selesai</button>` : ''}
+          ${b.customerPhone ? `<button class="btn btn-outline btn-sm" style="color:#22c55e; border-color:rgba(34,197,94,0.4);" onclick="sendBookingWhatsApp('${b.id}')" title="Kirim Pengingat WA">💬 WA</button>` : ''}
+          <button class="btn btn-outline btn-sm" onclick="openBookingModal('${b.id}')">✏️</button>
+          ${b.status === 'confirmed' ? `<button class="btn btn-outline btn-sm" style="color:#f87171;" onclick="cancelBooking('${b.id}')" title="Batalkan">❌</button>` : ''}
+          <button class="btn btn-outline btn-sm" style="color:#ef4444;" onclick="deleteBooking('${b.id}')" title="Hapus">🗑️</button>
+        </div>
+      </td>
+    </tr>
+  `; }).join('');
+}
+
+function checkInBooking(id) {
+  const b = (appState.bookings || []).find(item => item.id === id);
+  if (!b) return;
+  b.status = 'checked_in';
+
+  if (b.type === 'inplace') {
+    const st = (appState.stations || []).find(s => s.id === b.stationId);
+    if (st && st.status === 'available') {
+      const durationMinutes = Math.max(30, Math.round((b.endTime - b.startTime) / 60000));
+      const now = Date.now();
+      st.status = 'active';
+      st.customerName = b.customerName;
+      st.mode = 'package';
+      st.startTime = now;
+      st.durationMinutes = durationMinutes;
+      st.endTime = now + durationMinutes * 60000;
+      st.orders = [];
+      st.alarmDismissed = false;
+      st.warned5Min = false;
+      st.isPaused = false;
+      st.tvTurnedOff = false;
+      renderStations();
+      showToast(`Check-in berhasil! ${st.name} langsung dimulai untuk ${b.customerName}.`, 'success');
+    } else {
+      showToast('Status booking diubah ke Sedang Main (Meja sedang aktif/tidak ditemukan).', 'info');
+    }
+  } else {
+    if (!appState.dailyRentals) appState.dailyRentals = [];
+    const st = (appState.stations || []).find(s => s.id === b.stationId);
+    const consoleType = st ? st.console : ((b.stationName || '').toUpperCase().includes('PS5') ? 'PS5' : 'PS4');
+    const durationDays = Math.max(1, Math.round((b.endTime - b.startTime) / (24 * 60 * 60 * 1000)));
+    const tariff = DAILY_TARIFFS[consoleType] || DAILY_TARIFFS.PS4;
+    const pkg = tariff.packages.find(p => p.days === durationDays);
+    const rentalFee = pkg ? pkg.price : durationDays * tariff.dailyRate;
+
+    appState.dailyRentals.unshift({
+      id: 'RNT-' + Date.now().toString(36).toUpperCase(),
+      console: consoleType,
+      unitName: b.stationName || getBookingUnitLabel(st),
+      customerName: b.customerName,
+      customerPhone: b.customerPhone || '',
+      customerAddress: '',
+      guaranteeType: 'KTP Asli',
+      guaranteeNumber: '',
+      guaranteeNumber1: '',
+      guaranteeType2: '',
+      guaranteeNumber2: '',
+      startDate: new Date(b.startTime).toISOString(),
+      dueDate: new Date(b.endTime).toISOString(),
+      durationDays,
+      rentalFee,
+      paymentStatus: b.payStatus === 'paid' ? 'Lunas' : (b.payStatus === 'dp' ? 'DP' : 'Belum Bayar'),
+      equipment: {
+        console: true,
+        controllers: true,
+        hdmi: true,
+        power: true,
+        charge: true,
+        bag: true
+      },
+      notes: b.notes || '',
+      createdAt: Date.now(),
+      status: 'active'
+    });
+    renderDailyRentals();
+    showToast(`Check-in berhasil! ${b.customerName} otomatis masuk ke daftar Sedang Disewa (Sewa Harian).`, 'success');
+  }
+
+  appState.bookings = (appState.bookings || []).filter(item => item.id !== id);
+  syncToServer();
+  renderBookingAvailability();
+  renderBookingsTable();
+}
+
+function completeBooking(id) {
+  const b = (appState.bookings || []).find(item => item.id === id);
+  if (!b) return;
+  b.status = 'completed';
+  syncToServer();
+  renderBookingAvailability();
+  renderBookingsTable();
+  showToast('Booking ditandai selesai.', 'success');
+}
+
+function cancelBooking(id) {
+  const b = (appState.bookings || []).find(item => item.id === id);
+  if (!b) return;
+  if (!confirm(`Batalkan booking atas nama ${b.customerName}?`)) return;
+  b.status = 'cancelled';
+  syncToServer();
+  renderBookingAvailability();
+  renderBookingsTable();
+  showToast('Booking dibatalkan.', 'info');
+}
+
+function deleteBooking(id) {
+  if (!confirm('Hapus data booking ini secara permanen?')) return;
+  appState.bookings = (appState.bookings || []).filter(b => b.id !== id);
+  syncToServer();
+  renderBookingAvailability();
+  renderBookingsTable();
+  showToast('Data booking dihapus.', 'info');
+}
+
+function sendBookingWhatsApp(id) {
+  const b = (appState.bookings || []).find(item => item.id === id);
+  if (!b || !b.customerPhone) return;
+  let phone = b.customerPhone.replace(/\D/g, '');
+  if (phone.startsWith('0')) phone = '62' + phone.slice(1);
+  const tipe = b.type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat';
+  const dpInfo = b.dpAmount > 0 ? `DP: ${formatRp(b.dpAmount)}` : 'Belum DP';
+  const msg = `Halo Kak *${b.customerName}*,\nKonfirmasi Booking *PlayHouseStation*:\n- Unit: *${b.stationName}*\n- Tipe: ${tipe}\n- Jadwal: ${formatBookingTimeRange(b.startTime, b.endTime)}\n- Pembayaran: ${dpInfo}\n\nTerima kasih!`;
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+// ==========================================
+// SUPABASE ADMIN AUTH & ONLINE BOOKING ALERT
+// ==========================================
+async function initSupabaseAdminAuth() {
+  const overlay = document.getElementById('adminLoginOverlay');
+  if (!overlay || typeof supabaseClient === 'undefined' || !supabaseClient) {
+    if (overlay) overlay.style.display = 'none';
+    return;
+  }
+  const { data } = await supabaseClient.auth.getSession();
+  if (data && data.session) {
+    overlay.style.display = 'none';
+    fetchServerData();
+    checkUpcomingOnlineBookings();
+  } else {
+    overlay.style.display = 'flex';
+  }
+}
+
+async function loginAdminSupabase() {
+  const email = document.getElementById('adminLoginEmail').value.trim();
+  const password = document.getElementById('adminLoginPassword').value;
+  const errEl = document.getElementById('adminLoginError');
+  if (!email || !password) {
+    errEl.textContent = 'Email dan password wajib diisi.';
+    errEl.style.display = 'block';
+    return;
+  }
+  const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+  if (error) {
+    errEl.textContent = 'Login gagal: ' + error.message;
+    errEl.style.display = 'block';
+    return;
+  }
+  errEl.style.display = 'none';
+  document.getElementById('adminLoginOverlay').style.display = 'none';
+  fetchServerData();
+  checkUpcomingOnlineBookings();
+}
+
+async function logoutAdminSupabase() {
+  if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+    await supabaseClient.auth.signOut();
+  }
+  const overlay = document.getElementById('adminLoginOverlay');
+  if (overlay) overlay.style.display = 'flex';
+}
+
+async function checkUpcomingOnlineBookings() {
+  if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
+  const now = Date.now();
+  const oneHourLater = now + 60 * 60 * 1000;
+  const { data } = await supabaseClient
+    .from('online_bookings')
+    .select('*')
+    .in('status', ['Pending', 'Confirmed'])
+    .lte('start_time', oneHourLater)
+    .gte('end_time', now);
+
+  if (data && data.length > 0) {
+    data.forEach(b => {
+      if (b.status === 'Pending' && b.expires_at < now) return;
+      const jam = new Date(b.start_time).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      showToast(`📅 Booking Online Mendekat: ${b.customer_name} (${b.console_type}) jam ${jam} [${b.status}]`, 'warning');
+    });
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  initSupabaseAdminAuth();
+  setInterval(checkUpcomingOnlineBookings, 60000);
+});
