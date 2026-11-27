@@ -5317,10 +5317,23 @@ async function loadOnlineBookingsIntoTab() {
   }
 
   const now = Date.now();
+  const expiredIds = [];
   const list = (data || []).filter(b => {
-    if (b.status === 'Pending' && b.expires_at && b.expires_at < now) return false;
+    if (b.status === 'Pending' && b.expires_at && b.expires_at < now) {
+      expiredIds.push(b.id);
+      return false;
+    }
     return true;
   });
+
+  // Auto-cancel di Supabase untuk booking Pending yang lewat 30 menit
+  if (expiredIds.length > 0) {
+    supabaseClient
+      .from('online_bookings')
+      .update({ status: 'Cancelled' })
+      .in('id', expiredIds)
+      .then(() => {});
+  }
 
   if (list.length === 0) {
     container.innerHTML = '<p style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:0.75rem 0;">📭 Tidak ada booking online yang aktif saat ini.</p>';
@@ -5332,8 +5345,12 @@ async function loadOnlineBookingsIntoTab() {
     const endFmt   = b.end_time   ? new Date(b.end_time).toLocaleString('id-ID', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '-';
     const totalFmt = b.total_price ? 'Rp ' + Number(b.total_price).toLocaleString('id-ID') : '-';
     const isConfirmed = b.status === 'Confirmed';
+    const isUnpaid = !b.payment_status || b.payment_status === 'BELUM BAYAR';
     const statusColor = isConfirmed ? '#10b981' : '#f59e0b';
-    const statusLabel = isConfirmed ? '✅ Dikonfirmasi' : '⏳ Pending';
+    const minsLeft = (!isConfirmed && b.expires_at) ? Math.max(0, Math.ceil((b.expires_at - now) / 60000)) : null;
+    const statusLabel = isConfirmed
+      ? '📌 Terjadwal (Fix)'
+      : (isUnpaid ? `⏳ Pending (Menunggu Bayar${minsLeft !== null ? ` • ${minsLeft} mnt` : ''})` : `⏳ Pending (Konfirmasi Admin${minsLeft !== null ? ` • ${minsLeft} mnt` : ''})`);
     const jaminan = b.guarantee_2 ? `KTP + ${escapeHtml(b.guarantee_2)}` : (b.guarantee_1 ? escapeHtml(b.guarantee_1) : '–');
     const payInfo = [b.payment_method, b.payment_status].filter(Boolean).join(' / ') || '–';
     const nominalFmt = b.payment_nominal ? 'Rp ' + Number(b.payment_nominal).toLocaleString('id-ID') : '–';

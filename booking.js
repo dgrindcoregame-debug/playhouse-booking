@@ -72,6 +72,16 @@ function bkToast(msg, dur = 3000) {
   bkToast._t = setTimeout(() => { el.style.display = 'none'; }, dur);
 }
 
+function mapBookingConsole(b) {
+  if (b.stationId === 'st-1') return 'PS5 Slim Digital';
+  if (b.stationId === 'st-2' || b.stationId === 'st-ps5-disc') return 'PS5 Slim Disc';
+  const name = (b.stationName || '').toLowerCase();
+  if (name.includes('digital')) return 'PS5 Slim Digital';
+  if (name.includes('disc')) return 'PS5 Slim Disc';
+  if (name.includes('ps5')) return 'PS5 Slim Digital';
+  return 'PS4 Pro';
+}
+
 function mapStationConsole(st) {
   const name = (st.name || '').toLowerCase();
   if (st.id === 'st-1' || (st.console === 'PS5' && name.includes('digital'))) return 'PS5 Slim Digital';
@@ -211,6 +221,13 @@ async function loadBusySlots(dateStr) {
     busy.push({ start: new Date(r.startDate).getTime(), end: new Date(r.dueDate).getTime(), src: 'daily' });
   });
 
+  // Booking terjadwal/fix di kasir (appData.bookings)
+  (appData.bookings || []).forEach(b => {
+    if (b.status !== 'confirmed' && b.status !== 'checked_in') return;
+    if (mapBookingConsole(b) !== st.consoleType) return;
+    busy.push({ start: Number(b.startTime), end: Number(b.endTime), src: 'kasir_booking' });
+  });
+
   // Booking online (Pending aktif / Confirmed)
   (onlineRows || []).forEach(b => {
     if (b.status === 'Pending' && b.expires_at < now) return;
@@ -296,8 +313,12 @@ function selectMetode(m) {
 }
 function selectStatus(s) {
   st.statusBayar = s;
+  document.getElementById('pillBelum')?.classList.toggle('active', s === 'BELUM BAYAR');
   document.getElementById('pillDP').classList.toggle('active', s === 'DP');
   document.getElementById('pillLunas').classList.toggle('active', s === 'LUNAS');
+  const nomGroup = document.getElementById('nominalGroup');
+  if (nomGroup) nomGroup.style.display = s === 'BELUM BAYAR' ? 'none' : 'block';
+  updateSummary();
 }
 
 // ─── Summary ─────────────────────────────────────────
@@ -354,7 +375,7 @@ async function submitOnlineBooking() {
 
   if (!name) { bkToast('⚠️ Mohon isi Nama terlebih dahulu.'); return; }
   if (!dateVal || !st.selectedSlot) { bkToast('⚠️ Pilih tanggal dan slot waktu terlebih dahulu.'); return; }
-  if (!nominal) { bkToast('⚠️ Mohon isi nominal pembayaran.'); return; }
+  if (st.statusBayar !== 'BELUM BAYAR' && !nominal) { bkToast('⚠️ Mohon isi nominal pembayaran.'); return; }
   if (!st.isAvailable) { bkToast('⚠️ Slot tidak tersedia, silakan pilih ulang.'); return; }
 
   const pkg       = PACKAGES[st.bookingType][st.consoleType][st.packageIdx];
