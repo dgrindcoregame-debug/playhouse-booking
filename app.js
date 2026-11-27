@@ -4947,6 +4947,10 @@ function openBookingModal(editId = null, prefillStationId = null) {
     document.getElementById('bookingType').value = b.type || 'inplace';
     document.getElementById('bookingStartTime').value = toDatetimeLocalValue(b.startTime);
     document.getElementById('bookingEndTime').value = toDatetimeLocalValue(b.endTime);
+    const durHours = Math.max(1, Math.round((b.endTime - b.startTime) / 3600000));
+    if (document.getElementById('bookingDurationHours')) {
+      document.getElementById('bookingDurationHours').value = durHours;
+    }
     document.getElementById('bookingDpAmount').value = b.dpAmount || 0;
     document.getElementById('bookingPayStatus').value = b.payStatus || 'unpaid';
     document.getElementById('bookingNotes').value = b.notes || '';
