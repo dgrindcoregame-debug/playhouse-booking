@@ -26,10 +26,8 @@ const PACKAGES = {
   }
 };
 
-// Slot waktu yang ditawarkan untuk Main di Tempat (per jam, 08:00 – 23:00)
-const INPLACE_SLOTS  = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00','23:00'];
-// Slot pengambilan untuk Bawa Pulang (tiap 2 jam)
-const TAKEHOME_SLOTS = ['08:00','10:00','12:00','14:00','16:00','18:00','20:00'];
+// Slot waktu mulai (gap 1 jam, dari 11:00 – 23:00)
+const TIME_SLOTS = ['11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00','23:00'];
 
 // ─── State ───────────────────────────────────────────
 let st = {
@@ -241,47 +239,53 @@ async function loadBusySlots(dateStr) {
 }
 
 function renderSlotGrid(dateStr) {
-  const pkg     = PACKAGES[st.bookingType][st.consoleType][st.packageIdx];
-  const slots   = st.bookingType === 'takehome' ? TAKEHOME_SLOTS : INPLACE_SLOTS;
-  const stock   = UNITS.find(u => u.id === st.consoleType)?.stock || 1;
-  const now     = Date.now();
+  const pkg       = PACKAGES[st.bookingType][st.consoleType][st.packageIdx];
+  const slots     = TIME_SLOTS;
+  const stock     = UNITS.find(u => u.id === st.consoleType)?.stock || 1;
+  const now       = Date.now();
   const container = document.getElementById('slotContainer');
 
-  const html = slots.map(timeStr => {
+  const optionsHtml = slots.map(timeStr => {
     const slotStart = slotToMs(dateStr, timeStr);
     const slotEnd   = slotStart + pkg.hours * 3600000;
     const isPast    = slotStart < now;
 
-    // Hitung berapa unit terpakai di rentang slot ini
     let usedCount = 0;
     st.busySlots.forEach(b => {
       if (slotStart < b.end && slotEnd > b.start) usedCount++;
     });
 
-    const isTaken = usedCount >= stock;
-    const isSel   = timeStr === st.selectedSlot;
+    const isTaken  = usedCount >= stock;
+    const sisa     = Math.max(0, stock - usedCount);
+    const disabled = (isPast || isTaken) ? 'disabled' : '';
+    const selected = timeStr === st.selectedSlot ? 'selected' : '';
+    const label    = isPast
+      ? `${timeStr} — (Sudah lewat)`
+      : isTaken
+        ? `${timeStr} — ❌ Penuh`
+        : `${timeStr} — ✅ Tersedia (Sisa ${sisa} unit)`;
 
-    let cls = 'slot-btn';
-    if (isPast)      cls += ' slot-past';
-    else if (isTaken) cls += ' slot-taken';
-    else if (isSel)  cls += ' slot-selected';
-
-    // Hitung sisa slot
-    const sisa = Math.max(0, stock - usedCount);
-
-    const endDisplay = new Date(slotEnd).toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit', hour12:false });
-    const statusText = isPast ? '(Sudah lewat)' : isTaken ? '❌ Penuh' : isSel ? '✔ Dipilih' : `✅ Sisa ${sisa} unit`;
-
-    const onclick = (!isPast && !isTaken) ? `onclick="selectSlot('${timeStr}','${dateStr}')"` : '';
-
-    return `
-      <div class="${cls}" ${onclick} title="${timeStr} – ${endDisplay}">
-        <div style="font-weight:700;">${timeStr}</div>
-        <div class="slot-status">${statusText}</div>
-      </div>`;
+    return `<option value="${timeStr}" ${disabled} ${selected}>${label}</option>`;
   }).join('');
 
-  container.innerHTML = `<div class="slot-grid">${html}</div>`;
+  container.innerHTML = `
+    <select id="bkTimeSelect" class="bk-input" onchange="onTimeSelectChange('${dateStr}')">
+      <option value="">-- Pilih Jam Mulai (11:00 - 23:00) --</option>
+      ${optionsHtml}
+    </select>`;
+}
+
+function onTimeSelectChange(dateStr) {
+  const sel = document.getElementById('bkTimeSelect');
+  const timeStr = sel ? sel.value : '';
+  if (!timeStr) {
+    st.selectedSlot = '';
+    st.isAvailable = false;
+    document.getElementById('endTimePreview').style.display = 'none';
+    updateSummary();
+    return;
+  }
+  selectSlot(timeStr, dateStr);
 }
 
 function selectSlot(timeStr, dateStr) {
