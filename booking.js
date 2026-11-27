@@ -120,6 +120,22 @@ function selectBookingType(type) {
   const addrGroup = document.getElementById('addressGroup');
   if (addrGroup) addrGroup.style.display = type === 'takehome' ? 'block' : 'none';
 
+  const pillCash = document.getElementById('pillCash');
+  if (pillCash) {
+    pillCash.style.display = type === 'inplace' ? 'none' : '';
+    if (type === 'inplace' && st.metode !== 'TRANSFER') {
+      selectMetode('TRANSFER');
+    }
+  }
+
+  const pillBelum = document.getElementById('pillBelum');
+  const pillDP = document.getElementById('pillDP');
+  if (pillBelum) pillBelum.style.display = type === 'inplace' ? 'none' : '';
+  if (pillDP) pillDP.style.display = type === 'inplace' ? 'none' : '';
+  if (type === 'inplace' && st.statusBayar !== 'LUNAS') {
+    selectStatus('LUNAS');
+  }
+
   reNumberSteps();
   renderUnitGrid();
   renderPackages();
@@ -513,6 +529,7 @@ window.addEventListener('DOMContentLoaded', () => {
   renderUnitGrid();
   renderPackages();
   reNumberSteps();
+  selectBookingType(st.bookingType);
   updateNominalAuto();
   onDateOrPackageChange();
 });
