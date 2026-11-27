@@ -5308,7 +5308,7 @@ async function loadOnlineBookingsIntoTab() {
   const { data, error } = await supabaseClient
     .from('online_bookings')
     .select('*')
-    .in('status', ['Pending', 'Confirmed'])
+    .eq('status', 'Pending')
     .order('start_time', { ascending: true });
 
   if (error) {
