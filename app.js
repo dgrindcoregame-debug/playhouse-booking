@@ -959,7 +959,8 @@ async function loadStorage() {
 }
 
 async function fetchServerData() {
-  if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+  const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.hostname.startsWith('192.168.') || window.location.protocol === 'file:';
+  if (!isLocal && typeof supabaseClient !== 'undefined' && supabaseClient) {
     try {
       const { data: row, error } = await supabaseClient.from('app_store').select('data').eq('id', 'main').single();
       if (!error && row && row.data && row.data.stations && row.data.stations.length > 0) {
@@ -1043,7 +1044,8 @@ async function syncToServer() {
     dailyRentalHistory: appState.dailyRentalHistory || [],
     bookings: appState.bookings || []
   };
-  if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+  const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.hostname.startsWith('192.168.') || window.location.protocol === 'file:';
+  if (!isLocal && typeof supabaseClient !== 'undefined' && supabaseClient) {
     try {
       const { error } = await supabaseClient.from('app_store').upsert({ id: 'main', data: payload, updated_at: new Date().toISOString() });
       if (!error) {
@@ -5244,7 +5246,8 @@ function sendBookingWhatsApp(id) {
 // ==========================================
 async function initSupabaseAdminAuth() {
   const overlay = document.getElementById('adminLoginOverlay');
-  if (!overlay || typeof supabaseClient === 'undefined' || !supabaseClient) {
+  const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.hostname.startsWith('192.168.') || window.location.protocol === 'file:';
+  if (isLocal || !overlay || typeof supabaseClient === 'undefined' || !supabaseClient) {
     if (overlay) overlay.style.display = 'none';
     return;
   }
@@ -5280,7 +5283,8 @@ async function loginAdminSupabase() {
 }
 
 async function logoutAdminSupabase() {
-  if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+  const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.hostname.startsWith('192.168.') || window.location.protocol === 'file:';
+  if (!isLocal && typeof supabaseClient !== 'undefined' && supabaseClient) {
     await supabaseClient.auth.signOut();
   }
   const overlay = document.getElementById('adminLoginOverlay');
