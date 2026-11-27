@@ -26,8 +26,15 @@ const PACKAGES = {
   }
 };
 
-// Slot waktu mulai (gap 1 jam, dari 11:00 – 23:00)
-const TIME_SLOTS = ['11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00','23:00'];
+// Slot waktu mulai (11:00 – 23:00): per 10 menit untuk Main di Tempat, per 1 jam untuk Bawa Pulang
+const TAKEHOME_SLOTS = ['11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00','23:00'];
+const INPLACE_SLOTS = [];
+for (let h = 11; h <= 23; h++) {
+  for (let m = 0; m < 60; m += 10) {
+    if (h === 23 && m > 0) break;
+    INPLACE_SLOTS.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+  }
+}
 
 // ─── State ───────────────────────────────────────────
 let st = {
@@ -203,7 +210,8 @@ async function loadBusySlots(dateStr) {
 
   const appData = (storeRow && storeRow.data) ? storeRow.data : { stations: [], dailyRentals: [] };
   const busy = [];
-  const GAP_MS = 60 * 60 * 1000; // Jeda 1 jam setelah selesai
+  // Jeda 20 menit jika pelanggan berikutnya Main di Tempat, jeda 1 jam jika Sewa Bawa Pulang
+  const GAP_MS = st.bookingType === 'inplace' ? (20 * 60 * 1000) : (60 * 60 * 1000);
 
   // Walk-in aktif di station (termasuk jika lewat waktu tapi belum diselesaikan kasir)
   (appData.stations || []).forEach(s => {
@@ -240,7 +248,7 @@ async function loadBusySlots(dateStr) {
 
 function renderSlotGrid(dateStr) {
   const pkg       = PACKAGES[st.bookingType][st.consoleType][st.packageIdx];
-  const slots     = TIME_SLOTS;
+  const slots     = st.bookingType === 'inplace' ? INPLACE_SLOTS : TAKEHOME_SLOTS;
   const stock     = UNITS.find(u => u.id === st.consoleType)?.stock || 1;
   const now       = Date.now();
   const container = document.getElementById('slotContainer');
