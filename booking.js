@@ -336,7 +336,12 @@ function updateNominalAuto() {
   const pkg = PACKAGES[st.bookingType]?.[st.consoleType]?.[st.packageIdx];
   if (!pkg) return;
   if (st.statusBayar === 'DP') {
-    nomInput.value = Math.round(pkg.price * 0.5);
+    if (st.bookingType === 'inplace') {
+      nomInput.value = Math.round(pkg.price * 0.5);
+    } else {
+      const dpTarget = st.consoleType.includes('PS4') ? 50000 : 100000;
+      nomInput.value = Math.min(dpTarget, pkg.price);
+    }
   } else if (st.statusBayar === 'LUNAS') {
     nomInput.value = pkg.price;
   } else {
