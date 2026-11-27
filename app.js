@@ -5425,12 +5425,18 @@ async function confirmAndImportBooking(id) {
       if (consoleKey.includes('PS5') && consoleKey.toLowerCase().includes('disc')) return s.id === 'st-2';
       return s.console === 'PS4';
     });
+    let kasirUnitName = consoleKey || '–';
+    if (consoleKey.toLowerCase().includes('digital')) {
+      kasirUnitName = 'PS5 Slim Digital CFI-2018 (E4560110T10533971)';
+    } else if (consoleKey.toLowerCase().includes('disc')) {
+      kasirUnitName = 'PS5 Slim Disc CFI-2118 (F55801GNH10251046)';
+    }
     appState.bookings.unshift({
       id          : 'ONL-' + id,
       customerName: row.customer_name || '–',
       customerPhone: row.customer_phone || '',
       stationId   : matchSt ? matchSt.id : '',
-      stationName : row.console_type || '–',
+      stationName : kasirUnitName,
       type        : row.booking_type || 'inplace',
       startTime   : row.start_time,
       endTime     : row.end_time,
