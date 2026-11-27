@@ -123,6 +123,7 @@ function selectBookingType(type) {
   reNumberSteps();
   renderUnitGrid();
   renderPackages();
+  updateNominalAuto();
   onDateOrPackageChange();
 }
 
@@ -144,6 +145,7 @@ function selectConsole(c) {
   st.selectedSlot = '';
   renderUnitGrid();
   renderPackages();
+  updateNominalAuto();
   onDateOrPackageChange();
 }
 
@@ -163,6 +165,7 @@ function selectPackage(i) {
   st.packageIdx   = i;
   st.selectedSlot = '';
   renderPackages();
+  updateNominalAuto();
   onDateOrPackageChange();
 }
 
@@ -327,6 +330,20 @@ function selectMetode(m) {
   document.getElementById('pillCash').classList.toggle('active', m === 'CASH');
   document.getElementById('pillTransfer').classList.toggle('active', m === 'TRANSFER');
 }
+function updateNominalAuto() {
+  const nomInput = document.getElementById('bkNominal');
+  if (!nomInput) return;
+  const pkg = PACKAGES[st.bookingType]?.[st.consoleType]?.[st.packageIdx];
+  if (!pkg) return;
+  if (st.statusBayar === 'DP') {
+    nomInput.value = Math.round(pkg.price * 0.5);
+  } else if (st.statusBayar === 'LUNAS') {
+    nomInput.value = pkg.price;
+  } else {
+    nomInput.value = 0;
+  }
+}
+
 function selectStatus(s) {
   st.statusBayar = s;
   document.getElementById('pillBelum')?.classList.toggle('active', s === 'BELUM BAYAR');
@@ -334,6 +351,7 @@ function selectStatus(s) {
   document.getElementById('pillLunas').classList.toggle('active', s === 'LUNAS');
   const nomGroup = document.getElementById('nominalGroup');
   if (nomGroup) nomGroup.style.display = s === 'BELUM BAYAR' ? 'none' : 'block';
+  updateNominalAuto();
   updateSummary();
 }
 
@@ -490,5 +508,6 @@ window.addEventListener('DOMContentLoaded', () => {
   renderUnitGrid();
   renderPackages();
   reNumberSteps();
+  updateNominalAuto();
   onDateOrPackageChange();
 });
