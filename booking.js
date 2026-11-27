@@ -449,38 +449,35 @@ async function submitOnlineBooking() {
   let msg = '';
   if (st.bookingType === 'takehome') {
     msg =
-      `*Rental PS PlayHouseStation* 🎮\n` +
-      `Kode Booking: *${bookCode}*\n\n` +
-      `*Format Order (Sewa Bawa Pulang)*\n\n` +
-      `NAMA : ${name}\n` +
-      `ALAMAT LENGKAP : ${address}\n` +
-      `JENIS PS : ${st.consoleType}\n` +
-      `DURASI : ${pkg.label}\n` +
-      `MULAI TANGGAL : ${tgl}\n` +
-      `JAM : ${jam}\n` +
-      `JAMINAN (Wajib 2) : KTP + ${st.jaminan2}\n` +
-      `CASH / TRANSFER : ${st.metode}\n` +
-      `DP / LUNAS : ${st.statusBayar}\n` +
-      `NOMINAL DIBAYAR : Rp ${nominalRp}\n` +
-      `TOTAL TAGIHAN : *Rp ${totalRp}*\n` +
-      (note ? `CATATAN : ${note}\n` : '') +
-      `\nMohon konfirmasinya Min! (Slot ditahan 30 menit) 🙏`;
+      `*RENTAL PS PLAYHOUSESTATION*\n` +
+      `Kode Booking : *${bookCode}*\n\n` +
+      `*FORMAT ORDER (SEWA BAWA PULANG)*\n\n` +
+      `• Nama : ${name}\n` +
+      `• Alamat : ${address}\n` +
+      `• Unit : ${st.consoleType}\n` +
+      `• Paket : ${pkg.label}\n` +
+      `• Mulai : ${tgl}, jam ${jam}\n` +
+      `• Jaminan : KTP + ${st.jaminan2}\n` +
+      `• Pembayaran : ${st.metode} (${st.statusBayar})\n` +
+      `• Nominal : Rp ${nominalRp}\n` +
+      `• Total Tagihan : *Rp ${totalRp}*\n` +
+      (note ? `• Catatan : ${note}\n` : '') +
+      `\nMohon konfirmasinya Min! (Slot ditahan 30 menit)`;
   } else {
     msg =
-      `*Rental PS PlayHouseStation* 🎮\n` +
-      `Kode Booking: *${bookCode}*\n\n` +
-      `*Format Order (Main di Tempat)*\n\n` +
-      `NAMA : ${name}\n` +
-      `JENIS PS : ${st.consoleType}\n` +
-      `DURASI : ${pkg.label}\n` +
-      `MULAI TANGGAL : ${tgl}\n` +
-      `JAM : ${jam}\n` +
-      `CASH / TRANSFER : ${st.metode}\n` +
-      `DP / LUNAS : ${st.statusBayar}\n` +
-      `NOMINAL DIBAYAR : Rp ${nominalRp}\n` +
-      `TOTAL TAGIHAN : *Rp ${totalRp}*\n` +
-      (note ? `CATATAN : ${note}\n` : '') +
-      `\nMohon konfirmasinya Min! (Slot ditahan 30 menit) 🙏`;
+      `*RENTAL PS PLAYHOUSESTATION*\n` +
+      `Kode Booking : *${bookCode}*\n\n` +
+      `*FORMAT ORDER (MAIN DI TEMPAT)*\n\n` +
+      `• Nama : ${name}\n` +
+      (address ? `• Alamat : ${address}\n` : '') +
+      `• Unit : ${st.consoleType}\n` +
+      `• Paket : ${pkg.label}\n` +
+      `• Mulai : ${tgl}, jam ${jam}\n` +
+      `• Pembayaran : ${st.metode} (${st.statusBayar})\n` +
+      `• Nominal : Rp ${nominalRp}\n` +
+      `• Total Tagihan : *Rp ${totalRp}*\n` +
+      (note ? `• Catatan : ${note}\n` : '') +
+      `\nMohon konfirmasinya Min! (Slot ditahan 30 menit)`;
   }
 
   window.location.href = `https://wa.me/${WA_ADMIN_NUMBER}?text=${encodeURIComponent(msg)}`;
