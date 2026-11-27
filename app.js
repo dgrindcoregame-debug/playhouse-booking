@@ -5355,6 +5355,11 @@ async function loadOnlineBookingsIntoTab() {
     const payInfo = [b.payment_method, b.payment_status].filter(Boolean).join(' / ') || '–';
     const nominalFmt = b.payment_nominal ? 'Rp ' + Number(b.payment_nominal).toLocaleString('id-ID') : '–';
 
+    const rawConsole = b.console_type || '–';
+    const kasirConsole = rawConsole.toLowerCase().includes('digital')
+      ? 'PS5 Slim Digital CFI-2018 (E4560110T10533971)'
+      : (rawConsole.toLowerCase().includes('disc') ? 'PS5 Slim Disc CFI-2118 (F55801GNH10251046)' : rawConsole);
+
     return `
       <tr style="border-bottom:1px solid var(--border-color);">
         <td style="padding:0.6rem 0.65rem;">
@@ -5363,7 +5368,7 @@ async function loadOnlineBookingsIntoTab() {
           ${b.notes ? `<br><small style="color:#94a3b8;">📝 ${escapeHtml(b.notes)}</small>` : ''}
         </td>
         <td style="padding:0.6rem 0.65rem; white-space:nowrap;">
-          <div style="font-size:0.82rem;">${escapeHtml(b.console_type || '–')}</div>
+          <div style="font-size:0.82rem;">${escapeHtml(kasirConsole)}</div>
           <div style="font-size:0.75rem;color:var(--text-muted);">${escapeHtml(b.service_type || (b.booking_type === 'takehome' ? 'Bawa Pulang' : 'Main di Tempat'))}</div>
         </td>
         <td style="padding:0.6rem 0.65rem; font-size:0.8rem; white-space:nowrap;">${startFmt}<br><span style="color:var(--text-muted);font-size:0.75rem;">s/d ${endFmt}</span></td>
