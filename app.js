@@ -5895,6 +5895,89 @@ async function pollNewOnlineBookings() {
   }
 }
 
+// ─────────────────────────────────────────────────────────────────
+// LAPORAN KEUANGAN BULANAN
+// ─────────────────────────────────────────────────────────────────
+function renderMonthlyFinancialReport() {
+  const monthInput = document.getElementById('monthlyReportMonth');
+  const grid = document.getElementById('monthlyReportGrid');
+  if (!monthInput || !grid) return;
+
+  if (!monthInput.value) {
+    const now = new Date();
+    monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  const [yearStr, monthStr] = monthInput.value.split('-');
+  const targetYear = parseInt(yearStr, 10);
+  const targetMonth = parseInt(monthStr, 10) - 1; // 0-indexed
+
+  let inplaceTotal = 0;
+  let takehomeTotal = 0;
+  let fnbTotal = 0;
+  let cashTotal = 0;
+  let transferTotal = 0;
+  let trxCount = 0;
+
+  // 1. Dari appState.transactions (Main di Tempat + FnB)
+  (appState.transactions || []).forEach(tx => {
+    const d = new Date(tx.timestamp || tx.endTime || tx.startTime || Date.now());
+    if (d.getFullYear() !== targetYear || d.getMonth() !== targetMonth) return;
+
+    const rFee = Number(tx.rentalTotal || 0);
+    const fFee = Number(tx.fnbTotal || 0);
+    const grand = Number(tx.grandTotal || (rFee + fFee));
+
+    inplaceTotal += rFee;
+    fnbTotal += fFee;
+    trxCount++;
+
+    const pm = (tx.paymentMethod || 'cash').toLowerCase();
+    if (pm.includes('transfer') || pm.includes('qris')) {
+      transferTotal += grand;
+    } else {
+      cashTotal += grand;
+    }
+  });
+
+  // 2. Dari appState.dailyRentalHistory (Sewa Bawa Pulang selesai) & dailyRentals (aktif yg sudah bayar/DP)
+  const allDaily = [...(appState.dailyRentalHistory || []), ...(appState.dailyRentals || [])];
+  allDaily.forEach(r => {
+    const d = new Date(r.returnedAt || r.createdAt || r.startDate || Date.now());
+    if (d.getFullYear() !== targetYear || d.getMonth() !== targetMonth) return;
+
+    // Jika masih aktif dan belum lunas/belum bayar, hitung hanya jika statusnya Lunas atau DP
+    const fee = Number(r.rentalFee || 0);
+    if (r.status === 'active' && (r.paymentStatus || '').toLowerCase() === 'belum bayar') return;
+
+    takehomeTotal += fee;
+    trxCount++;
+    cashTotal += fee; // default jika tidak ada metode bayar spesifik di dailyRentals
+  });
+
+  const grandTotal = inplaceTotal + takehomeTotal + fnbTotal;
+
+  grid.innerHTML = `
+    <div style="background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.3); border-radius: 10px; padding: 0.9rem;">
+      <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.25rem;">🎮 Main di Tempat</div>
+      <div style="font-size: 1.2rem; font-weight: 800; color: #38bdf8;">${formatRp(inplaceTotal)}</div>
+    </div>
+    <div style="background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.3); border-radius: 10px; padding: 0.9rem;">
+      <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.25rem;">🛵 Sewa Bawa Pulang</div>
+      <div style="font-size: 1.2rem; font-weight: 800; color: #a78bfa;">${formatRp(takehomeTotal)}</div>
+    </div>
+    <div style="background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.3); border-radius: 10px; padding: 0.9rem;">
+      <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.25rem;">🍔 FnB (Makan & Minum)</div>
+      <div style="font-size: 1.2rem; font-weight: 800; color: #fbbf24;">${formatRp(fnbTotal)}</div>
+    </div>
+    <div style="background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.4); border-radius: 10px; padding: 0.9rem;">
+      <div style="font-size: 0.78rem; color: #cbd5e1; margin-bottom: 0.25rem;">💰 Total Pemasukan (${trxCount} trx)</div>
+      <div style="font-size: 1.25rem; font-weight: 800; color: #4ade80;">${formatRp(grandTotal)}</div>
+      <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.25rem;">💵 Cash: ${formatRp(cashTotal)} • 🏦 Transfer: ${formatRp(transferTotal)}</div>
+    </div>
+  `;
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   initSupabaseAdminAuth();
   setInterval(checkUpcomingOnlineBookings, 60000);

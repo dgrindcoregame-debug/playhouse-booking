@@ -31,7 +31,7 @@
       <button class="tab-btn" data-tab="tabBooking" onclick="switchTab('tabBooking'); loadOnlineBookingsIntoTab()">
         📅 Booking & Jadwal
       </button>
-      <button class="tab-btn" data-tab="tabHistory" onclick="switchTab('tabHistory')">
+      <button class="tab-btn" data-tab="tabHistory" onclick="switchTab('tabHistory'); renderMonthlyFinancialReport()">
         📊 Riwayat
       </button>
       <button class="tab-btn" data-tab="tabManage" onclick="switchTab('tabManage')">
@@ -184,6 +184,24 @@
     <!-- TAB: SEWA PS HARIAN (RENTAL BAWA PULANG) -->
     <!-- ============================================== -->
     <div class="tab-content" id="tabDailyRent" style="display: none;">
+      <!-- Panel Laporan Keuangan Bulanan -->
+      <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.15rem; margin-bottom: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+          <div>
+            <h3 style="font-size: 1.05rem; font-weight: 700; margin: 0;">📊 Laporan Keuangan Bulanan</h3>
+            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">Rekap pemasukan Main di Tempat, Sewa Bawa Pulang, dan FnB per bulan.</p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <label for="monthlyReportMonth" style="font-size: 0.82rem; color: var(--text-muted);">Bulan:</label>
+            <input type="month" id="monthlyReportMonth" class="form-control" style="width: auto; padding: 0.35rem 0.6rem;" onchange="renderMonthlyFinancialReport()">
+            <button class="btn btn-outline btn-sm" onclick="renderMonthlyFinancialReport()">🔄</button>
+          </div>
+        </div>
+        <div id="monthlyReportGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.85rem;">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
         <div>
           <h2 style="font-size: 1.35rem; font-weight: 700;">🛵 Sewa PS Harian (Rental Bawa Pulang)</h2>
@@ -292,6 +310,24 @@
     <!-- TAB BOOKING & KETERSEDIAAN JADWAL -->
     <!-- ============================================== -->
     <div class="tab-content" id="tabBooking" style="display: none;">
+      <!-- Panel Laporan Keuangan Bulanan -->
+      <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.15rem; margin-bottom: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+          <div>
+            <h3 style="font-size: 1.05rem; font-weight: 700; margin: 0;">📊 Laporan Keuangan Bulanan</h3>
+            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">Rekap pemasukan Main di Tempat, Sewa Bawa Pulang, dan FnB per bulan.</p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <label for="monthlyReportMonth" style="font-size: 0.82rem; color: var(--text-muted);">Bulan:</label>
+            <input type="month" id="monthlyReportMonth" class="form-control" style="width: auto; padding: 0.35rem 0.6rem;" onchange="renderMonthlyFinancialReport()">
+            <button class="btn btn-outline btn-sm" onclick="renderMonthlyFinancialReport()">🔄</button>
+          </div>
+        </div>
+        <div id="monthlyReportGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.85rem;">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
         <div>
           <h2 style="font-size: 1.35rem; font-weight: 700;">📅 Data Booking & Ketersediaan Jadwal</h2>
@@ -371,6 +407,24 @@
     <!-- TAB 2: RIWAYAT & LAPORAN TRANSAKSI -->
     <!-- ============================================== -->
     <div class="tab-content" id="tabHistory" style="display: none;">
+      <!-- Panel Laporan Keuangan Bulanan -->
+      <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.15rem; margin-bottom: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+          <div>
+            <h3 style="font-size: 1.05rem; font-weight: 700; margin: 0;">📊 Laporan Keuangan Bulanan</h3>
+            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">Rekap pemasukan Main di Tempat, Sewa Bawa Pulang, dan FnB per bulan.</p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <label for="monthlyReportMonth" style="font-size: 0.82rem; color: var(--text-muted);">Bulan:</label>
+            <input type="month" id="monthlyReportMonth" class="form-control" style="width: auto; padding: 0.35rem 0.6rem;" onchange="renderMonthlyFinancialReport()">
+            <button class="btn btn-outline btn-sm" onclick="renderMonthlyFinancialReport()">🔄</button>
+          </div>
+        </div>
+        <div id="monthlyReportGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.85rem;">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
         <div>
           <h2 style="font-size: 1.35rem; font-weight: 700;">Riwayat & Laporan Transaksi</h2>
