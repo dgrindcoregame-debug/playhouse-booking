@@ -6058,9 +6058,19 @@ function renderLaporanKeuangan() {
     }
   }
 
-  // ── Render Performa Per Unit (pisahkan Main di Tempat vs Sewa Harian agar tidak rancu/double)
+  // ── Render Performa Per Unit (pisahkan Main di Tempat vs Sewa Harian, satukan variasi nama unit yang sama)
   const unitMap = {};
-  const normUnit = (s) => String(s || '').trim().replace(/\s+/g, ' ');
+  const normUnit = (s) => {
+    const clean = String(s || '').trim().replace(/\s+/g, ' ');
+    const low = clean.toLowerCase();
+    if (low.includes('cfi-2118') || low.includes('f55801gnh10251046') || low.includes('slim disc')) {
+      return 'PS5 Slim Disc CFI-2118 (F55801GNH10251046)';
+    }
+    if (low.includes('cfi-2018') || low.includes('e4560110t10533971') || low.includes('slim digital') || (low.includes('ps5') && low.includes('slim') && !low.includes('disc'))) {
+      return 'PS5 Slim Digital CFI-2018 (E4560110T10533971)';
+    }
+    return clean;
+  };
   walkin.forEach(t => {
     const uName = normUnit(t.station);
     if (!uName || uName === '—') return;
