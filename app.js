@@ -5628,7 +5628,12 @@ function _renderObTable(statusFilter) {
         <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:rgba(239,68,68,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="cancelOnlineBooking('${b.id}')">❌ Batalkan</button>`;
     } else if (b.status === 'Confirmed') {
       actionBtns = `
-        <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:rgba(239,68,68,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="cancelOnlineBooking('${b.id}')">❌ Batalkan</button>`;
+        <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:rgba(239,68,68,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;margin-bottom:0.3rem;" onclick="cancelOnlineBooking('${b.id}')">❌ Batalkan</button>
+        <button class="btn btn-sm btn-outline" style="color:#94a3b8;border-color:rgba(148,163,184,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="deleteOnlineBooking('${b.id}')">🗑️ Hapus</button>`;
+    } else if (b.status === 'Cancelled') {
+      actionBtns = `
+        <button class="btn btn-sm" style="background:#3b82f6;color:#fff;padding:0.3rem 0.6rem;font-size:0.75rem;margin-bottom:0.3rem;" onclick="restoreOnlineBooking('${b.id}')">↩️ Pulihkan</button>
+        <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:rgba(239,68,68,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="deleteOnlineBooking('${b.id}')">🗑️ Hapus</button>`;
     }
 
     return `
@@ -5682,6 +5687,30 @@ async function cancelOnlineBooking(id) {
     .eq('id', id);
   if (error) { showToast('❌ Gagal batalkan: ' + error.message, 'error'); return; }
   showToast('🗑️ Booking dibatalkan.', 'info');
+  renderOnlineBookingsTab();
+}
+
+async function restoreOnlineBooking(id) {
+  if (!confirm('Pulihkan booking ini kembali ke status Pending (+30 menit)?')) return;
+  const newExpires = Date.now() + 30 * 60 * 1000;
+  const { error } = await supabaseClient
+    .from('online_bookings')
+    .update({ status: 'Pending', expires_at: newExpires })
+    .eq('id', id);
+  if (error) { showToast('❌ Gagal memulihkan: ' + error.message, 'error'); return; }
+  showToast('↩️ Booking dipulihkan ke Pending (30 menit)!', 'success');
+  renderOnlineBookingsTab();
+  if (typeof loadOnlineBookingsIntoTab === 'function') loadOnlineBookingsIntoTab();
+}
+
+async function deleteOnlineBooking(id) {
+  if (!confirm('Hapus permanen history booking ini dari database?')) return;
+  const { error } = await supabaseClient
+    .from('online_bookings')
+    .delete()
+    .eq('id', id);
+  if (error) { showToast('❌ Gagal menghapus: ' + error.message, 'error'); return; }
+  showToast('🗑️ History booking dihapus.', 'info');
   renderOnlineBookingsTab();
 }
 
