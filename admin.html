@@ -86,6 +86,22 @@
     </div>
   </div>
 
+  <!-- Online Booking New Alert Banner (Biru/Ungu kontras, terpisah dari Alarm Billing) -->
+  <div id="onlineBookingAlarmBanner" style="display: none; background: linear-gradient(90deg, #1e3a8a, #4c1d95); border-bottom: 2px solid #60a5fa; color: #f8fafc; padding: 0.75rem 1.5rem; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+    <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <span style="font-size: 1.5rem;">📅</span>
+      <div>
+        <strong style="font-size: 1.02rem; color: #93c5fd;" id="onlineBookingAlarmTitle">BOOKING ONLINE BARU MASUK!</strong>
+        <p style="font-size: 0.8rem; opacity: 0.9; margin: 0;" id="onlineBookingAlarmDesc">Silakan cek WhatsApp &amp; konfirmasi pesanan.</p>
+      </div>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+      <button class="btn btn-sm" style="background: #38bdf8; color: #0f172a; font-weight: 700;" onclick="dismissOnlineBookingAlarm()">
+        Cek / Matikan Alarm Booking
+      </button>
+    </div>
+  </div>
+
   <!-- Browser Audio Permission Hint (Hidden automatically once clicked) -->
   <div class="audio-alert-banner" id="audioAlertBanner" style="margin: 1rem 1.5rem 0 1.5rem;">
     <div style="display: flex; align-items: center; gap: 0.75rem;">

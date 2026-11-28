@@ -5760,6 +5760,105 @@ async function deleteOnlineBooking(id) {
 
 let _notifiedOnlineIds = new Set();
 let _onlinePollInitialized = false;
+let _unackedOnlineBookings = []; // Daftar booking baru yang belum direspons kasir
+let _onlineAlarmInterval = null;
+
+function playOnlineBookingChime() {
+  try {
+    if (typeof soundEngine !== 'undefined' && soundEngine.init) {
+      soundEngine.init();
+    }
+    const ctx = (typeof soundEngine !== 'undefined' && soundEngine.ctx)
+      ? soundEngine.ctx
+      : new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+
+    const now = ctx.currentTime;
+    // Nada "Ding-Dong" ceria naik: C6 (1046.50 Hz) -> E6 (1318.51 Hz)
+    const notes = [
+      { freq: 1046.50, start: 0,    dur: 0.25 },
+      { freq: 1318.51, start: 0.22, dur: 0.40 }
+    ];
+    notes.forEach(n => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.freq, now + n.start);
+      gain.gain.setValueAtTime(0.001, now + n.start);
+      gain.gain.exponentialRampToValueAtTime(0.35, now + n.start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + n.start);
+      osc.stop(now + n.start + n.dur);
+    });
+  } catch (e) {}
+}
+
+function speakOnlineBookingAlert(unitName) {
+  if (!('speechSynthesis' in window)) return;
+  // Anti-bentrok: jika suara alarm billing sedang bicara, tunda 2.5 detik
+  if (window.speechSynthesis.speaking) {
+    setTimeout(() => speakOnlineBookingAlert(unitName), 2500);
+    return;
+  }
+  const text = unitName
+    ? `Perhatian, ada booking online baru masuk untuk unit ${unitName}. Silakan cek WhatsApp.`
+    : `Perhatian, ada booking online baru masuk. Silakan cek WhatsApp.`;
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = 'id-ID';
+  utter.volume = 1.0;
+  utter.rate = 1.0;
+  window.speechSynthesis.speak(utter);
+}
+
+function triggerOnlineBookingAlarmOnce() {
+  if (_unackedOnlineBookings.length === 0) return;
+  const latest = _unackedOnlineBookings[_unackedOnlineBookings.length - 1];
+  playOnlineBookingChime();
+  setTimeout(() => {
+    speakOnlineBookingAlert(latest.console_type || '');
+  }, 600);
+  if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+}
+
+function startOnlineBookingAlarmLoop() {
+  const banner = document.getElementById('onlineBookingAlarmBanner');
+  const titleEl = document.getElementById('onlineBookingAlarmTitle');
+  const descEl = document.getElementById('onlineBookingAlarmDesc');
+  if (banner && _unackedOnlineBookings.length > 0) {
+    const latest = _unackedOnlineBookings[_unackedOnlineBookings.length - 1];
+    if (titleEl) titleEl.textContent = `📅 BOOKING ONLINE BARU (${_unackedOnlineBookings.length})!`;
+    if (descEl) descEl.textContent = `${latest.customer_name || 'Pelanggan'} • ${latest.console_type || ''} — Silakan cek WhatsApp & konfirmasi.`;
+    banner.style.display = 'flex';
+  }
+
+  triggerOnlineBookingAlarmOnce();
+  if (!_onlineAlarmInterval) {
+    _onlineAlarmInterval = setInterval(() => {
+      if (_unackedOnlineBookings.length === 0) {
+        clearInterval(_onlineAlarmInterval);
+        _onlineAlarmInterval = null;
+        return;
+      }
+      triggerOnlineBookingAlarmOnce();
+    }, 12000);
+  }
+}
+
+function dismissOnlineBookingAlarm() {
+  _unackedOnlineBookings = [];
+  if (_onlineAlarmInterval) {
+    clearInterval(_onlineAlarmInterval);
+    _onlineAlarmInterval = null;
+  }
+  const banner = document.getElementById('onlineBookingAlarmBanner');
+  if (banner) banner.style.display = 'none';
+  if (typeof switchTab === 'function') {
+    switchTab('tabBooking');
+    if (typeof loadOnlineBookingsIntoTab === 'function') loadOnlineBookingsIntoTab();
+  }
+}
 
 async function pollNewOnlineBookings() {
   if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
@@ -5783,19 +5882,14 @@ async function pollNewOnlineBookings() {
   activePending.forEach(b => {
     if (!_notifiedOnlineIds.has(b.id)) {
       _notifiedOnlineIds.add(b.id);
+      _unackedOnlineBookings.push(b);
       hasNew = true;
-      showToast(`🔔 BOOKING ONLINE BARU! ${b.customer_name} (${b.console_type})`, 'warning');
+      showToast(`📅 BOOKING ONLINE BARU! ${b.customer_name} (${b.console_type})`, 'warning');
     }
   });
 
   if (hasNew) {
-    try {
-      if (typeof soundEngine !== 'undefined') {
-        soundEngine.init();
-        soundEngine.triggerAlarmSound();
-      }
-      if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
-    } catch (e) {}
+    startOnlineBookingAlarmLoop();
     if (typeof loadOnlineBookingsIntoTab === 'function') loadOnlineBookingsIntoTab();
     if (typeof renderOnlineBookingsTab === 'function') renderOnlineBookingsTab();
   }
