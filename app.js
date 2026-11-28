@@ -3744,6 +3744,9 @@ function renderDailyRentals() {
                 <button class="btn btn-sm btn-outline" onclick="showDailyRentalReceipt('${item.id}')" title="Cetak Surat Perjanjian & Bukti Sewa" style="padding: 0.3rem 0.5rem;">
                   📄 Surat
                 </button>
+                <button class="btn btn-sm btn-outline" onclick="extendDailyRentalHours('${item.id}')" title="Tambah Overtime / Per Jam" style="padding: 0.3rem 0.5rem; color: #38bdf8; border-color: rgba(56,189,248,0.4);">
+                  ⏱️ + Jam
+                </button>
                 <button class="btn btn-sm btn-secondary" onclick="openEditDailyRentModal('${item.id}')" title="Edit Data" style="padding: 0.3rem 0.5rem;">
                   ✏️
                 </button>
@@ -4001,6 +4004,41 @@ function extendDailyRental(id) {
   renderDailyRentals();
   showToast(
     `Durasi ditambah +${extraDays} Hari (+${formatRp(extraFee)}). Total sekarang: ${item.durationDays} Hari (${formatRp(item.rentalFee)}).`,
+    'success'
+  );
+}
+
+function extendDailyRentalHours(id) {
+  const item = (appState.dailyRentals || []).find(r => r.id === id);
+  if (!item) return;
+
+  const isPS5 = (item.console || '').toUpperCase().includes('PS5');
+  const hourlyRate = isPS5 ? 13000 : 9000;
+
+  const input = prompt(
+    `Tambah overtime per jam untuk ${item.customerName} (${item.console}):\n` +
+    `Tarif overtime: ${formatRp(hourlyRate)} / jam\n` +
+    `Masukkan jumlah jam tambahan:`,
+    '1'
+  );
+  if (input === null) return;
+
+  const extraHours = parseInt(input, 10);
+  if (isNaN(extraHours) || extraHours <= 0) {
+    showToast('Jumlah jam tambahan harus angka lebih dari 0.', 'error');
+    return;
+  }
+
+  const extraFee = extraHours * hourlyRate;
+  item.rentalFee = (Number(item.rentalFee) || 0) + extraFee;
+  item.dueDate = new Date(new Date(item.dueDate).getTime() + extraHours * 3600000).toISOString();
+  const otNote = `Overtime +${extraHours} jam (${formatRp(extraFee)})`;
+  item.notes = item.notes ? `${item.notes} | ${otNote}` : otNote;
+
+  syncToServer();
+  renderDailyRentals();
+  showToast(
+    `Overtime +${extraHours} Jam (+${formatRp(extraFee)}) ditambahkan! Total biaya sekarang: ${formatRp(item.rentalFee)}.`,
     'success'
   );
 }
