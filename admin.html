@@ -373,26 +373,78 @@
     <!-- TAB 2: RIWAYAT & LAPORAN TRANSAKSI -->
     <!-- ============================================== -->
     <div class="tab-content" id="tabHistory" style="display: none;">
-      <!-- Panel Laporan Keuangan Bulanan -->
-      <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.15rem; margin-bottom: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+
+      <!-- ══════════════════════════════════════════════════ -->
+      <!-- LAPORAN KEUANGAN BULANAN (FULL FEATURED)          -->
+      <!-- ══════════════════════════════════════════════════ -->
+      <div id="laporanKeuanganPanel" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 1.25rem; margin-bottom: 1.75rem;">
+
+        <!-- Header & Filter -->
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.75rem; margin-bottom:1.1rem;">
           <div>
-            <h3 style="font-size: 1.05rem; font-weight: 700; margin: 0;">📊 Laporan Keuangan Bulanan</h3>
-            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">Rekap pemasukan Main di Tempat, Sewa Bawa Pulang, dan FnB per bulan.</p>
+            <h3 style="font-size:1.1rem; font-weight:800; margin:0; color:#f8fafc;">📊 Laporan Keuangan Bulanan</h3>
+            <p style="font-size:0.78rem; color:var(--text-muted); margin:0.2rem 0 0 0;">Rekap pemasukan, pengeluaran, performa unit, dan rekap harian.</p>
           </div>
-          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-            <label for="monthlyReportMonth" style="font-size: 0.82rem; color: var(--text-muted);">Bulan:</label>
-            <input type="month" id="monthlyReportMonth" class="form-control" style="width: auto; padding: 0.35rem 0.6rem;" onchange="renderMonthlyFinancialReport()">
-            <button class="btn btn-sm" style="background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid rgba(239,68,68,0.4);" onclick="addMonthlyExpensePrompt()">+ Catat Pengeluaran</button>
-            <button class="btn btn-outline btn-sm" onclick="renderMonthlyFinancialReport()">🔄</button>
+          <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <select id="laporanBulan" class="form-input" style="width:auto; padding:0.35rem 0.6rem; font-size:0.88rem;" onchange="renderLaporanKeuangan()">
+              <option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option>
+              <option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option>
+              <option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option>
+              <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+            </select>
+            <select id="laporanTahun" class="form-input" style="width:auto; padding:0.35rem 0.6rem; font-size:0.88rem;" onchange="renderLaporanKeuangan()"></select>
+            <button class="btn btn-outline btn-sm" onclick="renderLaporanKeuangan()" title="Refresh">🔄</button>
+            <button class="btn btn-sm" style="background:rgba(239,68,68,0.18);color:#f87171;border:1px solid rgba(239,68,68,0.4);" onclick="addMonthlyExpensePrompt()">+ Pengeluaran</button>
+            <button class="btn btn-sm" style="background:rgba(99,102,241,0.2);color:#a5b4fc;border:1px solid rgba(99,102,241,0.4);" onclick="exportLaporanPDF()">📄 Export PDF</button>
+            <button class="btn btn-sm" style="background:rgba(34,197,94,0.18);color:#4ade80;border:1px solid rgba(34,197,94,0.4);" onclick="kirimLaporanWA()">📲 Kirim ke WA</button>
           </div>
         </div>
-        <div id="monthlyReportGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 0.85rem;">
-          <!-- Rendered by JS -->
+
+        <!-- Kartu Ringkasan Keuangan -->
+        <div id="laporanGridRingkasan" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:0.75rem; margin-bottom:1.25rem;">
+          <div style="background:rgba(15,23,42,0.5); border:1px dashed var(--border-color); border-radius:10px; padding:1rem; text-align:center; color:var(--text-muted); font-size:0.85rem;">Pilih bulan untuk melihat laporan...</div>
         </div>
-        <div id="monthlyExpenseListWrap" style="margin-top: 1rem; display: none;">
-          <div style="font-size: 0.82rem; font-weight: 700; color: #f87171; margin-bottom: 0.45rem;">💸 Rincian Pengeluaran Bulan Ini:</div>
-          <div id="monthlyExpenseList" style="display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.8rem;"></div>
+
+        <!-- Rincian Pengeluaran -->
+        <div id="laporanExpenseWrap" style="display:none; margin-bottom:1.25rem;">
+          <div style="font-size:0.82rem; font-weight:700; color:#f87171; margin-bottom:0.5rem;">💸 Rincian Pengeluaran:</div>
+          <div id="laporanExpenseList" style="display:flex; flex-direction:column; gap:0.3rem; font-size:0.8rem;"></div>
+        </div>
+
+        <!-- Divider -->
+        <div style="border-top:1px solid var(--border-color); margin:1rem 0;"></div>
+
+        <!-- Performa Per Unit -->
+        <div style="margin-bottom:1.25rem;">
+          <div style="font-size:0.9rem; font-weight:700; color:#f8fafc; margin-bottom:0.65rem;">🎮 Performa Unit PS Bulan Ini</div>
+          <div id="laporanUnitGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:0.6rem;">
+            <div style="color:var(--text-muted); font-size:0.82rem;">—</div>
+          </div>
+        </div>
+
+        <!-- Divider -->
+        <div style="border-top:1px solid var(--border-color); margin:1rem 0;"></div>
+
+        <!-- Rekap Harian -->
+        <div>
+          <div style="font-size:0.9rem; font-weight:700; color:#f8fafc; margin-bottom:0.65rem;">📅 Rekap Harian</div>
+          <div style="overflow-x:auto;">
+            <table id="laporanTabelHarian" style="width:100%; border-collapse:collapse; font-size:0.8rem;">
+              <thead>
+                <tr style="background:rgba(15,23,42,0.6); color:#94a3b8;">
+                  <th style="padding:0.45rem 0.6rem; text-align:left; border-bottom:1px solid var(--border-color);">Tanggal</th>
+                  <th style="padding:0.45rem 0.6rem; text-align:center; border-bottom:1px solid var(--border-color);">Trx</th>
+                  <th style="padding:0.45rem 0.6rem; text-align:right; border-bottom:1px solid var(--border-color);">Walk-in</th>
+                  <th style="padding:0.45rem 0.6rem; text-align:right; border-bottom:1px solid var(--border-color);">Sewa Harian</th>
+                  <th style="padding:0.45rem 0.6rem; text-align:right; border-bottom:1px solid var(--border-color);">F&amp;B</th>
+                  <th style="padding:0.45rem 0.6rem; text-align:right; border-bottom:1px solid var(--border-color); color:#4ade80;">Total</th>
+                </tr>
+              </thead>
+              <tbody id="laporanTabelHarianBody">
+                <tr><td colspan="6" style="text-align:center; padding:1rem; color:var(--text-muted);">—</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -589,6 +641,11 @@
             <div class="form-group">
               <label class="form-label">Nomor WhatsApp / Telepon</label>
               <input type="text" id="settingShopPhone" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nomor WhatsApp Owner (untuk Kirim Laporan)</label>
+              <input type="text" id="settingOwnerWhatsApp" class="form-input" placeholder="Contoh: 6282156405960 (tanpa +)">
+              <small style="color:var(--text-muted); font-size:0.75rem;">Format internasional tanpa tanda +. Digunakan tombol "Kirim ke WA" di laporan keuangan.</small>
             </div>
             <div class="form-group">
               <label class="form-label">Pesan Footer Struk</label>
@@ -1573,6 +1630,6 @@
   <!-- Application Script -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="app.js?v=20261128i"></script>
+  <script src="app.js?v=20261128j"></script>
 </body>
 </html>

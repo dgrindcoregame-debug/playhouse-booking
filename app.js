@@ -62,7 +62,8 @@ const DEFAULT_SETTINGS = {
   alarmVolume: 0.85,
   alarmDurationSeconds: 30, // Durasi alarm bunyi terus selama 30 detik
   speechAlert: true,
-  warning5Min: true
+  warning5Min: true,
+  ownerWhatsApp: '6282156405960'
 };
 
 const DEFAULT_FNB = [
@@ -3101,6 +3102,8 @@ function loadSettingsToForm() {
   if (durEl) durEl.value = s.alarmDurationSeconds || 30;
   document.getElementById('settingSpeechAlert').checked = s.speechAlert !== false;
   document.getElementById('settingWarning5Min').checked = s.warning5Min !== false;
+  const waEl = document.getElementById('settingOwnerWhatsApp');
+  if (waEl) waEl.value = s.ownerWhatsApp || '';
 }
 
 function saveSettingsFromForm() {
@@ -3114,7 +3117,8 @@ function saveSettingsFromForm() {
     alarmVolume: parseFloat(document.getElementById('settingAlarmVolume').value),
     alarmDurationSeconds: (!isNaN(durVal) && durVal > 0) ? durVal : 30,
     speechAlert: document.getElementById('settingSpeechAlert').checked,
-    warning5Min: document.getElementById('settingWarning5Min').checked
+    warning5Min: document.getElementById('settingWarning5Min').checked,
+    ownerWhatsApp: (document.getElementById('settingOwnerWhatsApp')?.value || '').replace(/\D/g, '')
   };
 
   saveSettings();
@@ -3216,6 +3220,7 @@ function switchTab(tabId) {
 
   if (tabId === 'tabHistory') {
     renderHistoryTable();
+    renderLaporanKeuangan();
     // If calendar view is currently shown, re-render it too
     const calView = document.getElementById('historyCalendarView');
     if (calView && calView.style.display !== 'none') renderCalendar();
@@ -5902,159 +5907,429 @@ async function pollNewOnlineBookings() {
 }
 
 // ─────────────────────────────────────────────────────────────────
-// LAPORAN KEUANGAN BULANAN
+// LAPORAN KEUANGAN BULANAN — FULL FEATURED
 // ─────────────────────────────────────────────────────────────────
-function renderMonthlyFinancialReport() {
-  const monthInput = document.getElementById('monthlyReportMonth');
-  const grid = document.getElementById('monthlyReportGrid');
-  if (!monthInput || !grid) return;
 
-  if (!monthInput.value) {
-    const now = new Date();
-    monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+/** Inisialisasi dropdown tahun saat halaman load */
+function initLaporanDropdowns() {
+  const selTahun = document.getElementById('laporanTahun');
+  const selBulan = document.getElementById('laporanBulan');
+  if (!selTahun || !selBulan) return;
+  const now = new Date();
+  const thisYear = now.getFullYear();
+  for (let y = thisYear; y >= thisYear - 4; y--) {
+    const opt = document.createElement('option');
+    opt.value = y;
+    opt.textContent = y;
+    selTahun.appendChild(opt);
   }
+  selTahun.value = thisYear;
+  selBulan.value = now.getMonth() + 1;
+}
 
-  const [yearStr, monthStr] = monthInput.value.split('-');
-  const targetYear = parseInt(yearStr, 10);
-  const targetMonth = parseInt(monthStr, 10) - 1; // 0-indexed
-
-  let inplaceTotal = 0;
-  let takehomeTotal = 0;
-  let fnbTotal = 0;
-  let cashTotal = 0;
-  let transferTotal = 0;
-  let trxCount = 0;
-
-  // 1. Dari appState.history (Main di Tempat + FnB — transaksi checkout kasir)
-  //    Field: rentalFee, fnbFee, totalAmount, date, cashReceived
+/** Ambil semua data transaksi yang relevan untuk bulan tertentu */
+function getLaporanData(year, month0) {
+  // ── Walk-in / Main di Tempat (dari appState.history)
+  const walkin = [];
   (appState.history || []).forEach(tx => {
-    const d = new Date(tx.date || tx.endTime || tx.startTime || Date.now());
-    if (d.getFullYear() !== targetYear || d.getMonth() !== targetMonth) return;
-
-    const rFee = Number(tx.rentalFee || tx.rentalTotal || 0);
-    const fFee = Number(tx.fnbFee || tx.fnbTotal || 0);
-    const grand = Number(tx.totalAmount || tx.grandTotal || (rFee + fFee));
-
-    inplaceTotal += rFee;
-    fnbTotal += fFee;
-    trxCount++;
-
-    // Deteksi metode bayar: jika cashReceived == totalAmount biasanya cash
-    // Jika ada field paymentMethod pakai itu, default cash
-    const pm = (tx.paymentMethod || '').toLowerCase();
-    if (pm.includes('transfer') || pm.includes('qris')) {
-      transferTotal += grand;
-    } else {
-      cashTotal += grand;
-    }
+    const d = new Date(tx.date || tx.endTime || tx.startTime);
+    if (!d || d.getFullYear() !== year || d.getMonth() !== month0) return;
+    walkin.push({
+      date: d,
+      station: tx.stationName || tx.station || '—',
+      customer: tx.customerName || 'Tamu',
+      durationMin: Number(tx.durationMinutes || 0),
+      rentalFee: Number(tx.rentalFee || tx.rentalTotal || 0),
+      fnbFee: Number(tx.fnbFee || tx.fnbTotal || 0),
+      total: Number(tx.totalAmount || tx.grandTotal || 0),
+      paymentMethod: tx.paymentMethod || 'cash'
+    });
   });
 
-  // 2. Dari appState.dailyRentalHistory (Sewa Bawa Pulang selesai) & dailyRentals (aktif yg sudah bayar/DP)
+  // ── Sewa Harian / Bawa Pulang (dari dailyRentalHistory + dailyRentals)
+  const harian = [];
   const allDaily = [...(appState.dailyRentalHistory || []), ...(appState.dailyRentals || [])];
   allDaily.forEach(r => {
-    // Gunakan returnDate (saat dikembalikan) atau createdAt/startDate sebagai fallback
-    const d = new Date(r.returnDate || r.returnedAt || r.createdAt || r.startDate || Date.now());
-    if (d.getFullYear() !== targetYear || d.getMonth() !== targetMonth) return;
-
-    // Skip jika masih aktif dan belum bayar sama sekali
-    const fee = Number(r.rentalFee || 0);
+    const d = new Date(r.returnDate || r.returnedAt || r.createdAt || r.startDate);
+    if (!d || d.getFullYear() !== year || d.getMonth() !== month0) return;
     if (r.status === 'active' && (r.paymentStatus || '').toLowerCase() === 'belum bayar') return;
-
-    takehomeTotal += fee;
-    trxCount++;
-    cashTotal += fee; // default cash karena tidak ada field paymentMethod spesifik
+    harian.push({
+      date: d,
+      station: r.unitName || r.unit || '—',
+      customer: r.customerName || '—',
+      durationMin: 0,
+      rentalFee: Number(r.rentalFee || 0),
+      fnbFee: 0,
+      total: Number(r.rentalFee || 0),
+      paymentMethod: 'cash'
+    });
   });
 
-  const grandTotal = inplaceTotal + takehomeTotal + fnbTotal;
-
-  // 3. Pengeluaran (appState.expenses)
+  // ── Pengeluaran
   if (!appState.expenses) appState.expenses = [];
-  const monthExpenses = appState.expenses.filter(ex => {
-    const d = new Date(ex.date || ex.createdAt || Date.now());
-    return d.getFullYear() === targetYear && d.getMonth() === targetMonth;
+  const expenses = appState.expenses.filter(ex => {
+    const d = new Date(ex.date || ex.createdAt);
+    return d && d.getFullYear() === year && d.getMonth() === month0;
   });
-  const expenseTotal = monthExpenses.reduce((sum, ex) => sum + (Number(ex.amount) || 0), 0);
-  const netTotal = grandTotal - expenseTotal;
 
-  grid.innerHTML = `
-    <div style="background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.3); border-radius: 10px; padding: 0.9rem;">
-      <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.25rem;">🎮 Main di Tempat</div>
-      <div style="font-size: 1.15rem; font-weight: 800; color: #38bdf8;">${formatRp(inplaceTotal)}</div>
-    </div>
-    <div style="background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.3); border-radius: 10px; padding: 0.9rem;">
-      <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.25rem;">🛵 Sewa Bawa Pulang</div>
-      <div style="font-size: 1.15rem; font-weight: 800; color: #a78bfa;">${formatRp(takehomeTotal)}</div>
-    </div>
-    <div style="background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.3); border-radius: 10px; padding: 0.9rem;">
-      <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.25rem;">🍔 FnB (Makan & Minum)</div>
-      <div style="font-size: 1.15rem; font-weight: 800; color: #fbbf24;">${formatRp(fnbTotal)}</div>
-    </div>
-    <div style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.35); border-radius: 10px; padding: 0.9rem;">
-      <div style="font-size: 0.78rem; color: #fca5a5; margin-bottom: 0.25rem;">💸 Pengeluaran (${monthExpenses.length})</div>
-      <div style="font-size: 1.15rem; font-weight: 800; color: #f87171;">- ${formatRp(expenseTotal)}</div>
-    </div>
-    <div style="background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.45); border-radius: 10px; padding: 0.9rem;">
-      <div style="font-size: 0.78rem; color: #cbd5e1; margin-bottom: 0.25rem;">💰 Laba Bersih (${trxCount} trx)</div>
-      <div style="font-size: 1.2rem; font-weight: 800; color: #4ade80;">${formatRp(netTotal)}</div>
-      <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 0.2rem;">Kotor: ${formatRp(grandTotal)} (💵 ${formatRp(cashTotal)} • 🏦 ${formatRp(transferTotal)})</div>
-    </div>
-  `;
+  return { walkin, harian, expenses };
+}
 
-  const expWrap = document.getElementById('monthlyExpenseListWrap');
-  const expList = document.getElementById('monthlyExpenseList');
+/** Render seluruh laporan keuangan */
+function renderLaporanKeuangan() {
+  const selBulan = document.getElementById('laporanBulan');
+  const selTahun = document.getElementById('laporanTahun');
+  if (!selBulan || !selTahun) return;
+
+  const month1 = parseInt(selBulan.value, 10);   // 1-indexed
+  const year   = parseInt(selTahun.value, 10);
+  const month0 = month1 - 1;                      // 0-indexed untuk Date
+
+  const { walkin, harian, expenses } = getLaporanData(year, month0);
+
+  // ── Totals
+  const walkinRental  = walkin.reduce((s, t) => s + t.rentalFee, 0);
+  const walkinFnb     = walkin.reduce((s, t) => s + t.fnbFee, 0);
+  const harianTotal   = harian.reduce((s, t) => s + t.rentalFee, 0);
+  const grossTotal    = walkinRental + walkinFnb + harianTotal;
+  const expTotal      = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+  const netTotal      = grossTotal - expTotal;
+  const trxCount      = walkin.length + harian.length;
+  const cashTotal     = [...walkin, ...harian].filter(t => !t.paymentMethod.includes('transfer') && !t.paymentMethod.includes('qris')).reduce((s, t) => s + t.total, 0);
+  const transferTotal = [...walkin, ...harian].filter(t => t.paymentMethod.includes('transfer') || t.paymentMethod.includes('qris')).reduce((s, t) => s + t.total, 0);
+
+  const BULAN_NAMA = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+  // ── Render Kartu Ringkasan
+  const grid = document.getElementById('laporanGridRingkasan');
+  if (grid) {
+    grid.innerHTML = `
+      <div style="background:rgba(56,189,248,0.09);border:1px solid rgba(56,189,248,0.3);border-radius:11px;padding:0.9rem;">
+        <div style="font-size:0.72rem;color:#94a3b8;margin-bottom:0.3rem;">🎮 Walk-in / Main di Tempat</div>
+        <div style="font-size:1.1rem;font-weight:800;color:#38bdf8;">${formatRp(walkinRental)}</div>
+        <div style="font-size:0.68rem;color:#64748b;margin-top:0.15rem;">${walkin.length} transaksi</div>
+      </div>
+      <div style="background:rgba(167,139,250,0.09);border:1px solid rgba(167,139,250,0.3);border-radius:11px;padding:0.9rem;">
+        <div style="font-size:0.72rem;color:#94a3b8;margin-bottom:0.3rem;">🛵 Sewa Bawa Pulang</div>
+        <div style="font-size:1.1rem;font-weight:800;color:#a78bfa;">${formatRp(harianTotal)}</div>
+        <div style="font-size:0.68rem;color:#64748b;margin-top:0.15rem;">${harian.length} transaksi</div>
+      </div>
+      <div style="background:rgba(251,191,36,0.09);border:1px solid rgba(251,191,36,0.3);border-radius:11px;padding:0.9rem;">
+        <div style="font-size:0.72rem;color:#94a3b8;margin-bottom:0.3rem;">🍔 F&B / Tambahan</div>
+        <div style="font-size:1.1rem;font-weight:800;color:#fbbf24;">${formatRp(walkinFnb)}</div>
+        <div style="font-size:0.68rem;color:#64748b;margin-top:0.15rem;">dari ${walkin.filter(t=>t.fnbFee>0).length} sesi</div>
+      </div>
+      <div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.35);border-radius:11px;padding:0.9rem;">
+        <div style="font-size:0.72rem;color:#fca5a5;margin-bottom:0.3rem;">💸 Total Pengeluaran</div>
+        <div style="font-size:1.1rem;font-weight:800;color:#f87171;">- ${formatRp(expTotal)}</div>
+        <div style="font-size:0.68rem;color:#64748b;margin-top:0.15rem;">${expenses.length} item</div>
+      </div>
+      <div style="background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.45);border-radius:11px;padding:0.9rem;">
+        <div style="font-size:0.72rem;color:#cbd5e1;margin-bottom:0.3rem;">💰 Laba Bersih</div>
+        <div style="font-size:1.2rem;font-weight:800;color:${netTotal>=0?'#4ade80':'#f87171'};">${formatRp(netTotal)}</div>
+        <div style="font-size:0.68rem;color:#64748b;margin-top:0.15rem;">${trxCount} trx • Kotor: ${formatRp(grossTotal)}</div>
+      </div>
+      <div style="background:rgba(15,23,42,0.5);border:1px solid var(--border-color);border-radius:11px;padding:0.9rem;">
+        <div style="font-size:0.72rem;color:#94a3b8;margin-bottom:0.3rem;">💳 Metode Bayar</div>
+        <div style="font-size:0.78rem;color:#38bdf8;margin-bottom:0.1rem;">💵 Tunai: ${formatRp(cashTotal)}</div>
+        <div style="font-size:0.78rem;color:#a78bfa;">🏦 Transfer: ${formatRp(transferTotal)}</div>
+      </div>`;
+  }
+
+  // ── Render Pengeluaran
+  const expWrap = document.getElementById('laporanExpenseWrap');
+  const expList = document.getElementById('laporanExpenseList');
   if (expWrap && expList) {
-    if (monthExpenses.length === 0) {
+    if (expenses.length === 0) {
       expWrap.style.display = 'none';
     } else {
       expWrap.style.display = 'block';
-      expList.innerHTML = monthExpenses.map(ex => {
-        const tgl = new Date(ex.date || ex.createdAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
-        return `
-          <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15,23,42,0.6); padding:0.45rem 0.7rem; border-radius:6px; border:1px solid var(--border-color);">
-            <span><strong style="color:#94a3b8;">${tgl}</strong> — ${escapeHtml(ex.title || 'Pengeluaran')}</span>
-            <span style="display:flex; align-items:center; gap:0.6rem;">
-              <strong style="color:#f87171;">- ${formatRp(ex.amount)}</strong>
-              <button class="btn btn-sm" style="padding:0.1rem 0.4rem; font-size:0.7rem; color:#94a3b8; background:transparent; border:1px solid #334155;" onclick="deleteMonthlyExpense('${ex.id}')" title="Hapus">🗑️</button>
-            </span>
-          </div>`;
+      expList.innerHTML = expenses.map(ex => {
+        const tgl = new Date(ex.date || ex.createdAt).toLocaleDateString('id-ID', { day:'2-digit', month:'short' });
+        return `<div style="display:flex;justify-content:space-between;align-items:center;background:rgba(15,23,42,0.6);padding:0.4rem 0.65rem;border-radius:6px;border:1px solid var(--border-color);">
+          <span><strong style="color:#94a3b8;">${tgl}</strong> — ${escapeHtml(ex.title||'Pengeluaran')}</span>
+          <span style="display:flex;align-items:center;gap:0.5rem;">
+            <strong style="color:#f87171;">- ${formatRp(ex.amount)}</strong>
+            <button class="btn btn-sm" style="padding:0.1rem 0.4rem;font-size:0.68rem;color:#94a3b8;background:transparent;border:1px solid #334155;" onclick="deleteMonthlyExpense('${ex.id}')">🗑️</button>
+          </span>
+        </div>`;
       }).join('');
     }
   }
+
+  // ── Render Performa Per Unit
+  const unitMap = {};
+  walkin.forEach(t => {
+    if (!t.station) return;
+    if (!unitMap[t.station]) unitMap[t.station] = { omzet: 0, menit: 0, trx: 0 };
+    unitMap[t.station].omzet += t.rentalFee + t.fnbFee;
+    unitMap[t.station].menit += t.durationMin;
+    unitMap[t.station].trx++;
+  });
+  harian.forEach(t => {
+    if (!t.station) return;
+    if (!unitMap[t.station]) unitMap[t.station] = { omzet: 0, menit: 0, trx: 0 };
+    unitMap[t.station].omzet += t.rentalFee;
+    unitMap[t.station].trx++;
+  });
+
+  const unitGrid = document.getElementById('laporanUnitGrid');
+  if (unitGrid) {
+    const units = Object.entries(unitMap).sort((a, b) => b[1].omzet - a[1].omzet);
+    if (units.length === 0) {
+      unitGrid.innerHTML = `<div style="color:var(--text-muted);font-size:0.82rem;">Tidak ada data unit untuk bulan ini.</div>`;
+    } else {
+      const maxOmzet = units[0][1].omzet || 1;
+      unitGrid.innerHTML = units.map(([name, d], i) => {
+        const pct = Math.round((d.omzet / maxOmzet) * 100);
+        const jam = d.menit > 0 ? `${Math.floor(d.menit/60)}j ${d.menit%60}m` : `${d.trx} sewa`;
+        const badge = i === 0 ? ' 🏆' : '';
+        return `<div style="background:rgba(15,23,42,0.5);border:1px solid var(--border-color);border-radius:10px;padding:0.75rem;">
+          <div style="font-size:0.78rem;font-weight:700;color:#e2e8f0;margin-bottom:0.3rem;">${escapeHtml(name)}${badge}</div>
+          <div style="font-size:1rem;font-weight:800;color:#38bdf8;">${formatRp(d.omzet)}</div>
+          <div style="font-size:0.68rem;color:#64748b;margin:0.2rem 0 0.5rem;">⏱ ${jam} · ${d.trx} trx</div>
+          <div style="background:rgba(255,255,255,0.07);border-radius:4px;height:5px;overflow:hidden;">
+            <div style="background:#38bdf8;width:${pct}%;height:100%;border-radius:4px;"></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  // ── Render Rekap Harian
+  const daysInMonth = new Date(year, month0 + 1, 0).getDate();
+  const dayMap = {};
+  for (let d = 1; d <= daysInMonth; d++) dayMap[d] = { walkinFee: 0, walkinFnb: 0, harian: 0, trx: 0 };
+
+  walkin.forEach(t => {
+    const day = t.date.getDate();
+    if (dayMap[day]) { dayMap[day].walkinFee += t.rentalFee; dayMap[day].walkinFnb += t.fnbFee; dayMap[day].trx++; }
+  });
+  harian.forEach(t => {
+    const day = t.date.getDate();
+    if (dayMap[day]) { dayMap[day].harian += t.rentalFee; dayMap[day].trx++; }
+  });
+
+  const tbody = document.getElementById('laporanTabelHarianBody');
+  if (tbody) {
+    const rows = [];
+    let grandW = 0, grandWF = 0, grandH = 0, grandTrx = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const row = dayMap[d];
+      const total = row.walkinFee + row.walkinFnb + row.harian;
+      if (row.trx === 0) continue; // skip hari tanpa transaksi
+      grandW += row.walkinFee; grandWF += row.walkinFnb; grandH += row.harian; grandTrx += row.trx;
+      const tgl = new Date(year, month0, d).toLocaleDateString('id-ID', { weekday:'short', day:'2-digit', month:'short' });
+      rows.push(`<tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+        <td style="padding:0.4rem 0.6rem;color:#cbd5e1;">${tgl}</td>
+        <td style="padding:0.4rem 0.6rem;text-align:center;color:#64748b;">${row.trx}</td>
+        <td style="padding:0.4rem 0.6rem;text-align:right;color:#38bdf8;">${row.walkinFee>0?formatRp(row.walkinFee):'—'}</td>
+        <td style="padding:0.4rem 0.6rem;text-align:right;color:#a78bfa;">${row.harian>0?formatRp(row.harian):'—'}</td>
+        <td style="padding:0.4rem 0.6rem;text-align:right;color:#fbbf24;">${row.walkinFnb>0?formatRp(row.walkinFnb):'—'}</td>
+        <td style="padding:0.4rem 0.6rem;text-align:right;font-weight:700;color:#4ade80;">${formatRp(total)}</td>
+      </tr>`);
+    }
+    if (rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:var(--text-muted);">Tidak ada transaksi di ${BULAN_NAMA[month0]} ${year}.</td></tr>`;
+    } else {
+      tbody.innerHTML = rows.join('') + `
+        <tr style="background:rgba(34,197,94,0.07);font-weight:700;border-top:2px solid rgba(34,197,94,0.3);">
+          <td style="padding:0.5rem 0.6rem;color:#4ade80;">TOTAL</td>
+          <td style="padding:0.5rem 0.6rem;text-align:center;color:#4ade80;">${grandTrx}</td>
+          <td style="padding:0.5rem 0.6rem;text-align:right;color:#38bdf8;">${formatRp(grandW)}</td>
+          <td style="padding:0.5rem 0.6rem;text-align:right;color:#a78bfa;">${formatRp(grandH)}</td>
+          <td style="padding:0.5rem 0.6rem;text-align:right;color:#fbbf24;">${formatRp(grandWF)}</td>
+          <td style="padding:0.5rem 0.6rem;text-align:right;color:#4ade80;">${formatRp(grandW+grandWF+grandH)}</td>
+        </tr>`;
+    }
+  }
+
+  // Simpan state untuk export
+  window._laporanState = { year, month0, month1, walkin, harian, expenses,
+    walkinRental, walkinFnb, harianTotal, grossTotal, expTotal, netTotal, trxCount,
+    cashTotal, transferTotal, unitMap, dayMap, bulanNama: BULAN_NAMA[month0] };
 }
 
+// ── Kompat: alias fungsi lama agar tidak error jika ada referensi lain
+function renderMonthlyFinancialReport() { renderLaporanKeuangan(); }
+
+/** Prompt tambah pengeluaran */
 function addMonthlyExpensePrompt() {
   const title = prompt('Keterangan pengeluaran (contoh: Beli Stik PS5 / Game / Listrik):');
   if (!title || !title.trim()) return;
   const amountStr = prompt(`Nominal pengeluaran untuk "${title.trim()}" (Rp):`, '0');
   if (amountStr === null) return;
   const amount = parseInt(amountStr.replace(/[^0-9]/g, ''), 10);
-  if (isNaN(amount) || amount <= 0) {
-    showToast('Nominal pengeluaran harus lebih dari 0.', 'error');
-    return;
-  }
+  if (isNaN(amount) || amount <= 0) { showToast('Nominal harus lebih dari 0.', 'error'); return; }
   if (!appState.expenses) appState.expenses = [];
   appState.expenses.unshift({
     id: 'EXP-' + Date.now().toString(36).toUpperCase(),
-    title: title.trim(),
-    amount,
+    title: title.trim(), amount,
     date: new Date().toISOString(),
     createdAt: Date.now()
   });
   syncToServer();
-  renderMonthlyFinancialReport();
+  renderLaporanKeuangan();
   showToast(`💸 Pengeluaran "${title.trim()}" (${formatRp(amount)}) dicatat!`, 'success');
 }
 
+/** Hapus pengeluaran */
 function deleteMonthlyExpense(id) {
   if (!confirm('Hapus catatan pengeluaran ini?')) return;
   appState.expenses = (appState.expenses || []).filter(e => e.id !== id);
   syncToServer();
-  renderMonthlyFinancialReport();
+  renderLaporanKeuangan();
   showToast('Catatan pengeluaran dihapus.', 'info');
 }
 
+/** Export PDF menggunakan window.print() dengan print-only section */
+function exportLaporanPDF() {
+  const s = window._laporanState;
+  if (!s) { showToast('Render laporan dulu sebelum export.', 'warning'); return; }
+
+  const shopName = appState.settings.shopName || 'PlayHouseStation';
+  const shopAddr = appState.settings.shopAddress || '';
+  const periode  = `${s.bulanNama} ${s.year}`;
+
+  // Unit rows
+  const unitRows = Object.entries(s.unitMap).sort((a,b)=>b[1].omzet-a[1].omzet).map(([name,d],i)=>{
+    const jam = d.menit > 0 ? `${Math.floor(d.menit/60)}j ${d.menit%60}m` : `${d.trx} sewa`;
+    return `<tr><td>${i+1}</td><td>${name}${i===0?' 🏆':''}</td><td>${jam}</td><td>${d.trx}</td><td style="font-weight:700;">${formatRp(d.omzet)}</td></tr>`;
+  }).join('');
+
+  // Daily rows
+  const daysInMonth = new Date(s.year, s.month0+1, 0).getDate();
+  let dailyRows = '';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const row = s.dayMap[d];
+    if (!row || row.trx === 0) continue;
+    const tgl = new Date(s.year, s.month0, d).toLocaleDateString('id-ID',{weekday:'short',day:'2-digit',month:'short'});
+    const tot = row.walkinFee + row.walkinFnb + row.harian;
+    dailyRows += `<tr><td>${tgl}</td><td style="text-align:center;">${row.trx}</td><td>${row.walkinFee>0?formatRp(row.walkinFee):'—'}</td><td>${row.harian>0?formatRp(row.harian):'—'}</td><td>${row.walkinFnb>0?formatRp(row.walkinFnb):'—'}</td><td style="font-weight:700;">${formatRp(tot)}</td></tr>`;
+  }
+
+  // Expense rows
+  const expRows = s.expenses.map(ex => {
+    const tgl = new Date(ex.date||ex.createdAt).toLocaleDateString('id-ID',{day:'2-digit',month:'short'});
+    return `<tr><td>${tgl}</td><td>${ex.title||'—'}</td><td style="color:#c0392b;font-weight:700;">- ${formatRp(ex.amount)}</td></tr>`;
+  }).join('') || '<tr><td colspan="3" style="text-align:center;color:#888;">Tidak ada pengeluaran tercatat.</td></tr>';
+
+  const printWin = window.open('', '_blank', 'width=900,height=700');
+  printWin.document.write(`<!DOCTYPE html><html lang="id"><head>
+    <meta charset="UTF-8"><title>Laporan ${periode} — ${shopName}</title>
+    <style>
+      body{font-family:'Segoe UI',Arial,sans-serif;color:#1a1a2e;margin:0;padding:24px;font-size:13px;}
+      h1{font-size:1.4rem;margin:0;color:#1a1a2e;}
+      h2{font-size:1rem;margin:1.1rem 0 0.5rem;color:#1e3a8a;border-bottom:2px solid #1e3a8a;padding-bottom:0.3rem;}
+      .header{text-align:center;border-bottom:2px solid #1e3a8a;padding-bottom:12px;margin-bottom:16px;}
+      .header p{margin:3px 0;color:#555;font-size:0.85rem;}
+      .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;}
+      .card{border:1px solid #dde;border-radius:8px;padding:10px 14px;}
+      .card .label{font-size:0.72rem;color:#666;margin-bottom:4px;}
+      .card .value{font-size:1.1rem;font-weight:800;}
+      table{width:100%;border-collapse:collapse;font-size:0.82rem;margin-bottom:16px;}
+      th{background:#1e3a8a;color:#fff;padding:7px 9px;text-align:left;}
+      td{padding:6px 9px;border-bottom:1px solid #eee;}
+      tr:nth-child(even) td{background:#f8f9ff;}
+      .total-row td{background:#e8f4fd!important;font-weight:700;}
+      .net{font-size:1.1rem;font-weight:800;color:#155724;}
+      .footer{text-align:center;font-size:0.75rem;color:#888;margin-top:20px;padding-top:12px;border-top:1px solid #dde;}
+      @media print{body{padding:0;}}
+    </style></head><body>
+    <div class="header">
+      <h1>${shopName}</h1>
+      <p>${shopAddr}</p>
+      <p><strong>Laporan Keuangan Bulanan — ${periode}</strong></p>
+      <p>Dicetak: ${new Date().toLocaleString('id-ID')}</p>
+    </div>
+
+    <h2>📊 Ringkasan Keuangan</h2>
+    <div class="cards">
+      <div class="card"><div class="label">🎮 Walk-in</div><div class="value" style="color:#1565c0;">${formatRp(s.walkinRental)}</div><div style="font-size:0.7rem;color:#666;">${s.walkin.length} trx</div></div>
+      <div class="card"><div class="label">🛵 Sewa Harian</div><div class="value" style="color:#6a1b9a;">${formatRp(s.harianTotal)}</div><div style="font-size:0.7rem;color:#666;">${s.harian.length} trx</div></div>
+      <div class="card"><div class="label">🍔 F&B</div><div class="value" style="color:#e65100;">${formatRp(s.walkinFnb)}</div></div>
+      <div class="card"><div class="label">💰 Total Kotor</div><div class="value" style="color:#1b5e20;">${formatRp(s.grossTotal)}</div><div style="font-size:0.7rem;color:#666;">${s.trxCount} transaksi</div></div>
+      <div class="card"><div class="label">💸 Total Pengeluaran</div><div class="value" style="color:#c62828;">- ${formatRp(s.expTotal)}</div></div>
+      <div class="card"><div class="label">✅ Laba Bersih</div><div class="value net">${formatRp(s.netTotal)}</div><div style="font-size:0.7rem;color:#666;">💵 ${formatRp(s.cashTotal)} • 🏦 ${formatRp(s.transferTotal)}</div></div>
+    </div>
+
+    <h2>🎮 Performa Unit PS</h2>
+    <table>
+      <tr><th>#</th><th>Unit</th><th>Jam Terpakai</th><th>Trx</th><th>Omzet</th></tr>
+      ${unitRows || '<tr><td colspan="5" style="text-align:center;color:#888;">Tidak ada data.</td></tr>'}
+    </table>
+
+    <h2>📅 Rekap Harian</h2>
+    <table>
+      <tr><th>Tanggal</th><th style="text-align:center;">Trx</th><th>Walk-in</th><th>Sewa Harian</th><th>F&B</th><th>Total</th></tr>
+      ${dailyRows || '<tr><td colspan="6" style="text-align:center;color:#888;">Tidak ada transaksi.</td></tr>'}
+    </table>
+
+    <h2>💸 Rincian Pengeluaran</h2>
+    <table>
+      <tr><th>Tanggal</th><th>Keterangan</th><th>Nominal</th></tr>
+      ${expRows}
+    </table>
+
+    <div class="footer">
+      ${shopName} · Laporan otomatis dari sistem kasir PlayHouseStation Billing
+    </div>
+    <script>window.onload=()=>{setTimeout(()=>{window.print();},400);}<\/script>
+  </body></html>`);
+  printWin.document.close();
+}
+
+/** Kirim ringkasan laporan ke WA Owner */
+function kirimLaporanWA() {
+  const s = window._laporanState;
+  if (!s) { showToast('Render laporan dulu sebelum kirim WA.', 'warning'); return; }
+
+  const waNum = (appState.settings.ownerWhatsApp || '').replace(/\D/g, '');
+  if (!waNum) {
+    showToast('Nomor WhatsApp Owner belum diisi. Isi dulu di tab Pengaturan.', 'error');
+    return;
+  }
+
+  const shopName = appState.settings.shopName || 'PlayHouseStation';
+
+  // Unit paling laris
+  const topUnit = Object.entries(s.unitMap).sort((a,b)=>b[1].omzet-a[1].omzet)[0];
+  const topUnitText = topUnit ? `${topUnit[0]} (${formatRp(topUnit[1].omzet)})` : '—';
+
+  const msg =
+`📊 *LAPORAN KEUANGAN BULANAN*
+*${shopName}*
+*Periode: ${s.bulanNama} ${s.year}*
+
+💰 *RINGKASAN PEMASUKAN*
+• Walk-in / Main di Tempat : ${formatRp(s.walkinRental)}
+• Sewa Bawa Pulang         : ${formatRp(s.harianTotal)}
+• F&B / Tambahan           : ${formatRp(s.walkinFnb)}
+• *Total Kotor             : ${formatRp(s.grossTotal)}*
+
+💸 *PENGELUARAN*
+• Total Pengeluaran        : - ${formatRp(s.expTotal)}
+• *Laba Bersih             : ${formatRp(s.netTotal)}*
+
+💳 *METODE PEMBAYARAN*
+• Tunai    : ${formatRp(s.cashTotal)}
+• Transfer : ${formatRp(s.transferTotal)}
+
+🎮 *UNIT PALING LARIS*
+• ${topUnitText}
+
+📈 *Total Transaksi: ${s.trxCount} transaksi*
+
+_Dikirim otomatis dari sistem kasir PlayHouseStation Billing ${new Date().toLocaleString('id-ID')}_`;
+
+  const url = `https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+}
+
+
 window.addEventListener('DOMContentLoaded', () => {
   initSupabaseAdminAuth();
+  initLaporanDropdowns();
   setInterval(checkUpcomingOnlineBookings, 60000);
   pollNewOnlineBookings();
   setInterval(pollNewOnlineBookings, 15000);
