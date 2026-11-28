@@ -2221,6 +2221,7 @@ function completeCheckout(andPrint = false) {
     id: 'TX-' + Date.now().toString(36).toUpperCase(),
     date: new Date().toISOString(),
     ...currentCheckoutData,
+    paymentMethod: (document.getElementById('checkoutPaymentMethod')?.value || 'cash'),
     cashReceived: cash,
     changeAmount: Math.max(0, cash - currentCheckoutData.totalAmount)
   };
@@ -5924,20 +5925,23 @@ function renderMonthlyFinancialReport() {
   let transferTotal = 0;
   let trxCount = 0;
 
-  // 1. Dari appState.transactions (Main di Tempat + FnB)
-  (appState.transactions || []).forEach(tx => {
-    const d = new Date(tx.timestamp || tx.endTime || tx.startTime || Date.now());
+  // 1. Dari appState.history (Main di Tempat + FnB — transaksi checkout kasir)
+  //    Field: rentalFee, fnbFee, totalAmount, date, cashReceived
+  (appState.history || []).forEach(tx => {
+    const d = new Date(tx.date || tx.endTime || tx.startTime || Date.now());
     if (d.getFullYear() !== targetYear || d.getMonth() !== targetMonth) return;
 
-    const rFee = Number(tx.rentalTotal || 0);
-    const fFee = Number(tx.fnbTotal || 0);
-    const grand = Number(tx.grandTotal || (rFee + fFee));
+    const rFee = Number(tx.rentalFee || tx.rentalTotal || 0);
+    const fFee = Number(tx.fnbFee || tx.fnbTotal || 0);
+    const grand = Number(tx.totalAmount || tx.grandTotal || (rFee + fFee));
 
     inplaceTotal += rFee;
     fnbTotal += fFee;
     trxCount++;
 
-    const pm = (tx.paymentMethod || 'cash').toLowerCase();
+    // Deteksi metode bayar: jika cashReceived == totalAmount biasanya cash
+    // Jika ada field paymentMethod pakai itu, default cash
+    const pm = (tx.paymentMethod || '').toLowerCase();
     if (pm.includes('transfer') || pm.includes('qris')) {
       transferTotal += grand;
     } else {
@@ -5948,16 +5952,17 @@ function renderMonthlyFinancialReport() {
   // 2. Dari appState.dailyRentalHistory (Sewa Bawa Pulang selesai) & dailyRentals (aktif yg sudah bayar/DP)
   const allDaily = [...(appState.dailyRentalHistory || []), ...(appState.dailyRentals || [])];
   allDaily.forEach(r => {
-    const d = new Date(r.returnedAt || r.createdAt || r.startDate || Date.now());
+    // Gunakan returnDate (saat dikembalikan) atau createdAt/startDate sebagai fallback
+    const d = new Date(r.returnDate || r.returnedAt || r.createdAt || r.startDate || Date.now());
     if (d.getFullYear() !== targetYear || d.getMonth() !== targetMonth) return;
 
-    // Jika masih aktif dan belum lunas/belum bayar, hitung hanya jika statusnya Lunas atau DP
+    // Skip jika masih aktif dan belum bayar sama sekali
     const fee = Number(r.rentalFee || 0);
     if (r.status === 'active' && (r.paymentStatus || '').toLowerCase() === 'belum bayar') return;
 
     takehomeTotal += fee;
     trxCount++;
-    cashTotal += fee; // default jika tidak ada metode bayar spesifik di dailyRentals
+    cashTotal += fee; // default cash karena tidak ada field paymentMethod spesifik
   });
 
   const grandTotal = inplaceTotal + takehomeTotal + fnbTotal;
