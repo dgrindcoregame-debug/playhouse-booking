@@ -5947,10 +5947,11 @@ function getLaporanData(year, month0) {
   });
 
   // ── Sewa Harian / Bawa Pulang (dari dailyRentalHistory + dailyRentals)
+  //    Gunakan tanggal mulai sewa (startDate / createdAt) karena pembayaran dilakukan di awal
   const harian = [];
   const allDaily = [...(appState.dailyRentalHistory || []), ...(appState.dailyRentals || [])];
   allDaily.forEach(r => {
-    const d = new Date(r.returnDate || r.returnedAt || r.createdAt || r.startDate);
+    const d = new Date(r.startDate || r.createdAt || r.returnDate || r.returnedAt);
     if (!d || d.getFullYear() !== year || d.getMonth() !== month0) return;
     if (r.status === 'active' && (r.paymentStatus || '').toLowerCase() === 'belum bayar') return;
     harian.push({
