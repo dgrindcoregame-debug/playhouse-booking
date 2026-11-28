@@ -6060,19 +6060,22 @@ function renderLaporanKeuangan() {
 
   // ── Render Performa Per Unit (pisahkan Main di Tempat vs Sewa Harian, satukan variasi nama unit yang sama)
   const unitMap = {};
-  const normUnit = (s) => {
+  const normUnit = (s, mode) => {
     const clean = String(s || '').trim().replace(/\s+/g, ' ');
     const low = clean.toLowerCase();
-    if (low.includes('cfi-2118') || low.includes('f55801gnh10251046') || low.includes('slim disc')) {
-      return 'PS5 Slim Disc CFI-2118 (F55801GNH10251046)';
+    const isDisc = low.includes('cfi-2118') || low.includes('f55801gnh10251046') || low.includes('slim disc');
+    const isDigital = low.includes('cfi-2018') || low.includes('e4560110t10533971') || low.includes('slim digital') || (low.includes('ps5') && low.includes('slim') && !low.includes('disc')) || low === 'slim';
+    if (mode === 'walkin') {
+      if (isDisc) return 'PS5 Slim Disc';
+      if (isDigital) return 'PS5 Slim Digital';
+      return clean;
     }
-    if (low.includes('cfi-2018') || low.includes('e4560110t10533971') || low.includes('slim digital') || (low.includes('ps5') && low.includes('slim') && !low.includes('disc'))) {
-      return 'PS5 Slim Digital CFI-2018 (E4560110T10533971)';
-    }
+    if (isDisc) return 'PS5 Slim Disc CFI-2118 (F55801GNH10251046)';
+    if (isDigital) return 'PS5 Slim Digital CFI-2018 (E4560110T10533971)';
     return clean;
   };
   walkin.forEach(t => {
-    const uName = normUnit(t.station);
+    const uName = normUnit(t.station, 'walkin');
     if (!uName || uName === '—') return;
     const key = `${uName}__walkin`;
     if (!unitMap[key]) unitMap[key] = { name: uName, mode: 'Main di Tempat', omzet: 0, menit: 0, trx: 0 };
@@ -6081,7 +6084,7 @@ function renderLaporanKeuangan() {
     unitMap[key].trx++;
   });
   harian.forEach(t => {
-    const uName = normUnit(t.station);
+    const uName = normUnit(t.station, 'harian');
     if (!uName || uName === '—') return;
     const key = `${uName}__harian`;
     if (!unitMap[key]) unitMap[key] = { name: uName, mode: 'Sewa Harian', omzet: 0, menit: 0, trx: 0 };
