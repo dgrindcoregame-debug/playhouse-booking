@@ -2204,6 +2204,7 @@ function openCheckoutModal(stationId) {
     startTime: station.startTime,
     endTime: now,
     durationMinutes,
+    loyaltyBonusMinutes: station.loyaltyBonusMinutes || 0,
     hourlyRate: station.hourlyRate,
     rentalFee,
     orders: fnbOrders,
@@ -2302,6 +2303,7 @@ function completeCheckout(andPrint = false) {
     station.startTime = null;
     station.endTime = null;
     station.durationMinutes = 0;
+    station.loyaltyBonusMinutes = 0;
     station.orders = [];
     station.alarmDismissed = false;
     station.warned5Min = false;
