@@ -478,14 +478,14 @@ async function submitOnlineBooking() {
     pickup_option   : '',
     notes           : note,
     status          : 'Pending',
-    expires_at      : now + 30 * 60 * 1000,
+    expires_at      : now + 15 * 60 * 1000,
   };
 
   if (typeof supabaseClient !== 'undefined' && supabaseClient) {
     const { error } = await supabaseClient.from('online_bookings').insert([payload]);
     if (error) {
       bkToast('❌ Gagal menyimpan: ' + error.message, 5000);
-      btn.disabled = false; btn.innerHTML = '💬 Pesan &amp; Lanjut ke WhatsApp (Tahan Slot 30 Menit)';
+      btn.disabled = false; btn.innerHTML = '💬 Pesan &amp; Lanjut ke WhatsApp (Tahan Slot 15 Menit)';
       return;
     }
   }
@@ -513,7 +513,7 @@ async function submitOnlineBooking() {
       `• Nominal : Rp ${nominalRp}\n` +
       `• Total Tagihan : *Rp ${totalRp}*\n` +
       (note ? `• Catatan : ${note}\n` : '') +
-      `\nMohon konfirmasinya Min! (Slot ditahan 30 menit)`;
+      `\nMohon konfirmasinya Min! (Slot ditahan 15 menit)`;
   } else {
     msg =
       `*RENTAL PS PLAYHOUSESTATION*\n` +
@@ -529,7 +529,7 @@ async function submitOnlineBooking() {
       `• Nominal : Rp ${nominalRp}\n` +
       `• Total Tagihan : *Rp ${totalRp}*\n` +
       (note ? `• Catatan : ${note}\n` : '') +
-      `\nMohon konfirmasinya Min! (Slot ditahan 30 menit)`;
+      `\nMohon konfirmasinya Min! (Slot ditahan 15 menit)`;
   }
 
   window.location.href = `https://wa.me/${WA_ADMIN_NUMBER}?text=${encodeURIComponent(msg)}`;
