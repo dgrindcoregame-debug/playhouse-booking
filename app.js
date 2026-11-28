@@ -5053,7 +5053,6 @@ function saveBookingFromModal() {
   }
 
   closeModal('modalBooking');
-  appState.bookings = (appState.bookings || []).filter(item => item.id !== id);
   syncToServer();
   renderBookingAvailability();
   renderBookingsTable();
