@@ -104,6 +104,10 @@ function mapDailyConsole(r) {
 // ─── Step-label renumbering for Bawa Pulang ──────────
 function reNumberSteps() {
   const isTakehome = st.bookingType === 'takehome';
+  const step2Title = document.getElementById('step2Title');
+  if (step2Title) {
+    step2Title.innerHTML = `<span class="bk-step-num">2</span> ${isTakehome ? 'Nama Pemesan, WA &amp; Alamat' : 'Nama Pemesan &amp; WA'}`;
+  }
   document.getElementById('stepPayLabel').querySelector('.bk-step-num').textContent   = isTakehome ? '6' : '5';
   document.getElementById('stepCatatanLabel').querySelector('.bk-step-num').textContent = isTakehome ? '7' : '6';
 }
