@@ -5025,6 +5025,12 @@ function saveBookingFromModal() {
         customerName, customerPhone, type, stationId, stationName,
         startTime, endTime, dpAmount, payStatus, notes
       };
+      if (appState.bookings[idx].onlineId && typeof supabaseClient !== 'undefined' && supabaseClient) {
+        supabaseClient.from('online_bookings')
+          .update({ start_time: startTime, end_time: endTime })
+          .eq('id', appState.bookings[idx].onlineId)
+          .then(() => {});
+      }
     }
     showToast('Data booking berhasil diperbarui.', 'success');
   } else {
