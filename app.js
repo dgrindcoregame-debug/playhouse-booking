@@ -92,6 +92,7 @@ let appState = {
   dailyRentals: [],
   dailyRentalHistory: [],
   bookings: [],
+  expenses: [],
   bookingFilter: 'all',
   activeFilter: 'all',
   searchQuery: '',
@@ -972,6 +973,7 @@ async function fetchServerData() {
         appState.dailyRentals = data.dailyRentals || appState.dailyRentals || [];
         appState.dailyRentalHistory = data.dailyRentalHistory || appState.dailyRentalHistory || [];
         appState.bookings = data.bookings || appState.bookings || [];
+        appState.expenses = data.expenses || appState.expenses || [];
         appState.serverConnected = true;
         updateConnectionBadge(true);
         saveLocalCopyOnly();
@@ -993,6 +995,7 @@ async function fetchServerData() {
         appState.dailyRentals = data.dailyRentals || appState.dailyRentals || [];
         appState.dailyRentalHistory = data.dailyRentalHistory || appState.dailyRentalHistory || [];
         appState.bookings = data.bookings || appState.bookings || [];
+        appState.expenses = data.expenses || appState.expenses || [];
         appState.serverConnected = true;
         updateConnectionBadge(true);
         saveLocalCopyOnly();
@@ -1042,7 +1045,8 @@ async function syncToServer() {
     settings: appState.settings,
     dailyRentals: appState.dailyRentals || [],
     dailyRentalHistory: appState.dailyRentalHistory || [],
-    bookings: appState.bookings || []
+    bookings: appState.bookings || [],
+    expenses: appState.expenses || []
   };
   const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.hostname.startsWith('192.168.') || window.location.protocol === 'file:';
   if (!isLocal && typeof supabaseClient !== 'undefined' && supabaseClient) {
@@ -5862,7 +5866,7 @@ function dismissOnlineBookingAlarm() {
 
 async function pollNewOnlineBookings() {
   if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
-  const now = Date.now();
+  const now = new Date();
   const { data } = await supabaseClient
     .from('online_bookings')
     .select('id, customer_name, console_type, service_type, expires_at')
@@ -5870,7 +5874,8 @@ async function pollNewOnlineBookings() {
 
   if (!data) return;
 
-  const activePending = data.filter(b => !b.expires_at || b.expires_at > now);
+  // expires_at dari Supabase adalah ISO string — bandingkan dengan Date bukan ms timestamp
+  const activePending = data.filter(b => !b.expires_at || new Date(b.expires_at) > now);
 
   if (!_onlinePollInitialized) {
     activePending.forEach(b => _notifiedOnlineIds.add(b.id));
@@ -5957,25 +5962,90 @@ function renderMonthlyFinancialReport() {
 
   const grandTotal = inplaceTotal + takehomeTotal + fnbTotal;
 
+  // 3. Pengeluaran (appState.expenses)
+  if (!appState.expenses) appState.expenses = [];
+  const monthExpenses = appState.expenses.filter(ex => {
+    const d = new Date(ex.date || ex.createdAt || Date.now());
+    return d.getFullYear() === targetYear && d.getMonth() === targetMonth;
+  });
+  const expenseTotal = monthExpenses.reduce((sum, ex) => sum + (Number(ex.amount) || 0), 0);
+  const netTotal = grandTotal - expenseTotal;
+
   grid.innerHTML = `
     <div style="background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.3); border-radius: 10px; padding: 0.9rem;">
       <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.25rem;">🎮 Main di Tempat</div>
-      <div style="font-size: 1.2rem; font-weight: 800; color: #38bdf8;">${formatRp(inplaceTotal)}</div>
+      <div style="font-size: 1.15rem; font-weight: 800; color: #38bdf8;">${formatRp(inplaceTotal)}</div>
     </div>
     <div style="background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.3); border-radius: 10px; padding: 0.9rem;">
       <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.25rem;">🛵 Sewa Bawa Pulang</div>
-      <div style="font-size: 1.2rem; font-weight: 800; color: #a78bfa;">${formatRp(takehomeTotal)}</div>
+      <div style="font-size: 1.15rem; font-weight: 800; color: #a78bfa;">${formatRp(takehomeTotal)}</div>
     </div>
     <div style="background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.3); border-radius: 10px; padding: 0.9rem;">
       <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.25rem;">🍔 FnB (Makan & Minum)</div>
-      <div style="font-size: 1.2rem; font-weight: 800; color: #fbbf24;">${formatRp(fnbTotal)}</div>
+      <div style="font-size: 1.15rem; font-weight: 800; color: #fbbf24;">${formatRp(fnbTotal)}</div>
     </div>
-    <div style="background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.4); border-radius: 10px; padding: 0.9rem;">
-      <div style="font-size: 0.78rem; color: #cbd5e1; margin-bottom: 0.25rem;">💰 Total Pemasukan (${trxCount} trx)</div>
-      <div style="font-size: 1.25rem; font-weight: 800; color: #4ade80;">${formatRp(grandTotal)}</div>
-      <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.25rem;">💵 Cash: ${formatRp(cashTotal)} • 🏦 Transfer: ${formatRp(transferTotal)}</div>
+    <div style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.35); border-radius: 10px; padding: 0.9rem;">
+      <div style="font-size: 0.78rem; color: #fca5a5; margin-bottom: 0.25rem;">💸 Pengeluaran (${monthExpenses.length})</div>
+      <div style="font-size: 1.15rem; font-weight: 800; color: #f87171;">- ${formatRp(expenseTotal)}</div>
+    </div>
+    <div style="background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.45); border-radius: 10px; padding: 0.9rem;">
+      <div style="font-size: 0.78rem; color: #cbd5e1; margin-bottom: 0.25rem;">💰 Laba Bersih (${trxCount} trx)</div>
+      <div style="font-size: 1.2rem; font-weight: 800; color: #4ade80;">${formatRp(netTotal)}</div>
+      <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 0.2rem;">Kotor: ${formatRp(grandTotal)} (💵 ${formatRp(cashTotal)} • 🏦 ${formatRp(transferTotal)})</div>
     </div>
   `;
+
+  const expWrap = document.getElementById('monthlyExpenseListWrap');
+  const expList = document.getElementById('monthlyExpenseList');
+  if (expWrap && expList) {
+    if (monthExpenses.length === 0) {
+      expWrap.style.display = 'none';
+    } else {
+      expWrap.style.display = 'block';
+      expList.innerHTML = monthExpenses.map(ex => {
+        const tgl = new Date(ex.date || ex.createdAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15,23,42,0.6); padding:0.45rem 0.7rem; border-radius:6px; border:1px solid var(--border-color);">
+            <span><strong style="color:#94a3b8;">${tgl}</strong> — ${escapeHtml(ex.title || 'Pengeluaran')}</span>
+            <span style="display:flex; align-items:center; gap:0.6rem;">
+              <strong style="color:#f87171;">- ${formatRp(ex.amount)}</strong>
+              <button class="btn btn-sm" style="padding:0.1rem 0.4rem; font-size:0.7rem; color:#94a3b8; background:transparent; border:1px solid #334155;" onclick="deleteMonthlyExpense('${ex.id}')" title="Hapus">🗑️</button>
+            </span>
+          </div>`;
+      }).join('');
+    }
+  }
+}
+
+function addMonthlyExpensePrompt() {
+  const title = prompt('Keterangan pengeluaran (contoh: Beli Stik PS5 / Game / Listrik):');
+  if (!title || !title.trim()) return;
+  const amountStr = prompt(`Nominal pengeluaran untuk "${title.trim()}" (Rp):`, '0');
+  if (amountStr === null) return;
+  const amount = parseInt(amountStr.replace(/[^0-9]/g, ''), 10);
+  if (isNaN(amount) || amount <= 0) {
+    showToast('Nominal pengeluaran harus lebih dari 0.', 'error');
+    return;
+  }
+  if (!appState.expenses) appState.expenses = [];
+  appState.expenses.unshift({
+    id: 'EXP-' + Date.now().toString(36).toUpperCase(),
+    title: title.trim(),
+    amount,
+    date: new Date().toISOString(),
+    createdAt: Date.now()
+  });
+  syncToServer();
+  renderMonthlyFinancialReport();
+  showToast(`💸 Pengeluaran "${title.trim()}" (${formatRp(amount)}) dicatat!`, 'success');
+}
+
+function deleteMonthlyExpense(id) {
+  if (!confirm('Hapus catatan pengeluaran ini?')) return;
+  appState.expenses = (appState.expenses || []).filter(e => e.id !== id);
+  syncToServer();
+  renderMonthlyFinancialReport();
+  showToast('Catatan pengeluaran dihapus.', 'info');
 }
 
 window.addEventListener('DOMContentLoaded', () => {
