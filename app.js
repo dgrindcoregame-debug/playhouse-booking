@@ -6057,39 +6057,50 @@ function renderLaporanKeuangan() {
     }
   }
 
-  // ── Render Performa Per Unit
+  // ── Render Performa Per Unit (pisahkan Main di Tempat vs Sewa Harian agar tidak rancu/double)
   const unitMap = {};
+  const normUnit = (s) => String(s || '').trim().replace(/\s+/g, ' ');
   walkin.forEach(t => {
-    if (!t.station) return;
-    if (!unitMap[t.station]) unitMap[t.station] = { omzet: 0, menit: 0, trx: 0 };
-    unitMap[t.station].omzet += t.rentalFee + t.fnbFee;
-    unitMap[t.station].menit += t.durationMin;
-    unitMap[t.station].trx++;
+    const uName = normUnit(t.station);
+    if (!uName || uName === '—') return;
+    const key = `${uName}__walkin`;
+    if (!unitMap[key]) unitMap[key] = { name: uName, mode: 'Main di Tempat', omzet: 0, menit: 0, trx: 0 };
+    unitMap[key].omzet += t.rentalFee + t.fnbFee;
+    unitMap[key].menit += t.durationMin;
+    unitMap[key].trx++;
   });
   harian.forEach(t => {
-    if (!t.station) return;
-    if (!unitMap[t.station]) unitMap[t.station] = { omzet: 0, menit: 0, trx: 0 };
-    unitMap[t.station].omzet += t.rentalFee;
-    unitMap[t.station].trx++;
+    const uName = normUnit(t.station);
+    if (!uName || uName === '—') return;
+    const key = `${uName}__harian`;
+    if (!unitMap[key]) unitMap[key] = { name: uName, mode: 'Sewa Harian', omzet: 0, menit: 0, trx: 0 };
+    unitMap[key].omzet += t.rentalFee;
+    unitMap[key].trx++;
   });
 
   const unitGrid = document.getElementById('laporanUnitGrid');
   if (unitGrid) {
-    const units = Object.entries(unitMap).sort((a, b) => b[1].omzet - a[1].omzet);
+    const units = Object.values(unitMap).sort((a, b) => b.omzet - a.omzet);
     if (units.length === 0) {
       unitGrid.innerHTML = `<div style="color:var(--text-muted);font-size:0.82rem;">Tidak ada data unit untuk bulan ini.</div>`;
     } else {
-      const maxOmzet = units[0][1].omzet || 1;
-      unitGrid.innerHTML = units.map(([name, d], i) => {
+      const maxOmzet = units[0].omzet || 1;
+      unitGrid.innerHTML = units.map((d, i) => {
         const pct = Math.round((d.omzet / maxOmzet) * 100);
         const jam = d.menit > 0 ? `${Math.floor(d.menit/60)}j ${d.menit%60}m` : `${d.trx} sewa`;
         const badge = i === 0 ? ' 🏆' : '';
+        const isHarian = d.mode === 'Sewa Harian';
+        const modeBadge = isHarian
+          ? `<span style="display:inline-block;font-size:0.65rem;padding:0.1rem 0.4rem;border-radius:4px;background:rgba(167,139,250,0.18);color:#c4b5fd;border:1px solid rgba(167,139,250,0.35);margin-bottom:0.35rem;">🛵 Sewa Harian (Bawa Pulang)</span>`
+          : `<span style="display:inline-block;font-size:0.65rem;padding:0.1rem 0.4rem;border-radius:4px;background:rgba(56,189,248,0.15);color:#7dd3fc;border:1px solid rgba(56,189,248,0.35);margin-bottom:0.35rem;">🎮 Main di Tempat</span>`;
+        const barColor = isHarian ? '#a78bfa' : '#38bdf8';
         return `<div style="background:rgba(15,23,42,0.5);border:1px solid var(--border-color);border-radius:10px;padding:0.75rem;">
-          <div style="font-size:0.78rem;font-weight:700;color:#e2e8f0;margin-bottom:0.3rem;">${escapeHtml(name)}${badge}</div>
-          <div style="font-size:1rem;font-weight:800;color:#38bdf8;">${formatRp(d.omzet)}</div>
+          <div style="font-size:0.78rem;font-weight:700;color:#e2e8f0;margin-bottom:0.25rem;">${escapeHtml(d.name)}${badge}</div>
+          <div>${modeBadge}</div>
+          <div style="font-size:1rem;font-weight:800;color:${barColor};">${formatRp(d.omzet)}</div>
           <div style="font-size:0.68rem;color:#64748b;margin:0.2rem 0 0.5rem;">⏱ ${jam} · ${d.trx} trx</div>
           <div style="background:rgba(255,255,255,0.07);border-radius:4px;height:5px;overflow:hidden;">
-            <div style="background:#38bdf8;width:${pct}%;height:100%;border-radius:4px;"></div>
+            <div style="background:${barColor};width:${pct}%;height:100%;border-radius:4px;"></div>
           </div>
         </div>`;
       }).join('');
@@ -6192,9 +6203,9 @@ function exportLaporanPDF() {
   const periode  = `${s.bulanNama} ${s.year}`;
 
   // Unit rows
-  const unitRows = Object.entries(s.unitMap).sort((a,b)=>b[1].omzet-a[1].omzet).map(([name,d],i)=>{
+  const unitRows = Object.values(s.unitMap).sort((a,b)=>b.omzet-a.omzet).map((d,i)=>{
     const jam = d.menit > 0 ? `${Math.floor(d.menit/60)}j ${d.menit%60}m` : `${d.trx} sewa`;
-    return `<tr><td>${i+1}</td><td>${name}${i===0?' 🏆':''}</td><td>${jam}</td><td>${d.trx}</td><td style="font-weight:700;">${formatRp(d.omzet)}</td></tr>`;
+    return `<tr><td>${i+1}</td><td>${d.name}${i===0?' 🏆':''} <small style="color:#555;">(${d.mode})</small></td><td>${jam}</td><td>${d.trx}</td><td style="font-weight:700;">${formatRp(d.omzet)}</td></tr>`;
   }).join('');
 
   // Daily rows
@@ -6293,8 +6304,8 @@ function kirimLaporanWA() {
   const shopName = appState.settings.shopName || 'PlayHouseStation';
 
   // Unit paling laris
-  const topUnit = Object.entries(s.unitMap).sort((a,b)=>b[1].omzet-a[1].omzet)[0];
-  const topUnitText = topUnit ? `${topUnit[0]} (${formatRp(topUnit[1].omzet)})` : '—';
+  const topUnit = Object.values(s.unitMap).sort((a,b)=>b.omzet-a.omzet)[0];
+  const topUnitText = topUnit ? `${topUnit.name} [${topUnit.mode}] (${formatRp(topUnit.omzet)})` : '—';
 
   const msg =
 `📊 *LAPORAN KEUANGAN BULANAN*
