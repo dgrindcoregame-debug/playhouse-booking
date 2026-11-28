@@ -5790,8 +5790,9 @@ async function pollNewOnlineBookings() {
 
   if (hasNew) {
     try {
-      if (typeof soundEngine !== 'undefined' && soundEngine.playAlarm) {
-        soundEngine.playAlarm('chime');
+      if (typeof soundEngine !== 'undefined') {
+        soundEngine.init();
+        soundEngine.triggerAlarmSound();
       }
       if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
     } catch (e) {}
