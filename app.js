@@ -5165,13 +5165,15 @@ function checkInBooking(id) {
     if (!appState.dailyRentals) appState.dailyRentals = [];
     const st = (appState.stations || []).find(s => s.id === b.stationId);
     const consoleType = st ? st.console : ((b.stationName || '').toUpperCase().includes('PS5') ? 'PS5' : 'PS4');
-    const durationDays = Math.max(1, Math.round((b.endTime - b.startTime) / (24 * 60 * 60 * 1000)));
+    const now = Date.now();
+    const durationMs = Math.max(24 * 60 * 60 * 1000, (b.endTime || now) - (b.startTime || now));
+    const durationDays = Math.max(1, Math.round(durationMs / (24 * 60 * 60 * 1000)));
     const tariff = DAILY_TARIFFS[consoleType] || DAILY_TARIFFS.PS4;
     const pkg = tariff.packages.find(p => p.days === durationDays);
     const rentalFee = pkg ? pkg.price : durationDays * tariff.dailyRate;
 
     appState.dailyRentals.unshift({
-      id: 'RNT-' + Date.now().toString(36).toUpperCase(),
+      id: 'RNT-' + now.toString(36).toUpperCase(),
       console: consoleType,
       unitName: b.stationName || getBookingUnitLabel(st),
       customerName: b.customerName,
@@ -5182,8 +5184,8 @@ function checkInBooking(id) {
       guaranteeNumber1: '',
       guaranteeType2: '',
       guaranteeNumber2: '',
-      startDate: new Date(b.startTime).toISOString(),
-      dueDate: new Date(b.endTime).toISOString(),
+      startDate: new Date(now).toISOString(),
+      dueDate: new Date(now + durationMs).toISOString(),
       durationDays,
       rentalFee,
       paymentStatus: b.payStatus === 'paid' ? 'Lunas' : (b.payStatus === 'dp' ? 'DP' : 'Belum Bayar'),
