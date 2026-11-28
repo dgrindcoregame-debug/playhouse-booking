@@ -1613,6 +1613,7 @@ function openStartModal(stationId) {
   if (claimBox) claimBox.style.display = 'none';
 
   selectedSpecialPackage = null;
+  window.selectedLoyaltyReward = null;
 
   // Cek konsol PS4 atau PS5 untuk menampilkan promo paket khusus
   const consoleStr = (station.console || station.name || '').toUpperCase();
@@ -1679,6 +1680,7 @@ function setRentalMode(mode) {
 function selectDurationPreset(minutes) {
   selectedDurationMinutes = minutes;
   selectedSpecialPackage = null;
+  window.selectedLoyaltyReward = null;
   document.querySelectorAll('.special-pkg-card').forEach(c => c.classList.remove('selected'));
   document.querySelectorAll('.preset-btn').forEach(btn => {
     btn.classList.toggle('active', parseInt(btn.dataset.min, 10) === minutes);
@@ -1692,6 +1694,7 @@ function handleCustomDurationInput(val) {
   if (!isNaN(num) && num > 0) {
     selectedDurationMinutes = num;
     selectedSpecialPackage = null;
+  window.selectedLoyaltyReward = null;
     document.querySelectorAll('.special-pkg-card').forEach(c => c.classList.remove('selected'));
     document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
     updateStartRentalSummary();
@@ -1704,6 +1707,11 @@ function updateStartRentalSummary() {
 
   const summaryEl = document.getElementById('startRentalSummary');
   if (!summaryEl) return;
+
+  const loy = window.selectedLoyaltyReward;
+  const bonusMin = loy ? 60 : 0;
+  const paidMin = selectedDurationMinutes || 0;
+  const totalMin = paidMin + bonusMin;
 
   if (selectedRentalMode === 'open') {
     summaryEl.innerHTML = `
@@ -1718,13 +1726,16 @@ function updateStartRentalSummary() {
       </div>
     `;
   } else {
-    const hours = (selectedDurationMinutes / 60).toFixed(1);
-    const estCost = selectedSpecialPackage ? selectedSpecialPackage.price : Math.round((selectedDurationMinutes / 60) * station.hourlyRate);
+    const hours = (totalMin / 60).toFixed(1);
+    const estCost = selectedSpecialPackage ? selectedSpecialPackage.price : Math.round((paidMin / 60) * station.hourlyRate);
     const now = Date.now();
-    const estEnd = new Date(now + selectedDurationMinutes * 60 * 1000);
+    const estEnd = new Date(now + totalMin * 60 * 1000);
 
     const packageNotice = selectedSpecialPackage 
       ? `<span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); margin-left: 0.4rem;">⭐️ ${selectedSpecialPackage.name}</span>`
+      : '';
+    const loyaltyNotice = loy
+      ? `<span class="badge" style="background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); margin-left: 0.4rem;">🎁 +1 Jam Gratis (${loy.consoleType}, -${loy.cost} Stempel)</span>`
       : '';
 
     summaryEl.innerHTML = `
@@ -1752,14 +1763,17 @@ function confirmStartRental() {
   const now = Date.now();
 
   // Loyalty: otomatis simpan nama baru atau kurangi stempel jika klaim reward
+  const loy = window.selectedLoyaltyReward;
+  let loyaltyBonusMinutes = 0;
   if (rawName) {
     const cust = ensureLoyaltyCustomer(rawName);
-    if (selectedRentalMode === 'package' && selectedSpecialPackage && selectedSpecialPackage.isLoyaltyReward) {
-      const cost = Number(selectedSpecialPackage.rewardCost || 0);
+    if (selectedRentalMode === 'package' && loy) {
+      const cost = Number(loy.cost || 0);
       if (cust.stamps >= cost) {
         cust.stamps -= cost;
         cust.updatedAt = now;
-        showToast(`🎁 Klaim ${selectedSpecialPackage.name} berhasil! Sisa stempel ${cust.name}: ${cust.stamps}`, 'success');
+        loyaltyBonusMinutes = 60;
+        showToast(`🎁 Klaim +1 Jam Gratis ${loy.consoleType} berhasil! Sisa stempel ${cust.name}: ${cust.stamps}`, 'success');
       }
     }
   }
@@ -1778,17 +1792,27 @@ function confirmStartRental() {
   station.tvTurnedOff = false; // Reset status TV agar bisa mati otomatis lagi saat sesi baru habis
 
   if (selectedRentalMode === 'package') {
-    station.durationMinutes = selectedDurationMinutes;
-    station.endTime = now + (selectedDurationMinutes * 60 * 1000);
+    const paidMinutes = selectedDurationMinutes || 0;
+    station.durationMinutes = paidMinutes + loyaltyBonusMinutes;
+    station.loyaltyBonusMinutes = loyaltyBonusMinutes;
+    station.endTime = now + (station.durationMinutes * 60 * 1000);
     if (selectedSpecialPackage) {
-      station.packageName = selectedSpecialPackage.name;
+      station.packageName = loyaltyBonusMinutes > 0
+        ? `${selectedSpecialPackage.name} + Loyalty ${loy.consoleType}`
+        : selectedSpecialPackage.name;
       station.lockedRentalFee = selectedSpecialPackage.price;
+    } else if (loyaltyBonusMinutes > 0) {
+      station.packageName = paidMinutes > 0
+        ? `Reguler ${paidMinutes}m + Loyalty ${loy.consoleType} (+1 Jam Gratis)`
+        : `Loyalty Reward ${loy.consoleType}`;
+      station.lockedRentalFee = Math.round((paidMinutes / 60) * station.hourlyRate);
     } else {
       station.packageName = null;
       station.lockedRentalFee = null;
     }
   } else {
     station.durationMinutes = 0;
+    station.loyaltyBonusMinutes = 0;
     station.endTime = null;
     station.packageName = null;
     station.lockedRentalFee = null;
@@ -2252,11 +2276,13 @@ function completeCheckout(andPrint = false) {
   appState.history.unshift(txRecord);
   saveHistory();
 
-  // Loyalty: tambah stempel otomatis (1 jam penuh = +1 stempel) jika sesi berbayar & bukan Loyalty Reward
+  // Loyalty: tambah stempel otomatis (1 jam penuh = +1 stempel) hanya dari jam berbayar
   const cName = (currentCheckoutData.customerName || '').trim();
-  const isReward = (currentCheckoutData.packageName || '').startsWith('Loyalty Reward');
-  if (cName && cName.toLowerCase() !== 'tamu' && !isReward && Number(currentCheckoutData.rentalFee || 0) > 0) {
-    const fullHours = Math.floor((Number(currentCheckoutData.durationMinutes) || 0) / 60);
+  const isPureReward = (currentCheckoutData.packageName || '').startsWith('Loyalty Reward');
+  if (cName && cName.toLowerCase() !== 'tamu' && !isPureReward && Number(currentCheckoutData.rentalFee || 0) > 0) {
+    const bonusMin = Number(currentCheckoutData.loyaltyBonusMinutes || 0);
+    const paidMinutes = Math.max(0, (Number(currentCheckoutData.durationMinutes) || 0) - bonusMin);
+    const fullHours = Math.floor(paidMinutes / 60);
     if (fullHours > 0) {
       const cust = ensureLoyaltyCustomer(cName);
       cust.stamps = (Number(cust.stamps) || 0) + fullHours;
@@ -6481,19 +6507,17 @@ function updateLoyaltyClaimBox(name) {
 
 function claimLoyaltyReward(consoleType, cost) {
   setRentalMode('package');
-  selectedDurationMinutes = 60;
-  selectedSpecialPackage = {
-    minutes: 60,
-    price: 0,
-    name: `Loyalty Reward ${consoleType}`,
-    isLoyaltyReward: true,
-    rewardCost: cost
-  };
-  document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
-  document.querySelectorAll('.special-pkg-card').forEach(c => c.classList.remove('selected'));
-  document.getElementById('startCustomMinutes').value = '';
+  const current = window.selectedLoyaltyReward;
+  if (current && current.consoleType === consoleType) {
+    window.selectedLoyaltyReward = null;
+    showToast(`Bonus Loyalty ${consoleType} dibatalkan.`, 'info');
+  } else {
+    window.selectedLoyaltyReward = { consoleType, cost };
+    showToast(`🎁 +1 Jam Gratis ${consoleType} (-${cost} Stempel) ditambahkan! Bisa digabung dengan durasi berbayar.`, 'success');
+  }
+  const inputName = document.getElementById('startCustomerName')?.value || '';
+  updateLoyaltyClaimBox(inputName);
   updateStartRentalSummary();
-  showToast(`🎁 Mode Loyalty Reward ${consoleType} (-${cost} Stempel) dipilih! Biaya Rp 0.`, 'info');
 }
 
 function openLoyaltyModal() {
