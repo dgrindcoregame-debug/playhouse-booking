@@ -424,12 +424,14 @@ function updateSummary() {
 // ─── Submit ──────────────────────────────────────────
 async function submitOnlineBooking() {
   const name    = document.getElementById('bkName').value.trim();
+  const phone   = (document.getElementById('bkPhone')?.value || '').trim();
   const address = (document.getElementById('bkAddress')?.value || '').trim();
   const dateVal = document.getElementById('bkDate').value;
   const nominal = document.getElementById('bkNominal').value.trim();
   const note    = document.getElementById('bkNote').value.trim();
 
   if (!name) { bkToast('⚠️ Mohon isi Nama terlebih dahulu.'); return; }
+  if (!phone) { bkToast('⚠️ Mohon isi Nomor WhatsApp terlebih dahulu.'); return; }
   if (st.bookingType === 'takehome' && !address) { bkToast('⚠️ Mohon isi Alamat Lengkap untuk Sewa Bawa Pulang.'); return; }
   if (!dateVal || !st.selectedSlot) { bkToast('⚠️ Pilih tanggal dan slot waktu terlebih dahulu.'); return; }
   if (st.statusBayar !== 'BELUM BAYAR' && !nominal) { bkToast('⚠️ Mohon isi nominal pembayaran.'); return; }
@@ -449,7 +451,7 @@ async function submitOnlineBooking() {
     id              : bookCode,
     booking_code    : bookCode,
     customer_name   : name,
-    customer_phone  : '',            // No. HP tidak diminta di form ini
+    customer_phone  : phone,
     customer_address: st.bookingType === 'takehome' ? address : '',
     booking_type    : st.bookingType,
     service_type    : st.bookingType === 'inplace' ? 'Main di Tempat' : 'Sewa Bawa Pulang',
@@ -492,6 +494,7 @@ async function submitOnlineBooking() {
       `Kode Booking : *${bookCode}*\n\n` +
       `*FORMAT ORDER (SEWA BAWA PULANG)*\n\n` +
       `• Nama : ${name}\n` +
+      `• No. WA : ${phone}\n` +
       `• Alamat : ${address}\n` +
       `• Unit : ${st.consoleType}\n` +
       `• Paket : ${pkg.label}\n` +
@@ -508,6 +511,7 @@ async function submitOnlineBooking() {
       `Kode Booking : *${bookCode}*\n\n` +
       `*FORMAT ORDER (MAIN DI TEMPAT)*\n\n` +
       `• Nama : ${name}\n` +
+      `• No. WA : ${phone}\n` +
       (address ? `• Alamat : ${address}\n` : '') +
       `• Unit : ${st.consoleType}\n` +
       `• Paket : ${pkg.label}\n` +
