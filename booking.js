@@ -124,20 +124,22 @@ function selectBookingType(type) {
   const addrGroup = document.getElementById('addressGroup');
   if (addrGroup) addrGroup.style.display = type === 'takehome' ? 'block' : 'none';
 
+  // Wajib Transfer untuk kunci slot booking (sisa pelunasan baru bisa Cash/Transfer)
   const pillCash = document.getElementById('pillCash');
-  if (pillCash) {
-    pillCash.style.display = type === 'inplace' ? 'none' : '';
-    if (type === 'inplace' && st.metode !== 'TRANSFER') {
-      selectMetode('TRANSFER');
-    }
-  }
+  if (pillCash) pillCash.style.display = 'none';
+  if (st.metode !== 'TRANSFER') selectMetode('TRANSFER');
 
   const pillBelum = document.getElementById('pillBelum');
   const pillDP = document.getElementById('pillDP');
-  if (pillBelum) pillBelum.style.display = type === 'inplace' ? 'none' : '';
-  if (pillDP) pillDP.style.display = type === 'inplace' ? 'none' : '';
-  if (type === 'inplace' && st.statusBayar !== 'LUNAS') {
-    selectStatus('LUNAS');
+  if (pillBelum) pillBelum.style.display = 'none';
+  if (type === 'inplace') {
+    // Main di Tempat wajib langsung LUNAS full tanpa DP
+    if (pillDP) pillDP.style.display = 'none';
+    if (st.statusBayar !== 'LUNAS') selectStatus('LUNAS');
+  } else {
+    // Sewa Bawa Pulang bisa DP (50rb PS4 / 100rb PS5) atau LUNAS
+    if (pillDP) pillDP.style.display = '';
+    if (st.statusBayar === 'BELUM BAYAR') selectStatus('DP');
   }
 
   reNumberSteps();
@@ -356,12 +358,8 @@ function updateNominalAuto() {
   const pkg = PACKAGES[st.bookingType]?.[st.consoleType]?.[st.packageIdx];
   if (!pkg) return;
   if (st.statusBayar === 'DP') {
-    if (st.bookingType === 'inplace') {
-      nomInput.value = Math.round(pkg.price * 0.5);
-    } else {
-      const dpTarget = st.consoleType.includes('PS4') ? 50000 : 100000;
-      nomInput.value = Math.min(dpTarget, pkg.price);
-    }
+    const dpTarget = st.consoleType.includes('PS4') ? 50000 : 100000;
+    nomInput.value = Math.min(dpTarget, pkg.price);
   } else if (st.statusBayar === 'LUNAS') {
     nomInput.value = pkg.price;
   } else {
