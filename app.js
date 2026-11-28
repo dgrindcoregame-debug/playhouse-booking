@@ -94,6 +94,7 @@ let appState = {
   dailyRentalHistory: [],
   bookings: [],
   expenses: [],
+  loyalty: [],
   bookingFilter: 'all',
   activeFilter: 'all',
   searchQuery: '',
@@ -975,6 +976,7 @@ async function fetchServerData() {
         appState.dailyRentalHistory = data.dailyRentalHistory || appState.dailyRentalHistory || [];
         appState.bookings = data.bookings || appState.bookings || [];
         appState.expenses = data.expenses || appState.expenses || [];
+        appState.loyalty = data.loyalty || appState.loyalty || [];
         appState.serverConnected = true;
         updateConnectionBadge(true);
         saveLocalCopyOnly();
@@ -997,6 +999,7 @@ async function fetchServerData() {
         appState.dailyRentalHistory = data.dailyRentalHistory || appState.dailyRentalHistory || [];
         appState.bookings = data.bookings || appState.bookings || [];
         appState.expenses = data.expenses || appState.expenses || [];
+        appState.loyalty = data.loyalty || appState.loyalty || [];
         appState.serverConnected = true;
         updateConnectionBadge(true);
         saveLocalCopyOnly();
@@ -1047,7 +1050,8 @@ async function syncToServer() {
     dailyRentals: appState.dailyRentals || [],
     dailyRentalHistory: appState.dailyRentalHistory || [],
     bookings: appState.bookings || [],
-    expenses: appState.expenses || []
+    expenses: appState.expenses || [],
+    loyalty: appState.loyalty || []
   };
   const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.hostname.startsWith('192.168.') || window.location.protocol === 'file:';
   if (!isLocal && typeof supabaseClient !== 'undefined' && supabaseClient) {
@@ -1603,6 +1607,10 @@ function openStartModal(stationId) {
   document.getElementById('startStationTitle').textContent = `Mulai Rental - ${station.name} (${station.console || 'PS'})`;
   document.getElementById('startCustomerName').value = '';
   document.getElementById('startCustomMinutes').value = '';
+  const acList = document.getElementById('loyaltyAutocompleteList');
+  if (acList) acList.style.display = 'none';
+  const claimBox = document.getElementById('loyaltyClaimBox');
+  if (claimBox) claimBox.style.display = 'none';
 
   selectedSpecialPackage = null;
 
@@ -1739,8 +1747,22 @@ function confirmStartRental() {
   const station = appState.stations.find(s => s.id === startModalStationId);
   if (!station) return;
 
-  const customerName = document.getElementById('startCustomerName').value.trim() || 'Tamu';
+  const rawName = document.getElementById('startCustomerName').value.trim();
+  const customerName = rawName || 'Tamu';
   const now = Date.now();
+
+  // Loyalty: otomatis simpan nama baru atau kurangi stempel jika klaim reward
+  if (rawName) {
+    const cust = ensureLoyaltyCustomer(rawName);
+    if (selectedRentalMode === 'package' && selectedSpecialPackage && selectedSpecialPackage.isLoyaltyReward) {
+      const cost = Number(selectedSpecialPackage.rewardCost || 0);
+      if (cust.stamps >= cost) {
+        cust.stamps -= cost;
+        cust.updatedAt = now;
+        showToast(`🎁 Klaim ${selectedSpecialPackage.name} berhasil! Sisa stempel ${cust.name}: ${cust.stamps}`, 'success');
+      }
+    }
+  }
 
   station.customerName = customerName;
   station.mode = selectedRentalMode;
@@ -2229,6 +2251,20 @@ function completeCheckout(andPrint = false) {
 
   appState.history.unshift(txRecord);
   saveHistory();
+
+  // Loyalty: tambah stempel otomatis (1 jam penuh = +1 stempel) jika sesi berbayar & bukan Loyalty Reward
+  const cName = (currentCheckoutData.customerName || '').trim();
+  const isReward = (currentCheckoutData.packageName || '').startsWith('Loyalty Reward');
+  if (cName && cName.toLowerCase() !== 'tamu' && !isReward && Number(currentCheckoutData.rentalFee || 0) > 0) {
+    const fullHours = Math.floor((Number(currentCheckoutData.durationMinutes) || 0) / 60);
+    if (fullHours > 0) {
+      const cust = ensureLoyaltyCustomer(cName);
+      cust.stamps = (Number(cust.stamps) || 0) + fullHours;
+      cust.updatedAt = Date.now();
+      syncToServer();
+      showToast(`⭐ +${fullHours} Stempel untuk ${cust.name} (Total: ${cust.stamps} stempel)`, 'success');
+    }
+  }
 
   const station = appState.stations.find(s => s.id === currentCheckoutData.stationId);
   if (station) {
@@ -6359,3 +6395,170 @@ window.addEventListener('DOMContentLoaded', () => {
   pollNewOnlineBookings();
   setInterval(pollNewOnlineBookings, 15000);
 });
+
+// ─────────────────────────────────────────────────────────────────
+// SISTEM LOYALTY STEMPEL OTOMATIS
+// ─────────────────────────────────────────────────────────────────
+function findLoyaltyByName(name) {
+  const key = String(name || '').trim().toLowerCase();
+  if (!key) return null;
+  if (!appState.loyalty) appState.loyalty = [];
+  return appState.loyalty.find(c => (c.name || '').trim().toLowerCase() === key) || null;
+}
+
+function ensureLoyaltyCustomer(name) {
+  const clean = String(name || '').trim();
+  if (!appState.loyalty) appState.loyalty = [];
+  let cust = findLoyaltyByName(clean);
+  if (!cust) {
+    cust = {
+      id: 'LOY-' + Date.now().toString(36).toUpperCase(),
+      name: clean,
+      stamps: 0,
+      updatedAt: Date.now()
+    };
+    appState.loyalty.push(cust);
+  }
+  return cust;
+}
+
+function handleStartCustomerNameInput(val) {
+  const acList = document.getElementById('loyaltyAutocompleteList');
+  const query = String(val || '').trim().toLowerCase();
+  if (!appState.loyalty) appState.loyalty = [];
+
+  if (acList) {
+    const matches = query
+      ? appState.loyalty.filter(c => (c.name || '').toLowerCase().includes(query))
+      : appState.loyalty.slice(0, 8);
+    if (matches.length > 0 && query.length > 0) {
+      acList.innerHTML = matches.slice(0, 8).map(c => `
+        <div onclick="selectLoyaltyAutocomplete('${escapeHtml(c.name)}')" style="padding:0.5rem 0.75rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.06); font-size:0.85rem;" onmouseover="this.style.background='rgba(56,189,248,0.15)'" onmouseout="this.style.background='transparent'">
+          <span style="color:#f8fafc; font-weight:600;">${escapeHtml(c.name)}</span>
+          <span style="color:#fbbf24; font-size:0.78rem; font-weight:700;">⭐ ${c.stamps || 0} stempel</span>
+        </div>
+      `).join('');
+      acList.style.display = 'block';
+    } else {
+      acList.style.display = 'none';
+    }
+  }
+
+  updateLoyaltyClaimBox(val);
+}
+
+function selectLoyaltyAutocomplete(name) {
+  const input = document.getElementById('startCustomerName');
+  if (input) input.value = name;
+  const acList = document.getElementById('loyaltyAutocompleteList');
+  if (acList) acList.style.display = 'none';
+  updateLoyaltyClaimBox(name);
+}
+
+function updateLoyaltyClaimBox(name) {
+  const box = document.getElementById('loyaltyClaimBox');
+  if (!box) return;
+  const cust = findLoyaltyByName(name);
+  if (!cust || (cust.stamps || 0) < 10) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  const stamps = Number(cust.stamps || 0);
+  let btns = '';
+  if (stamps >= 10) {
+    btns += `<button type="button" class="btn btn-sm" style="background:rgba(56,189,248,0.2);color:#38bdf8;border:1px solid rgba(56,189,248,0.45);" onclick="claimLoyaltyReward('PS4', 10)">🎁 Gratis 1 Jam PS4 (-10 Stempel)</button>`;
+  }
+  if (stamps >= 15) {
+    btns += `<button type="button" class="btn btn-sm" style="background:rgba(167,139,250,0.2);color:#c4b5fd;border:1px solid rgba(167,139,250,0.45);" onclick="claimLoyaltyReward('PS5', 15)">🎁 Gratis 1 Jam PS5 (-15 Stempel)</button>`;
+  }
+  box.innerHTML = `
+    <div style="font-size:0.78rem; color:#fde68a; font-weight:700; margin-bottom:0.4rem;">⭐ ${escapeHtml(cust.name)} punya ${stamps} stempel (Opsional — abaikan jika ingin menabung):</div>
+    <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">${btns}</div>
+  `;
+  box.style.display = 'block';
+}
+
+function claimLoyaltyReward(consoleType, cost) {
+  setRentalMode('package');
+  selectedDurationMinutes = 60;
+  selectedSpecialPackage = {
+    minutes: 60,
+    price: 0,
+    name: `Loyalty Reward ${consoleType}`,
+    isLoyaltyReward: true,
+    rewardCost: cost
+  };
+  document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.special-pkg-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('startCustomMinutes').value = '';
+  updateStartRentalSummary();
+  showToast(`🎁 Mode Loyalty Reward ${consoleType} (-${cost} Stempel) dipilih! Biaya Rp 0.`, 'info');
+}
+
+function openLoyaltyModal() {
+  const searchEl = document.getElementById('loyaltySearchInput');
+  if (searchEl) searchEl.value = '';
+  renderLoyaltyModalList();
+  openModal('modalLoyaltyList');
+}
+
+function renderLoyaltyModalList() {
+  const container = document.getElementById('loyaltyModalListContainer');
+  if (!container) return;
+  if (!appState.loyalty) appState.loyalty = [];
+  const q = (document.getElementById('loyaltySearchInput')?.value || '').trim().toLowerCase();
+  const list = appState.loyalty
+    .filter(c => !q || (c.name || '').toLowerCase().includes(q))
+    .sort((a, b) => (b.stamps || 0) - (a.stamps || 0));
+
+  if (list.length === 0) {
+    container.innerHTML = `<div style="text-align:center; padding:1.5rem; color:var(--text-muted); font-size:0.85rem;">Belum ada data stempel pelanggan.</div>`;
+    return;
+  }
+
+  container.innerHTML = list.map(c => `
+    <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15,23,42,0.55); border:1px solid var(--border-color); border-radius:8px; padding:0.55rem 0.75rem;">
+      <div>
+        <div style="font-weight:700; color:#f8fafc; font-size:0.9rem;">${escapeHtml(c.name)}</div>
+        <div style="font-size:0.75rem; color:#fbbf24;">⭐ ${c.stamps || 0} stempel</div>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="editLoyaltyStampsPrompt('${c.id}')" style="font-size:0.75rem;">✏️ Edit</button>
+    </div>
+  `).join('');
+}
+
+function editLoyaltyStampsPrompt(id) {
+  const cust = (appState.loyalty || []).find(c => c.id === id);
+  if (!cust) return;
+  const valStr = prompt(`Ubah jumlah stempel untuk "${cust.name}":`, String(cust.stamps || 0));
+  if (valStr === null) return;
+  const val = parseInt(valStr.replace(/[^0-9]/g, ''), 10);
+  if (isNaN(val) || val < 0) {
+    showToast('Jumlah stempel tidak valid.', 'error');
+    return;
+  }
+  cust.stamps = val;
+  cust.updatedAt = Date.now();
+  syncToServer();
+  renderLoyaltyModalList();
+  showToast(`Stempel ${cust.name} diperbarui menjadi ${val}.`, 'success');
+}
+
+function addManualLoyaltyPrompt() {
+  const name = prompt('Nama pelanggan (untuk migrasi kartu fisik):');
+  if (!name || !name.trim()) return;
+  const valStr = prompt(`Jumlah stempel awal untuk "${name.trim()}":`, '0');
+  if (valStr === null) return;
+  const val = parseInt(valStr.replace(/[^0-9]/g, ''), 10);
+  if (isNaN(val) || val < 0) {
+    showToast('Jumlah stempel tidak valid.', 'error');
+    return;
+  }
+  const cust = ensureLoyaltyCustomer(name.trim());
+  cust.stamps = val;
+  cust.updatedAt = Date.now();
+  syncToServer();
+  renderLoyaltyModalList();
+  showToast(`⭐ ${cust.name} (${val} stempel) berhasil disimpan.`, 'success');
+}
