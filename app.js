@@ -2970,9 +2970,9 @@ function saveStationFromModal() {
   const consoleType = document.getElementById('editStationConsole').value;
   const rate = parseInt(document.getElementById('editStationRate').value, 10);
 
-  const tvType = document.getElementById('editStationTvType') ? document.getElementById('editStationTvType').value : 'auto';
-  const tvIp = document.getElementById('editStationTvIp') ? document.getElementById('editStationTvIp').value.trim() : '';
-  const tvAutoOff = document.getElementById('editStationTvAutoOff') ? document.getElementById('editStationTvAutoOff').checked : true;
+  const tvType = document.getElementById('editStationTvType') ? document.getElementById('editStationTvType')?.value : 'auto';
+  const tvIp = document.getElementById('editStationTvIp') ? document.getElementById('editStationTvIp')?.value.trim() : '';
+  const tvAutoOff = document.getElementById('editStationTvAutoOff') ? document.getElementById('editStationTvAutoOff')?.checked : true;
 
   if (!name || isNaN(rate) || rate <= 0) {
     alert('Harap isi nama meja dan tarif per jam dengan benar.');
