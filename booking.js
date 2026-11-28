@@ -129,6 +129,13 @@ function selectBookingType(type) {
   if (pillCash) pillCash.style.display = 'none';
   if (st.metode !== 'TRANSFER') selectMetode('TRANSFER');
 
+  const payInfoNote = document.getElementById('payInfoNote');
+  if (payInfoNote) {
+    payInfoNote.innerHTML = type === 'inplace'
+      ? 'ℹ️ <strong>Info Pembayaran:</strong> Booking Main di Tempat wajib <strong>Lunas via Transfer</strong> di awal untuk mengunci slot jadwal agar tidak diambil pelanggan lain.'
+      : 'ℹ️ <strong>Info Pembayaran:</strong> Transfer <strong>DP (Rp 50rb PS4 / Rp 100rb PS5)</strong> diperlukan untuk mengunci slot jadwal agar tidak diambil pelanggan lain. Sisa pelunasan bisa dibayar <strong>Cash / Transfer</strong> saat pengambilan unit.';
+  }
+
   const pillBelum = document.getElementById('pillBelum');
   const pillDP = document.getElementById('pillDP');
   if (pillBelum) pillBelum.style.display = 'none';
