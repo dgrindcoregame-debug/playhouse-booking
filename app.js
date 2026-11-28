@@ -5736,14 +5736,13 @@ async function cancelOnlineBooking(id) {
 }
 
 async function restoreOnlineBooking(id) {
-  if (!confirm('Pulihkan booking ini kembali ke status Pending (+30 menit)?')) return;
-  const newExpires = Date.now() + 30 * 60 * 1000;
+  if (!confirm('Pulihkan booking ini kembali ke status Pending (tanpa batas waktu)?')) return;
   const { error } = await supabaseClient
     .from('online_bookings')
-    .update({ status: 'Pending', expires_at: newExpires })
+    .update({ status: 'Pending', expires_at: null })
     .eq('id', id);
   if (error) { showToast('❌ Gagal memulihkan: ' + error.message, 'error'); return; }
-  showToast('↩️ Booking dipulihkan ke Pending (30 menit)!', 'success');
+  showToast('↩️ Booking dipulihkan ke Pending!', 'success');
   renderOnlineBookingsTab();
   if (typeof loadOnlineBookingsIntoTab === 'function') loadOnlineBookingsIntoTab();
 }
@@ -5759,7 +5758,51 @@ async function deleteOnlineBooking(id) {
   renderOnlineBookingsTab();
 }
 
+let _notifiedOnlineIds = new Set();
+let _onlinePollInitialized = false;
+
+async function pollNewOnlineBookings() {
+  if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
+  const now = Date.now();
+  const { data } = await supabaseClient
+    .from('online_bookings')
+    .select('id, customer_name, console_type, service_type, expires_at')
+    .eq('status', 'Pending');
+
+  if (!data) return;
+
+  const activePending = data.filter(b => !b.expires_at || b.expires_at > now);
+
+  if (!_onlinePollInitialized) {
+    activePending.forEach(b => _notifiedOnlineIds.add(b.id));
+    _onlinePollInitialized = true;
+    return;
+  }
+
+  let hasNew = false;
+  activePending.forEach(b => {
+    if (!_notifiedOnlineIds.has(b.id)) {
+      _notifiedOnlineIds.add(b.id);
+      hasNew = true;
+      showToast(`🔔 BOOKING ONLINE BARU! ${b.customer_name} (${b.console_type})`, 'warning');
+    }
+  });
+
+  if (hasNew) {
+    try {
+      if (typeof soundEngine !== 'undefined' && soundEngine.playAlarm) {
+        soundEngine.playAlarm('chime');
+      }
+      if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
+    } catch (e) {}
+    if (typeof loadOnlineBookingsIntoTab === 'function') loadOnlineBookingsIntoTab();
+    if (typeof renderOnlineBookingsTab === 'function') renderOnlineBookingsTab();
+  }
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   initSupabaseAdminAuth();
   setInterval(checkUpcomingOnlineBookings, 60000);
+  pollNewOnlineBookings();
+  setInterval(pollNewOnlineBookings, 15000);
 });
