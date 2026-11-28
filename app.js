@@ -6544,14 +6544,46 @@ function renderLoyaltyModalList() {
   }
 
   container.innerHTML = list.map(c => `
-    <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15,23,42,0.55); border:1px solid var(--border-color); border-radius:8px; padding:0.55rem 0.75rem;">
+    <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15,23,42,0.55); border:1px solid var(--border-color); border-radius:8px; padding:0.55rem 0.75rem; gap:0.5rem;">
       <div>
         <div style="font-weight:700; color:#f8fafc; font-size:0.9rem;">${escapeHtml(c.name)}</div>
         <div style="font-size:0.75rem; color:#fbbf24;">⭐ ${c.stamps || 0} stempel</div>
       </div>
-      <button class="btn btn-outline btn-sm" onclick="editLoyaltyStampsPrompt('${c.id}')" style="font-size:0.75rem;">✏️ Edit</button>
+      <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" onclick="editLoyaltyNamePrompt('${c.id}')" style="font-size:0.72rem;" title="Edit Nama">👤 Nama</button>
+        <button class="btn btn-outline btn-sm" onclick="editLoyaltyStampsPrompt('${c.id}')" style="font-size:0.72rem;" title="Edit Stempel">✏️ Stempel</button>
+        <button class="btn btn-sm" onclick="deleteLoyaltyCustomer('${c.id}')" style="font-size:0.72rem; background:rgba(239,68,68,0.18); color:#f87171; border:1px solid rgba(239,68,68,0.4);" title="Hapus Pelanggan">🗑️</button>
+      </div>
     </div>
   `).join('');
+}
+
+function editLoyaltyNamePrompt(id) {
+  const cust = (appState.loyalty || []).find(c => c.id === id);
+  if (!cust) return;
+  const newName = prompt('Ubah nama pelanggan:', cust.name || '');
+  if (!newName || !newName.trim()) return;
+  const clean = newName.trim();
+  const dup = (appState.loyalty || []).find(c => c.id !== id && (c.name || '').trim().toLowerCase() === clean.toLowerCase());
+  if (dup) {
+    showToast(`Nama "${clean}" sudah ada di daftar loyalty.`, 'error');
+    return;
+  }
+  cust.name = clean;
+  cust.updatedAt = Date.now();
+  syncToServer();
+  renderLoyaltyModalList();
+  showToast(`Nama pelanggan diubah menjadi "${clean}".`, 'success');
+}
+
+function deleteLoyaltyCustomer(id) {
+  const cust = (appState.loyalty || []).find(c => c.id === id);
+  if (!cust) return;
+  if (!confirm(`Hapus pelanggan "${cust.name}" (${cust.stamps || 0} stempel) dari daftar loyalty?`)) return;
+  appState.loyalty = (appState.loyalty || []).filter(c => c.id !== id);
+  syncToServer();
+  renderLoyaltyModalList();
+  showToast(`Pelanggan "${cust.name}" dihapus dari loyalty.`, 'info');
 }
 
 function editLoyaltyStampsPrompt(id) {
