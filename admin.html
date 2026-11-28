@@ -47,9 +47,6 @@
 
     <!-- Right info & actions -->
     <div class="nav-actions">
-      <button class="btn btn-outline btn-sm" onclick="openTvGuideModal()" title="Panduan & Pengaturan Smart TV Otomatis">
-        📺 Smart TV
-      </button>
       <button class="btn btn-primary btn-sm" onclick="openMobileConnectModal()" title="Buka di HP Android">
         📱 Buka di HP
       </button>
@@ -1116,141 +1113,10 @@
           <input type="number" id="editStationRate" class="form-input" placeholder="8000">
         </div>
 
-        <!-- KONFIGURASI SMART TV OTOMATIS -->
-        <div class="form-group" style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; margin-top: 15px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
-            <label class="form-label" style="margin: 0; font-weight: 700; color: #38bdf8; display:flex; align-items:center; gap: 6px;">
-              <span>📺 Kontrol Smart TV Otomatis</span>
-            </label>
-            <button type="button" class="btn btn-outline btn-sm" style="font-size: 11px; padding: 2px 8px;" onclick="openTvGuideModal()">
-              ❓ Panduan TV
-            </button>
-          </div>
-          <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">
-            TV otomatis mati/standby saat waktu bermain habis (Laptop via Kabel LAN & TV via Wi-Fi di router yang sama).
-          </p>
-
-          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
-            <div>
-              <label class="form-label" style="font-size: 11px;">Merk / Sistem TV</label>
-              <select id="editStationTvType" class="form-select" style="font-size: 12px; padding: 6px 8px;">
-                <option value="auto">⚡ Otomatis (Deteksi Port)</option>
-                <option value="vidaa">Toshiba 43M450NP (VIDAA OS)</option>
-                <option value="android">Xiaomi A43 (Android TV)</option>
-              </select>
-            </div>
-            <div>
-              <label class="form-label" style="font-size: 11px;">IP Address TV di Wi-Fi</label>
-              <input type="text" id="editStationTvIp" class="form-input" style="font-size: 12px; padding: 6px 8px;" placeholder="Contoh: 192.168.1.50">
-            </div>
-          </div>
-
-          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-top: 8px;">
-            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; color: var(--text-main);">
-              <input type="checkbox" id="editStationTvAutoOff" checked>
-              <span>Matikan otomatis saat waktu habis</span>
-            </label>
-
-            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-              <button type="button" class="btn btn-secondary btn-sm" style="font-size: 11px; padding: 4px 8px;" onclick="scanTvForModal()" title="Cari IP Smart TV otomatis di jaringan">
-                🔍 Scan TV
-              </button>
-              <button type="button" class="btn btn-outline btn-sm" style="font-size: 11px; padding: 4px 8px; color:#fbbf24; border-color:rgba(251,191,36,0.4);" onclick="testModalTvNotification()" title="Tes kirim tulisan pengingat 5 menit ke layar TV">
-                💬 Tes Notif 5 Mnt
-              </button>
-              <button type="button" class="btn btn-primary btn-sm" style="font-size: 11px; padding: 4px 8px;" onclick="testModalTvConnection()" title="Tes kirim sinyal matikan ke TV">
-                🔌 Tes Matikan TV
-              </button>
-            </div>
-          </div>
-
-          <div id="modalTvScanResults" style="display:none; margin-top:8px; font-size:11px; background:rgba(0,0,0,0.2); padding:6px; border-radius:6px;"></div>
-          <div id="modalTvTestStatus" style="font-size: 11px; margin-top: 6px; display: none;"></div>
-        </div>
-
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" onclick="closeModal('modalEditStation')">Batal</button>
         <button class="btn btn-primary" onclick="saveStationFromModal()">Simpan Meja</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ============================================== -->
-  <!-- MODAL: PANDUAN PENGHUBUNG SMART TV -->
-  <!-- ============================================== -->
-  <div class="modal-overlay" id="modalTvGuide">
-    <div class="modal-content" style="max-width: 620px;">
-      <div class="modal-header">
-        <h3 style="display:flex; align-items:center; gap:8px;">
-          <span>📺</span> Panduan Menghubungkan Smart TV ke Billing
-        </h3>
-        <button class="modal-close" onclick="closeModal('modalTvGuide')">&times;</button>
-      </div>
-      <div class="modal-body" style="font-size: 0.9rem; line-height: 1.6; max-height: 70vh; overflow-y: auto;">
-        
-        <div style="background: rgba(56, 189, 248, 0.1); border-left: 4px solid #38bdf8; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px;">
-          <strong>💡 Syarat Utama Jaringan:</strong>
-          <p style="margin: 4px 0 0 0; font-size: 0.85rem;">
-            Laptop (via Kabel LAN) dan Smart TV (via Wi-Fi) <b>wajib terhubung ke router yang sama</b> agar berada dalam satu jaringan lokal (Subnet IP yang sama, misal <code>192.168.1.xxx</code>).
-          </p>
-        </div>
-
-        <div style="margin-bottom: 16px;">
-          <h4 style="color: #f59e0b; margin-bottom: 6px;">1. TV Toshiba 43M450NP (VIDAA OS)</h4>
-          <ol style="padding-left: 20px; margin: 0; font-size: 0.85rem;">
-            <li>Nyalakan TV Toshiba dan pastikan sudah tersambung ke Wi-Fi rental.</li>
-            <li>Di remote TV, tekan tombol <b>Pengaturan (Settings / Gear)</b>.</li>
-            <li>Pilih menu <b>Jaringan (Network)</b> &gt; <b>Status Jaringan</b> untuk melihat <b>IP Address TV</b> (Contoh: <code>192.168.1.50</code>).</li>
-            <li><b>PENTING:</b> Masuk ke menu <b>Pengaturan Lanjutan (Advanced)</b> di menu Jaringan, lalu <b>AKTIFKAN (ON)</b> opsi:
-              <ul style="margin-top: 4px;">
-                <li><b>Wake on LAN / TV On via Wi-Fi</b></li>
-                <li><b>Mobile App Connection / Remote Control</b></li>
-              </ul>
-              <i>(Opsi ini wajib aktif agar TV selalu siap menerima sinyal matikan dari laptop).</i>
-            </li>
-            <li>Di billing, klik <b>Edit Meja</b> &gt; Pilih tipe <b>Toshiba 43M450NP (VIDAA OS)</b> &gt; Masukkan IP TV &gt; Klik <b>🔌 Tes Matikan TV</b>.</li>
-          </ol>
-        </div>
-
-        <div style="margin-bottom: 16px;">
-          <h4 style="color: #3b82f6; margin-bottom: 6px;">2. TV Xiaomi A43 (Android TV / Google TV)</h4>
-          <ol style="padding-left: 20px; margin: 0; font-size: 0.85rem;">
-            <li>Nyalakan TV Xiaomi dan pastikan terhubung ke Wi-Fi rental yang sama.</li>
-            <li>Di remote TV, buka <b>Pengaturan (Settings)</b> &gt; <b>Jaringan & Internet (Network)</b>.</li>
-            <li>Pilih nama Wi-Fi yang terhubung, lalu catat <b>Alamat IP TV</b> (Contoh: <code>192.168.1.55</code>).</li>
-            <li><b>Opsi Tambahan (Agar TV bisa dimatikan via ADB / Wireless Debugging):</b>
-              <ul style="margin-top: 4px;">
-                <li>Buka <b>Pengaturan</b> &gt; <b>Preferensi Perangkat (Device Preferences)</b> &gt; <b>Tentang (About)</b>.</li>
-                <li>Klik bagian <b>Android TV OS build</b> sebanyak <b>7 kali</b> sampai muncul teks <i>"Anda sekarang adalah developer!"</i>.</li>
-                <li>Kembali ke menu sebelumnya &gt; Buka <b>Opsi Pengembang (Developer Options)</b> &gt; Aktifkan <b>USB Debugging</b>.</li>
-                <li>Jika saat pertama kali diuji muncul pop-up izin di layar TV, centang <i>"Selalu izinkan dari komputer ini"</i> lalu pilih <b>OK</b>.</li>
-              </ul>
-            </li>
-            <li>Di billing, pilih tipe <b>Xiaomi A43 (Android TV)</b> &gt; Masukkan IP TV &gt; Klik <b>🔌 Tes Matikan TV</b>.</li>
-          </ol>
-        </div>
-
-        <div style="background: rgba(245, 158, 11, 0.1); border-left: 4px solid #f59e0b; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px;">
-          <strong>💬 Notifikasi Pengingat 5 Menit di Layar TV:</strong>
-          <p style="margin: 4px 0 0 0; font-size: 0.85rem;">
-            Saat sisa waktu sewa tinggal 5 menit, sistem otomatis mengirim pesan overlay: <br>
-            <code>SISA WAKTU: 5 MENIT LAGI (Segera Save Game / Tambah Billing)</code>. <br>
-            <i>(Durasi 7 detik, muncul di pojok kanan bawah agar tidak menghalangi permainan).</i><br>
-            <b>Khusus Android TV (Xiaomi A43):</b> Cukup instal aplikasi gratis <b>Notifications for Android TV</b> dari Google Play Store di TV agar pesan bisa melayang di atas layar game HDMI.
-          </p>
-        </div>
-
-        <div style="background: rgba(16, 185, 129, 0.1); border-left: 4px solid #10b981; padding: 10px 14px; border-radius: 6px;">
-          <strong>🎯 Cara Kerja Otomatis:</strong>
-          <p style="margin: 4px 0 0 0; font-size: 0.85rem;">
-            Setelah IP disimpan pada meja, begitu waktu billing paket habis (00:00:00), sistem billing akan <b>secara otomatis mengirim sinyal ke TV meja tersebut agar langsung mati/standby</b> tanpa perlu kasir menekan remote manual!
-          </p>
-        </div>
-
-      </div>
-      <div class="modal-footer">
-        <button class="btn btn-primary" onclick="closeModal('modalTvGuide')">Mengerti & Tutup</button>
       </div>
     </div>
   </div>
@@ -1657,6 +1523,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261128r"></script>
+  <script src="app.js?v=20261128s"></script>
 </body>
 </html>
