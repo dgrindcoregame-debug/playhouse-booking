@@ -1,5 +1,5 @@
 // =====================================================
-// booking.js — PlayHouseStation Online Booking (v20261129h)
+// booking.js — PlayHouseStation Online Booking (v20261129j)
 // =====================================================
 
 const WA_ADMIN_NUMBER = '6282156405960';
@@ -346,7 +346,7 @@ async function loadBusySlots(dateStr) {
 
   // Booking online (Pending aktif / Confirmed)
   (onlineRows || []).forEach(b => {
-    if (b.status === 'Pending' && b.expires_at < now) return;
+    if (b.status === 'Pending' && new Date(b.expires_at).getTime() < now) return;
     if (b.console_type !== st.consoleType) return;
     busy.push({ start: b.start_time, end: b.end_time + GAP_MS, src: 'online' });
   });
@@ -415,7 +415,6 @@ function selectSlot(timeStr, dateStr) {
   document.getElementById('endTimeText').textContent = msToDisplayTime(slotEnd);
   document.getElementById('endTimePreview').style.display = 'block';
 
-  renderSlotGrid(dateStr);
   updateSummary();
 }
 
@@ -438,6 +437,13 @@ function updateNominalAuto() {
   if (!nomInput) return;
   const pkg = getSelectedPkgInfo();
   if (!pkg) return;
+
+  nomInput.readOnly = true;
+  if (st.bookingType === 'inplace') {
+    nomInput.value = pkg.price;
+    return;
+  }
+
   if (st.statusBayar === 'DP') {
     const dpTarget = st.consoleType.includes('PS4') ? 50000 : 100000;
     nomInput.value = Math.min(dpTarget, pkg.price);
