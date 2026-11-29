@@ -2534,10 +2534,24 @@ function renderHistoryTable() {
       <td>${durationLabel}</td>
       <td>${formatRp(item.rentalFee)}</td>
       <td>${fnbLabel}</td>
-      <td><strong style="color:#38bdf8;">${formatRp(item.totalAmount)}</strong></td>
+      <td><strong style="color:#38bdf8;">${formatRp(item.totalAmount)}</strong>
+        <button class="btn btn-sm" style="margin-left:6px;padding:2px 7px;font-size:0.72rem;background:${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? 'rgba(167,139,250,0.2)' : 'rgba(56,189,248,0.15)'};color:${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? '#a78bfa' : '#38bdf8'};border:1px solid currentColor;border-radius:6px;cursor:pointer;" onclick="toggleHistoryPaymentMethod('${item.id}', ${item._isDailyRent ? 'true' : 'false'})" title="Klik untuk ubah Tunai / Transfer">${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? '🏦 Transfer' : '💵 Tunai'}</button>
+      </td>
       <td>${actionBtns}</td>
     </tr>`;
   }).join('');
+}
+
+function toggleHistoryPaymentMethod(txId, isDailyRent) {
+  const list = isDailyRent ? (appState.dailyRentalHistory || []) : (appState.history || []);
+  const item = list.find(h => h.id === txId);
+  if (!item) return;
+  const cur = String(item.paymentMethod || 'cash').toLowerCase();
+  item.paymentMethod = cur === 'transfer' ? 'cash' : 'transfer';
+  saveState();
+  renderHistoryTable();
+  if (typeof renderMonthlyFinancialReport === 'function') renderMonthlyFinancialReport();
+  showToast(`Metode bayar ${txId} diubah ke ${item.paymentMethod === 'transfer' ? 'Transfer' : 'Tunai'}`, 'success');
 }
 
 function toggleSelectAllHistory(masterEl) {
@@ -3518,6 +3532,8 @@ function openNewDailyRentModal() {
   if (document.getElementById('dailyGuaranteeType2')) document.getElementById('dailyGuaranteeType2').value = 'SIM A / C Aktif';
   if (document.getElementById('dailyGuaranteeNumber2')) document.getElementById('dailyGuaranteeNumber2').value = '';
   document.getElementById('dailyPaymentStatus').value = 'Lunas';
+  const dpmNew = document.getElementById('dailyPaymentMethod');
+  if (dpmNew) dpmNew.value = 'cash';
   document.getElementById('dailyNotes').value = '';
 
   document.getElementById('itemConsole').checked = true;
@@ -3553,6 +3569,8 @@ function openEditDailyRentModal(id) {
   if (document.getElementById('dailyGuaranteeType2')) document.getElementById('dailyGuaranteeType2').value = item.guaranteeType2 || 'SIM A / C Aktif';
   if (document.getElementById('dailyGuaranteeNumber2')) document.getElementById('dailyGuaranteeNumber2').value = item.guaranteeNumber2 || '';
   document.getElementById('dailyPaymentStatus').value = item.paymentStatus || 'Lunas';
+  const dpmEdit = document.getElementById('dailyPaymentMethod');
+  if (dpmEdit) dpmEdit.value = item.paymentMethod || 'cash';
   document.getElementById('dailyRentalFee').value = item.rentalFee || 0;
   document.getElementById('dailyNotes').value = item.notes || '';
 
@@ -3599,6 +3617,7 @@ function saveDailyRental() {
   const dueDateVal = document.getElementById('dailyDueDate').value;
   const fee = parseInt(document.getElementById('dailyRentalFee').value, 10);
   const paymentStatus = document.getElementById('dailyPaymentStatus').value;
+  const paymentMethod = document.getElementById('dailyPaymentMethod')?.value || 'cash';
   const notes = document.getElementById('dailyNotes').value.trim();
 
   if (!customerName || !customerPhone) {
@@ -3639,6 +3658,7 @@ function saveDailyRental() {
         ...appState.dailyRentals[idx],
         console: currentDailyConsole,
         unitName,
+        paymentMethod,
         customerName,
         customerPhone,
         customerAddress,
@@ -3660,6 +3680,7 @@ function saveDailyRental() {
   } else {
     const newRent = {
       id: 'RNT-' + Date.now().toString(36).toUpperCase(),
+      paymentMethod,
       console: currentDailyConsole,
       unitName,
       customerName,
