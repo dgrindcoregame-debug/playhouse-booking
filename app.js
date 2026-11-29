@@ -5936,11 +5936,24 @@ async function checkUpcomingOnlineBookings() {
   if (data && data.length > 0) {
     data.forEach(b => {
       if (b.status === 'Pending' && new Date(b.expires_at).getTime() < now) return;
-      const alreadyDone = (appState.bookings || []).some(lb =>
-        (lb.onlineBookingId === b.id || lb.onlineId === b.id || lb.id === b.id || lb.id === 'ONL-' + b.id || (String(lb.customerName || '').trim().toLowerCase() === String(b.customer_name || '').trim().toLowerCase() && Math.abs((lb.startTime || 0) - (b.start_time || 0)) < 60000)) &&
+      const custLow = String(b.customer_name || '').trim().toLowerCase();
+      const inBookings = (appState.bookings || []).some(lb =>
+        (lb.onlineBookingId === b.id || lb.onlineId === b.id || lb.id === b.id || lb.id === 'ONL-' + b.id || (String(lb.customerName || '').trim().toLowerCase() === custLow && Math.abs((lb.startTime || 0) - (b.start_time || 0)) < 60000)) &&
         (lb.status === 'checked_in' || lb.status === 'completed' || lb.status === 'cancelled')
       );
-      if (alreadyDone) return;
+      const inStations = (appState.stations || []).some(st =>
+        st.status === 'active' && String(st.customerName || '').trim().toLowerCase() === custLow
+      );
+      const inHistory = (appState.history || []).some(h =>
+        String(h.customerName || '').trim().toLowerCase() === custLow &&
+        (h.startTime || 0) >= (b.start_time || 0) - 3600000
+      );
+      if (inBookings || inStations || inHistory) {
+        if (b.status === 'Confirmed') {
+          supabaseClient.from('online_bookings').update({ status: 'CheckedIn' }).eq('id', b.id);
+        }
+        return;
+      }
       const jam = new Date(b.start_time).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
       showToast(`📅 Booking Online Mendekat: ${b.customer_name} (${b.console_type}) jam ${jam} [${b.status}]`, 'warning');
     });
