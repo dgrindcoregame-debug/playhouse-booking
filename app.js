@@ -3746,6 +3746,22 @@ function saveDailyRental() {
   renderDailyRentals();
 }
 
+function getDailyExtendInfo(item) {
+  const isPS5 = String(item?.console || '').toUpperCase().includes('PS5');
+  const extRate = Number(item?.extendRate || (isPS5 ? 13000 : 9000));
+  let extHours = Number(item?.extendHours || 0);
+  let extFee = Number(item?.extendFee || 0);
+  if (!extHours && item?.notes) {
+    const m = String(item.notes).match(/Overtime\s*\+(\d+)\s*jam/i);
+    if (m) {
+      extHours = parseInt(m[1], 10) || 0;
+      extFee = extHours * extRate;
+    }
+  }
+  const baseFee = Math.max(0, Number(item?.rentalFee || 0) - extFee);
+  return { extHours, extRate, extFee, baseFee };
+}
+
 function renderDailyRentals() {
   const activeTbody = document.getElementById('dailyRentActiveTableBody');
   const historyTbody = document.getElementById('dailyRentHistoryTableBody');
@@ -3851,7 +3867,7 @@ function renderDailyRentals() {
               ${item.guaranteeNumber ? `<div style="font-size: 0.75rem; color: var(--text-muted);">${item.guaranteeNumber}</div>` : ''}
             </td>
             <td>
-              <strong>${item.durationDays} Hari</strong>
+              <strong>${item.durationDays} Hari${getDailyExtendInfo(item).extHours > 0 ? ` + ${getDailyExtendInfo(item).extHours} Jam` : ''}</strong>
               <div style="font-size: 0.8rem; color: #38bdf8; font-weight: 700;">${formatRp(item.rentalFee)}</div>
             </td>
             <td>
@@ -4824,6 +4840,7 @@ function sendDailyReceiptWA(id, isHistory = false) {
     ? `Telp/WA: *${phonePart}* | IG: *${igPart}*`
     : `Telp/WA: *${rawPhone}*`;
 
+  const extWa = getDailyExtendInfo(item);
   const msg =
     `🎮 *SURAT BUKTI & NOTA SEWA PS HARIAN*\n` +
     `*${shopName.toUpperCase()}*\n` +
@@ -4842,7 +4859,11 @@ function sendDailyReceiptWA(id, isHistory = false) {
     `${'─'.repeat(32)}\n` +
     `🎮 *UNIT & KELENGKAPAN:*\n` +
     `• Tipe Konsol  : *${item.console} (${item.unitName || '-'})*\n` +
-    `• Durasi Sewa  : *${item.durationDays} Hari*\n` +
+    `• Durasi Sewa  : *${item.durationDays} Hari${extWa.extHours > 0 ? ` + Extend ${extWa.extHours} Jam` : ''}*\n` +
+    (extWa.extHours > 0
+      ? `• Sewa ${item.durationDays} Hari : ${formatRp(extWa.baseFee)}\n` +
+        `• Extend ${extWa.extHours} Jam (x ${formatRp(extWa.extRate)}) : ${formatRp(extWa.extFee)}\n`
+      : '') +
     `• Kelengkapan  : ${eqParts.join(', ')}\n` +
     `${'─'.repeat(32)}\n` +
     `💰 *RINCIAN BIAYA:*\n` +
