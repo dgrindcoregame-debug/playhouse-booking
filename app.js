@@ -5280,9 +5280,9 @@ function renderBookingsTable() {
   };
 
   const payLabels = {
-    unpaid: '<span style="color:#f87171;">Belum Bayar</span>',
-    dp: '<span style="color:#fbbf24;">Sudah DP</span>',
-    paid: '<span style="color:#4ade80;">Lunas</span>'
+    unpaid: '<span style="color:#f87171;font-weight:600;">Belum Bayar</span>',
+    dp: '<span style="color:#fbbf24;font-weight:600;">Belum LUNAS</span>',
+    paid: '<span style="color:#4ade80;font-weight:600;">LUNAS</span>'
   };
 
   tbody.innerHTML = list.map(b => {
@@ -5300,7 +5300,7 @@ function renderBookingsTable() {
       <td style="font-size:0.85rem;">${formatBookingTimeRange(b.startTime, b.endTime)}</td>
       <td>
         ${payLabels[b.payStatus] || b.payStatus}
-        ${b.dpAmount > 0 ? `<br><small>DP: ${formatRp(b.dpAmount)}</small>` : ''}
+        ${b.dpAmount > 0 ? `<br><small>${b.payStatus === 'paid' ? 'LUNAS' : 'DP'}: ${formatRp(b.dpAmount)}</small>` : ''}
       </td>
       <td>${statusLabels[b.status] || b.status}</td>
       <td>
