@@ -2201,22 +2201,24 @@ function openCheckoutModal(stationId) {
     durationMinutes = station.durationMinutes;
     const hours = durationMinutes / 60;
     let lockedFee = station.lockedRentalFee;
-    if (lockedFee == null && station.customerName) {
-      const matchedBk = (appState.bookings || []).find(b =>
-        b.type === 'inplace' &&
-        b.status === 'checked_in' &&
-        String(b.customerName || '').toLowerCase() === String(station.customerName || '').toLowerCase()
-      );
-      if (matchedBk) {
-        lockedFee = matchedBk.totalPrice || matchedBk.total_price || null;
-        if (lockedFee == null) {
-          if (station.hourlyRate >= 13000) {
-            if (durationMinutes === 300) lockedFee = 60000;
-            else if (durationMinutes === 180) lockedFee = 37000;
-          } else if (station.hourlyRate <= 9000) {
-            if (durationMinutes === 300) lockedFee = 40000;
-            else if (durationMinutes === 180) lockedFee = 25000;
-          }
+    if (lockedFee == null) {
+      if (station.customerName) {
+        const custLow = String(station.customerName || '').trim().toLowerCase();
+        const matchedBk = (appState.bookings || []).find(b =>
+          b.type === 'inplace' &&
+          String(b.customerName || '').trim().toLowerCase() === custLow
+        );
+        if (matchedBk) {
+          lockedFee = matchedBk.totalPrice || matchedBk.total_price || null;
+        }
+      }
+      if (lockedFee == null) {
+        if (station.hourlyRate >= 13000) {
+          if (durationMinutes === 300) lockedFee = 60000;
+          else if (durationMinutes === 180) lockedFee = 37000;
+        } else if (station.hourlyRate <= 9000) {
+          if (durationMinutes === 300) lockedFee = 40000;
+          else if (durationMinutes === 180) lockedFee = 25000;
         }
       }
     }
