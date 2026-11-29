@@ -5300,7 +5300,7 @@ function renderBookingsTable() {
       <td style="font-size:0.85rem;">${formatBookingTimeRange(b.startTime, b.endTime)}</td>
       <td>
         ${payLabels[b.payStatus] || b.payStatus}
-        ${b.dpAmount > 0 ? `<br><small>${b.payStatus === 'paid' ? 'LUNAS' : 'DP'}: ${formatRp(b.dpAmount)}</small>` : ''}
+        ${b.dpAmount > 0 ? `<br><small>${b.payStatus === 'paid' ? formatRp(b.dpAmount) : 'DP: ' + formatRp(b.dpAmount)}</small>` : ''}
       </td>
       <td>${statusLabels[b.status] || b.status}</td>
       <td>
