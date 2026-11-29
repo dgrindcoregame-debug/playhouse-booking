@@ -6461,6 +6461,99 @@ function renderLaporanKeuangan() {
       </div>`;
   }
 
+  // ── 1, 2, 3: Margin Keuntungan, Dana Cadangan 15%, & Evaluasi Singkat
+  const analisisWrap = document.getElementById('laporanAnalisisWrap');
+  if (analisisWrap) {
+    const marginPct = grossTotal > 0 ? ((netTotal / grossTotal) * 100) : 0;
+    const marginStr = marginPct.toFixed(1);
+    const danaCadangan = netTotal > 0 ? Math.round(netTotal * 0.15) : 0;
+    const labaSetelahCadangan = netTotal - danaCadangan;
+
+    const evalPoints = [];
+    if (grossTotal === 0) {
+      evalPoints.push('Belum ada transaksi tercatat pada bulan ini.');
+    } else {
+      if (marginPct >= 70) {
+        evalPoints.push(`Margin keuntungan bersih sangat sehat (${marginStr}%). Pengeluaran operasional terkendali dengan baik.`);
+      } else if (marginPct >= 45) {
+        evalPoints.push(`Margin keuntungan bersih cukup baik (${marginStr}%), namun masih ada ruang efisiensi biaya operasional.`);
+      } else if (marginPct >= 0) {
+        evalPoints.push(`Margin keuntungan bersih tipis (${marginStr}%). Periksa kembali pos pengeluaran terbesar bulan ini untuk penghematan.`);
+      } else {
+        evalPoints.push(`Bulan ini mengalami defisit (${marginStr}%). Pengeluaran lebih besar dari omzet kotor — segera evaluasi biaya.`);
+      }
+
+      if (walkinFnb < walkinRental * 0.1 && walkin.length > 0) {
+        evalPoints.push('Pendapatan F&B masih di bawah 10% dari omzet main di tempat. Tawarkan paket bundling snack/minum ke pelanggan saat check-in untuk menaikkan omzet.');
+      }
+      if (harianTotal === 0) {
+        evalPoints.push('Belum ada omzet Sewa Bawa Pulang bulan ini. Promosikan paket sewa harian/weekend di WA & Instagram untuk tambahan pemasukan.');
+      }
+      if (netTotal > 0) {
+        evalPoints.push(`Sisihkan ${formatRp(danaCadangan)} (15%) ke kas cadangan alat (servis stik, pasta thermal, atau tabungan upgrade unit).`);
+      }
+    }
+
+    analisisWrap.innerHTML = `
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:0.75rem; margin-bottom:0.75rem;">
+        <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.3); border-radius:11px; padding:0.9rem;">
+          <div style="font-size:0.74rem; color:#94a3b8; margin-bottom:0.25rem;">📈 Margin Keuntungan Bersih</div>
+          <div style="font-size:1.25rem; font-weight:800; color:${marginPct>=50?'#34d399':(marginPct>=0?'#fbbf24':'#f87171')};">${marginStr}%</div>
+          <div style="font-size:0.7rem; color:#64748b; margin-top:0.15rem;">Laba Bersih / Omzet Kotor</div>
+        </div>
+        <div style="background:rgba(245,158,11,0.09); border:1px solid rgba(245,158,11,0.35); border-radius:11px; padding:0.9rem;">
+          <div style="font-size:0.74rem; color:#fde68a; margin-bottom:0.25rem;">🛠️ Dana Cadangan Alat (15% Laba)</div>
+          <div style="font-size:1.25rem; font-weight:800; color:#fbbf24;">${formatRp(danaCadangan)}</div>
+          <div style="font-size:0.7rem; color:#94a3b8; margin-top:0.15rem;">Sisa bersih siap pakai: <strong style="color:#e2e8f0;">${formatRp(labaSetelahCadangan)}</strong></div>
+        </div>
+      </div>
+      <div style="background:rgba(15,23,42,0.55); border:1px solid var(--border-color); border-radius:10px; padding:0.85rem 1rem;">
+        <div style="font-size:0.82rem; font-weight:700; color:#e2e8f0; margin-bottom:0.4rem;">💡 Evaluasi &amp; Saran Operasional</div>
+        <ul style="margin:0; padding-left:1.15rem; font-size:0.78rem; color:#cbd5e1; line-height:1.55;">
+          ${evalPoints.map(p => `<li>${p}</li>`).join('')}
+        </ul>
+      </div>`;
+  }
+
+  // ── 4: Tabel Rekapitulasi 12 Bulan (Laporan Tahunan)
+  const thnLabel = document.getElementById('laporanTahunanLabel');
+  if (thnLabel) thnLabel.textContent = year;
+  const thnBody = document.getElementById('laporanTabelTahunanBody');
+  if (thnBody) {
+    let sumGross = 0, sumExp = 0, sumNet = 0, sumCadangan = 0;
+    const rowsHtml = BULAN_NAMA.map((namaBulan, idx) => {
+      const d = getLaporanData(year, idx);
+      const g = d.walkin.reduce((s, t) => s + t.rentalFee + t.fnbFee, 0) + d.harian.reduce((s, t) => s + t.rentalFee, 0);
+      const ex = d.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const n = g - ex;
+      const mPct = g > 0 ? ((n / g) * 100).toFixed(1) : '0.0';
+      const cad = n > 0 ? Math.round(n * 0.15) : 0;
+      sumGross += g;
+      sumExp += ex;
+      sumNet += n;
+      sumCadangan += cad;
+      const isCurrentMonth = (idx === month0);
+      return `<tr style="${isCurrentMonth ? 'background:rgba(56,189,248,0.08);font-weight:700;' : ''} border-bottom:1px solid rgba(255,255,255,0.05);">
+        <td style="padding:0.45rem 0.6rem; color:${isCurrentMonth ? '#38bdf8' : '#e2e8f0'};">${namaBulan}</td>
+        <td style="padding:0.45rem 0.6rem; text-align:right; color:#cbd5e1;">${formatRp(g)}</td>
+        <td style="padding:0.45rem 0.6rem; text-align:right; color:#f87171;">${ex > 0 ? '- ' + formatRp(ex) : 'Rp 0'}</td>
+        <td style="padding:0.45rem 0.6rem; text-align:right; color:${n >= 0 ? '#4ade80' : '#f87171'}; font-weight:600;">${formatRp(n)}</td>
+        <td style="padding:0.45rem 0.6rem; text-align:center; color:#94a3b8;">${mPct}%</td>
+        <td style="padding:0.45rem 0.6rem; text-align:right; color:#fbbf24;">${formatRp(cad)}</td>
+      </tr>`;
+    }).join('');
+    const totalMargin = sumGross > 0 ? ((sumNet / sumGross) * 100).toFixed(1) : '0.0';
+    thnBody.innerHTML = rowsHtml + `
+      <tr style="background:rgba(15,23,42,0.85); font-weight:800; border-top:2px solid var(--border-color);">
+        <td style="padding:0.55rem 0.6rem; color:#f8fafc;">TOTAL ${year}</td>
+        <td style="padding:0.55rem 0.6rem; text-align:right; color:#38bdf8;">${formatRp(sumGross)}</td>
+        <td style="padding:0.55rem 0.6rem; text-align:right; color:#f87171;">- ${formatRp(sumExp)}</td>
+        <td style="padding:0.55rem 0.6rem; text-align:right; color:${sumNet >= 0 ? '#4ade80' : '#f87171'};">${formatRp(sumNet)}</td>
+        <td style="padding:0.55rem 0.6rem; text-align:center; color:#e2e8f0;">${totalMargin}%</td>
+        <td style="padding:0.55rem 0.6rem; text-align:right; color:#fbbf24;">${formatRp(sumCadangan)}</td>
+      </tr>`;
+  }
+
   // ── Render Pengeluaran
   const expWrap = document.getElementById('laporanExpenseWrap');
   const expList = document.getElementById('laporanExpenseList');
