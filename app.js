@@ -6441,9 +6441,23 @@ window.addEventListener('DOMContentLoaded', () => {
   initSupabaseAdminAuth();
   initLaporanDropdowns();
   setInterval(checkUpcomingOnlineBookings, 60000);
+  setInterval(autoStartDueInplaceBookings, 20000);
   pollNewOnlineBookings();
   setInterval(pollNewOnlineBookings, 15000);
 });
+
+function autoStartDueInplaceBookings() {
+  const now = Date.now();
+  const due = (appState.bookings || []).filter(b =>
+    b.type === 'inplace' &&
+    b.status === 'confirmed' &&
+    Number(b.startTime) <= now &&
+    Number(b.endTime) > now
+  );
+  due.forEach(b => {
+    checkInBooking(b.id);
+  });
+}
 
 // ─────────────────────────────────────────────────────────────────
 // SISTEM LOYALTY STEMPEL OTOMATIS
