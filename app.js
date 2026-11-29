@@ -5253,7 +5253,28 @@ function checkInBooking(id) {
   b.status = 'checked_in';
 
   if (b.type === 'inplace') {
-    const st = (appState.stations || []).find(s => s.id === b.stationId);
+    let st = (appState.stations || []).find(s => s.id === b.stationId && s.status === 'available');
+    if (!st && b.stationName) {
+      const targetLow = b.stationName.toLowerCase();
+      st = (appState.stations || []).find(s => s.status === 'available' && (s.name || '').toLowerCase() === targetLow);
+      if (!st) {
+        const wantDisc = targetLow.includes('disc') || targetLow.includes('cfi-2118');
+        const wantDigital = targetLow.includes('digital') || targetLow.includes('cfi-2018');
+        if (wantDisc) {
+          st = (appState.stations || []).find(s => s.status === 'available' && (s.name || '').toLowerCase().includes('disc'));
+        } else if (wantDigital) {
+          st = (appState.stations || []).find(s => s.status === 'available' && ((s.name || '').toLowerCase().includes('digital') || (s.name || '').toLowerCase().includes('slim')));
+        }
+      }
+      if (!st) {
+        const wantPs5 = targetLow.includes('ps5');
+        const wantPs4 = targetLow.includes('ps4');
+        st = (appState.stations || []).find(s => s.status === 'available' && (
+          (wantPs5 && (s.console || s.name || '').toUpperCase().includes('PS5')) ||
+          (wantPs4 && (s.console || s.name || '').toUpperCase().includes('PS4'))
+        ));
+      }
+    }
     if (st && st.status === 'available') {
       const durationMinutes = Math.max(30, Math.round((b.endTime - b.startTime) / 60000));
       const now = Date.now();
