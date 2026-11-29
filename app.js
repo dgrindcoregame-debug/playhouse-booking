@@ -2200,7 +2200,27 @@ function openCheckoutModal(stationId) {
   } else {
     durationMinutes = station.durationMinutes;
     const hours = durationMinutes / 60;
-    rentalFee = (station.lockedRentalFee != null) ? station.lockedRentalFee : Math.round(hours * station.hourlyRate);
+    let lockedFee = station.lockedRentalFee;
+    if (lockedFee == null && station.customerName) {
+      const matchedBk = (appState.bookings || []).find(b =>
+        b.type === 'inplace' &&
+        b.status === 'checked_in' &&
+        String(b.customerName || '').toLowerCase() === String(station.customerName || '').toLowerCase()
+      );
+      if (matchedBk) {
+        lockedFee = matchedBk.totalPrice || matchedBk.total_price || null;
+        if (lockedFee == null) {
+          if (station.hourlyRate >= 13000) {
+            if (durationMinutes === 300) lockedFee = 60000;
+            else if (durationMinutes === 180) lockedFee = 37000;
+          } else if (station.hourlyRate <= 9000) {
+            if (durationMinutes === 300) lockedFee = 40000;
+            else if (durationMinutes === 180) lockedFee = 25000;
+          }
+        }
+      }
+    }
+    rentalFee = (lockedFee != null) ? lockedFee : Math.round(hours * station.hourlyRate);
   }
 
   const fnbOrders = station.orders || [];
