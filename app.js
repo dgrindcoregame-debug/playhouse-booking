@@ -5447,6 +5447,12 @@ function checkInBooking(id) {
   if (!b) return;
   b.status = 'checked_in';
 
+  if (typeof supabaseClient !== 'undefined' && supabaseClient && (b.fromOnlineBooking || String(b.id || '').startsWith('BK-'))) {
+    supabaseClient.from('online_bookings').update({ status: 'CheckedIn' }).eq('id', b.onlineBookingId || b.id).then(() => {
+      if (typeof loadOnlineBookings === 'function') loadOnlineBookings();
+    });
+  }
+
   if (b.type === 'inplace') {
     let st = (appState.stations || []).find(s => s.id === b.stationId && s.status === 'available');
     if (!st && b.stationName) {
