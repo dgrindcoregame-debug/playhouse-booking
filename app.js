@@ -6822,6 +6822,62 @@ function exportLaporanPDF() {
 }
 
 /** Kirim ringkasan laporan ke WA Owner */
+async function kirimLaporanGambarWA() {
+  const panel = document.getElementById('laporanKeuanganPanel');
+  if (!panel) return;
+  if (typeof html2canvas === 'undefined') {
+    showToast('Library gambar masih dimuat, coba beberapa detik lagi.', 'warning');
+    return;
+  }
+
+  const s = window._laporanState;
+  const bulanNama = s ? s.bulanNama : (document.getElementById('laporanBulan')?.selectedOptions[0]?.text || 'Bulan');
+  const tahun = s ? s.year : (document.getElementById('laporanTahun')?.value || new Date().getFullYear());
+  const waNum = (appState.settings.ownerWhatsApp || '').replace(/\D/g, '');
+
+  showToast('📸 Membuat gambar laporan...', 'info');
+  try {
+    const canvas = await html2canvas(panel, {
+      backgroundColor: '#0f172a',
+      scale: 2,
+      useCORS: true
+    });
+
+    const fileName = `Laporan-Keuangan-${bulanNama}-${tahun}.png`;
+    const dataUrl = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = fileName;
+    a.click();
+
+    let copied = false;
+    if (navigator.clipboard && window.ClipboardItem) {
+      try {
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+        if (blob) {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          copied = true;
+        }
+      } catch (e) { /* ignore clipboard permission error */ }
+    }
+
+    showToast(
+      copied
+        ? '✅ Gambar laporan tersimpan & disalin! Tinggal Ctrl+V di WhatsApp.'
+        : '✅ Gambar laporan tersimpan! Lampirkan file PNG di WhatsApp.',
+      'success'
+    );
+
+    if (waNum) {
+      const caption = encodeURIComponent(`📊 Laporan Keuangan ${appState.settings.shopName || 'PlayHouseStation'} - ${bulanNama} ${tahun}`);
+      window.open(`https://wa.me/${waNum}?text=${caption}`, '_blank');
+    }
+  } catch (err) {
+    console.error(err);
+    showToast('❌ Gagal membuat gambar laporan.', 'error');
+  }
+}
+
 function kirimLaporanWA() {
   const s = window._laporanState;
   if (!s) { showToast('Render laporan dulu sebelum kirim WA.', 'warning'); return; }
