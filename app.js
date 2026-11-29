@@ -5182,6 +5182,36 @@ function renderBookingAvailability() {
   }).join('');
 }
 
+function populateBookingDurationOptions(customHours = null) {
+  const typeEl = document.getElementById('bookingType');
+  const durEl = document.getElementById('bookingDurationHours');
+  if (!typeEl || !durEl) return;
+  const bType = typeEl.value || 'inplace';
+  const opts = bType === 'takehome'
+    ? [
+        { hours: 24,  label: '1 Hari (24 Jam)' },
+        { hours: 48,  label: '2 Hari' },
+        { hours: 72,  label: '3 Hari' },
+        { hours: 96,  label: '4 Hari' },
+        { hours: 120, label: '5 Hari' },
+        { hours: 168, label: '6 Hari + Bonus 1 Hari (7 Hari)' }
+      ]
+    : [
+        { hours: 3,  label: '3 Jam (Paket Hemat)' },
+        { hours: 4,  label: '3 Jam + Extend 1 Jam (4 Jam)' },
+        { hours: 5,  label: '5 Jam (Paket Hemat)' },
+        { hours: 6,  label: '5 Jam + Extend 1 Jam (6 Jam)' },
+        { hours: 7,  label: '5 Jam + Extend 2 Jam (7 Jam)' },
+        { hours: 8,  label: '5 Jam + Extend 3 Jam (8 Jam)' },
+        { hours: 9,  label: '5 Jam + Extend 4 Jam (9 Jam)' },
+        { hours: 10, label: '5 Jam + Extend 5 Jam (10 Jam)' }
+      ];
+  if (customHours && !opts.some(o => o.hours === Number(customHours))) {
+    opts.unshift({ hours: Number(customHours), label: `${customHours} Jam (Custom)` });
+  }
+  durEl.innerHTML = opts.map(o => `<option value="${o.hours}">${o.label}</option>`).join('');
+}
+
 function openBookingModal(editId = null, prefillStationId = null) {
   const modal = document.getElementById('modalBooking');
   const titleEl = document.getElementById('modalBookingTitle');
@@ -5203,6 +5233,7 @@ function openBookingModal(editId = null, prefillStationId = null) {
     document.getElementById('bookingStartTime').value = toDatetimeLocalValue(b.startTime);
     document.getElementById('bookingEndTime').value = toDatetimeLocalValue(b.endTime);
     const durHours = Math.max(1, Math.round((b.endTime - b.startTime) / 3600000));
+    populateBookingDurationOptions(durHours);
     if (document.getElementById('bookingDurationHours')) {
       document.getElementById('bookingDurationHours').value = durHours;
     }
@@ -5216,8 +5247,9 @@ function openBookingModal(editId = null, prefillStationId = null) {
     document.getElementById('bookingCustomerName').value = '';
     document.getElementById('bookingCustomerPhone').value = '';
     document.getElementById('bookingType').value = 'inplace';
+    populateBookingDurationOptions();
     const now = Date.now();
-    document.getElementById('bookingDurationHours').value = 2;
+    document.getElementById('bookingDurationHours').value = 3;
     document.getElementById('bookingStartTime').value = toDatetimeLocalValue(now + 3600000);
     document.getElementById('bookingEndTime').value = toDatetimeLocalValue(now + 3 * 3600000);
     updateBookingEndTimeFromHours();
