@@ -1,5 +1,5 @@
 // =====================================================
-// booking.js — PlayHouseStation Online Booking (v20261129g)
+// booking.js — PlayHouseStation Online Booking (v20261129h)
 // =====================================================
 
 const WA_ADMIN_NUMBER = '6282156405960';
@@ -232,7 +232,7 @@ function renderPackages() {
 
   if (st.bookingType === 'inplace') {
     const unitRate = UNITS.find(u => u.id === st.consoleType)?.rate || 0;
-    const extendOpts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const extendOpts = [1, 2, 3, 4, 5];
     html += `
       <div style="grid-column:1/-1;margin-top:0.65rem;">
         <div style="font-size:0.78rem;color:#94a3b8;margin-bottom:0.4rem;">
@@ -241,12 +241,10 @@ function renderPackages() {
         <div style="display:flex;gap:0.5rem;overflow-x:auto;padding-bottom:0.45rem;-webkit-overflow-scrolling:touch;">
           ${extendOpts.map(h => {
             const isAct = (st.extendHours || 0) === h;
-            const sub = h === 0 ? 'Tanpa Extend' : `+${formatRp(h * unitRate)}`;
-            const ttl = h === 0 ? '0 Jam' : `+${h} Jam`;
             return `
               <div class="bk-opt ${isAct ? 'active' : ''}" onclick="selectExtend(${h})" style="flex:0 0 auto;min-width:105px;padding:0.55rem 0.7rem;">
-                <div class="bk-opt-title" style="font-size:0.82rem;">${ttl}</div>
-                <div class="bk-opt-price" style="font-size:0.72rem;">${sub}</div>
+                <div class="bk-opt-title" style="font-size:0.82rem;">+${h} Jam</div>
+                <div class="bk-opt-price" style="font-size:0.72rem;">+${formatRp(h * unitRate)}</div>
               </div>
             `;
           }).join('')}
@@ -259,7 +257,7 @@ function renderPackages() {
 }
 
 function selectExtend(h) {
-  st.extendHours = h;
+  st.extendHours = (st.extendHours === h) ? 0 : h;
   st.selectedSlot = '';
   renderPackages();
   updateNominalAuto();
