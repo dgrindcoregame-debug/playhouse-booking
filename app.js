@@ -2537,11 +2537,18 @@ function renderHistoryTable() {
       <td>${formatRp(item.rentalFee)}</td>
       <td>${fnbLabel}</td>
       <td><strong style="color:#38bdf8;">${formatRp(item.totalAmount)}</strong>
-        <button class="btn btn-sm" style="margin-left:6px;padding:2px 7px;font-size:0.72rem;background:${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? 'rgba(167,139,250,0.2)' : 'rgba(56,189,248,0.15)'};color:${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? '#a78bfa' : '#38bdf8'};border:1px solid currentColor;border-radius:6px;cursor:pointer;" onclick="toggleHistoryPaymentMethod('${item.id}', ${isDailyRent})" title="Klik untuk ubah Tunai / Transfer">${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? '🏦 Transfer' : '💵 Tunai'}</button>
+        <button class="btn btn-sm pay-toggle-btn" data-id="${item.id}" data-daily="${isDailyRent}" style="margin-left:6px;padding:2px 7px;font-size:0.72rem;background:${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? 'rgba(167,139,250,0.2)' : 'rgba(56,189,248,0.15)'};color:${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? '#a78bfa' : '#38bdf8'};border:1px solid currentColor;border-radius:6px;cursor:pointer;" title="Klik untuk ubah Tunai / Transfer">${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? '🏦 Transfer' : '💵 Tunai'}</button>
       </td>
       <td>${actionBtns}</td>
     </tr>`;
   }).join('');
+
+  // Event delegation untuk tombol Tunai/Transfer (hindari inline onclick dengan nested quotes)
+  tbody.querySelectorAll('.pay-toggle-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      toggleHistoryPaymentMethod(btn.dataset.id, btn.dataset.daily === 'true');
+    });
+  });
 }
 
 function toggleHistoryPaymentMethod(txId, isDailyRent) {
