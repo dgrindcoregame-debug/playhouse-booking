@@ -1,5 +1,5 @@
 // =====================================================
-// booking.js — PlayHouseStation Online Booking (v20261129k)
+// booking.js — PlayHouseStation Online Booking (v20261129l)
 // =====================================================
 
 const WA_ADMIN_NUMBER = '6282156405960';
@@ -202,7 +202,7 @@ function selectConsole(c) {
 
 // ─── 3. Paket & Extend ───────────────────────────────
 function getSelectedPkgInfo() {
-  const pkg = getSelectedPkgInfo();
+  const pkg = PACKAGES[st.bookingType]?.[st.consoleType]?.[st.packageIdx];
   if (!pkg) return { baseLabel: '', label: '', hours: 0, price: 0, extendHours: 0, extendPrice: 0 };
   const extHours = st.bookingType === 'inplace' ? (st.extendHours || 0) : 0;
   const unitRate = UNITS.find(u => u.id === st.consoleType)?.rate || 0;
