@@ -2550,7 +2550,8 @@ function toggleHistoryPaymentMethod(txId, isDailyRent) {
   if (!item) return;
   const cur = String(item.paymentMethod || 'cash').toLowerCase();
   item.paymentMethod = cur === 'transfer' ? 'cash' : 'transfer';
-  saveState();
+  saveLocalCopyOnly();
+  syncToServer();
   renderHistoryTable();
   renderMonthlyFinancialReport();
   showToast(`Metode bayar ${txId} → ${item.paymentMethod === 'transfer' ? '🏦 Transfer' : '💵 Tunai'}`, 'success');
