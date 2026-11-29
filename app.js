@@ -5288,6 +5288,24 @@ function renderBookingsTable() {
   tbody.innerHTML = list.map(b => {
     const stObj = (appState.stations || []).find(s => s.id === b.stationId);
     const displayUnitName = stObj ? getBookingUnitLabel(stObj) : (b.stationName || '-');
+    let sisaHtml = '';
+    if (b.payStatus === 'dp' || b.payStatus === 'unpaid') {
+      const cType = stObj ? stObj.console : ((b.stationName || '').toUpperCase().includes('PS5') ? 'PS5' : 'PS4');
+      let estTotal = Number(b.totalPrice || b.total_price || 0);
+      if (!estTotal) {
+        if (b.type === 'takehome') {
+          const days = Math.max(1, Math.round(((b.endTime || 0) - (b.startTime || 0)) / 86400000));
+          const t = DAILY_TARIFFS[cType] || DAILY_TARIFFS.PS4;
+          const pk = t.packages.find(p => p.days === days);
+          estTotal = pk ? pk.price : days * t.dailyRate;
+        } else {
+          const hrs = Math.max(1, Math.round(((b.endTime || 0) - (b.startTime || 0)) / 3600000));
+          estTotal = hrs * (cType === 'PS5' ? 13000 : 9000);
+        }
+      }
+      const sisaAmt = Math.max(0, estTotal - Number(b.dpAmount || 0));
+      if (sisaAmt > 0) sisaHtml = `<br><small style="color:#f87171;font-weight:600;">Sisa: ${formatRp(sisaAmt)}</small>`;
+    }
     return `
     <tr>
       <td>
@@ -5301,6 +5319,7 @@ function renderBookingsTable() {
       <td>
         ${payLabels[b.payStatus] || b.payStatus}
         ${b.dpAmount > 0 ? `<br><small>${b.payStatus === 'paid' ? formatRp(b.dpAmount) : 'DP: ' + formatRp(b.dpAmount)}</small>` : ''}
+        ${sisaHtml}
       </td>
       <td>${statusLabels[b.status] || b.status}</td>
       <td>
