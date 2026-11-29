@@ -4079,6 +4079,23 @@ function openReturnDailyRentModal(id) {
         ? `Unit kembali lewat ${penalty.timeDesc} (masih dalam toleransi 20 menit, denda Rp 0).`
         : `Unit kembali terlambat ${penalty.timeDesc}. Denda: ${formatRp(penalty.fine)}.`);
 
+  const remGroup = document.getElementById('returnRemainingPayGroup');
+  if (remGroup) {
+    const pStatus = String(item.paymentStatus || '').toLowerCase();
+    if (pStatus === 'dp' || pStatus === 'belum bayar') {
+      const defaultDp = pStatus === 'dp' ? (String(item.console || '').includes('PS4') ? 50000 : 100000) : 0;
+      const dpAmt = item.dpAmount != null ? Number(item.dpAmount) : Math.min(defaultDp, item.rentalFee || 0);
+      const sisa = Math.max(0, (item.rentalFee || 0) - dpAmt);
+      const txtEl = document.getElementById('returnRemainingAmountText');
+      if (txtEl) txtEl.textContent = formatRp(sisa);
+      const selEl = document.getElementById('returnRemainingMethod');
+      if (selEl) selEl.value = 'cash';
+      remGroup.style.display = 'block';
+    } else {
+      remGroup.style.display = 'none';
+    }
+  }
+
   openModal('modalDailyRentReturn');
 }
 
@@ -4162,8 +4179,27 @@ function confirmReturnDailyRental() {
   const finalFine = isNaN(fine) || fine < 0 ? 0 : fine;
   const returnNotes = document.getElementById('returnNotes').value.trim();
 
+  let splitPayment = {};
+  const pStatus = String(item.paymentStatus || '').toLowerCase();
+  if (pStatus === 'dp' || pStatus === 'belum bayar') {
+    const defaultDp = pStatus === 'dp' ? (String(item.console || '').includes('PS4') ? 50000 : 100000) : 0;
+    const dpAmount = item.dpAmount != null ? Number(item.dpAmount) : Math.min(defaultDp, item.rentalFee || 0);
+    const remainingAmount = Math.max(0, (item.rentalFee || 0) - dpAmount);
+    const dpMethod = String(item.paymentMethod || (item.fromOnlineBooking ? 'transfer' : 'cash')).toLowerCase();
+    const remainingMethod = document.getElementById('returnRemainingMethod')?.value || 'cash';
+    splitPayment = {
+      paymentStatus: 'Lunas',
+      dpAmount,
+      dpMethod,
+      remainingAmount,
+      remainingMethod,
+      paymentMethod: remainingMethod
+    };
+  }
+
   const completedRecord = {
     ...item,
+    ...splitPayment,
     status: 'returned',
     returnDate: new Date().toISOString(),
     fineAmount: finalFine,
@@ -5268,7 +5304,8 @@ function renderBookingsTable() {
       </td>
       <td>${statusLabels[b.status] || b.status}</td>
       <td>
-        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+        <div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;">
+          ${(b.status === 'confirmed' && b.type === 'takehome' && (b.payStatus === 'dp' || b.payStatus === 'unpaid')) ? `<select id="bkSettleMethod_${b.id}" class="form-select" style="padding:3px 6px;font-size:0.75rem;width:auto;" title="Metode pelunasan sisa"><option value="cash">💵 Sisa Tunai</option><option value="transfer">🏦 Sisa Transfer</option></select>` : ''}
           ${b.status === 'confirmed' ? `<button class="btn btn-primary btn-sm" onclick="checkInBooking('${b.id}')" title="Mulai main / Check-in">▶️ Check-in</button>` : ''}
           ${b.status === 'checked_in' ? `<button class="btn btn-success btn-sm" onclick="completeBooking('${b.id}')">✅ Selesai</button>` : ''}
           ${b.customerPhone ? `<button class="btn btn-outline btn-sm" style="color:#22c55e; border-color:rgba(34,197,94,0.4);" onclick="sendBookingWhatsApp('${b.id}')" title="Kirim Pengingat WA">💬 WA</button>` : ''}
@@ -5340,9 +5377,29 @@ function checkInBooking(id) {
     const pkg = tariff.packages.find(p => p.days === durationDays);
     const rentalFee = pkg ? pkg.price : durationDays * tariff.dailyRate;
 
+    const settleEl = document.getElementById('bkSettleMethod_' + b.id);
+    const isDpOrUnpaid = (b.payStatus === 'dp' || b.payStatus === 'unpaid');
+    let splitFields = {};
+    if (isDpOrUnpaid) {
+      const dpAmount = b.dpAmount != null ? Number(b.dpAmount) : (b.payStatus === 'dp' ? (consoleType.includes('PS4') ? 50000 : 100000) : 0);
+      const remainingAmount = Math.max(0, rentalFee - dpAmount);
+      const dpMethod = String(b.paymentMethod || (b.fromOnlineBooking ? 'transfer' : 'cash')).toLowerCase();
+      const remainingMethod = settleEl ? settleEl.value : 'cash';
+      splitFields = {
+        paymentStatus: 'Lunas',
+        dpAmount,
+        dpMethod,
+        remainingAmount,
+        remainingMethod,
+        paymentMethod: remainingMethod
+      };
+      b.payStatus = 'paid';
+    }
+
     appState.dailyRentals.unshift({
       id: 'RNT-' + now.toString(36).toUpperCase(),
       paymentMethod: b.paymentMethod || (b.fromOnlineBooking ? 'transfer' : 'cash'),
+      ...splitFields,
       console: consoleType,
       unitName: b.stationName || getBookingUnitLabel(st),
       customerName: b.customerName,
@@ -6096,7 +6153,11 @@ function getLaporanData(year, month0) {
       rentalFee: Number(r.rentalFee || 0),
       fnbFee: 0,
       total: Number(r.rentalFee || 0),
-      paymentMethod: String(pm).toLowerCase()
+      paymentMethod: String(pm).toLowerCase(),
+      dpAmount: r.dpAmount != null ? Number(r.dpAmount) : null,
+      dpMethod: r.dpMethod ? String(r.dpMethod).toLowerCase() : null,
+      remainingAmount: r.remainingAmount != null ? Number(r.remainingAmount) : null,
+      remainingMethod: r.remainingMethod ? String(r.remainingMethod).toLowerCase() : null
     });
   });
 
@@ -6130,8 +6191,19 @@ function renderLaporanKeuangan() {
   const expTotal      = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
   const netTotal      = grossTotal - expTotal;
   const trxCount      = walkin.length + harian.length;
-  const cashTotal     = [...walkin, ...harian].filter(t => !t.paymentMethod.includes('transfer') && !t.paymentMethod.includes('qris')).reduce((s, t) => s + t.total, 0);
-  const transferTotal = [...walkin, ...harian].filter(t => t.paymentMethod.includes('transfer') || t.paymentMethod.includes('qris')).reduce((s, t) => s + t.total, 0);
+  let cashTotal = 0;
+  let transferTotal = 0;
+  [...walkin, ...harian].forEach(t => {
+    if (t.dpAmount != null && t.remainingAmount != null) {
+      if ((t.dpMethod || '').includes('transfer') || (t.dpMethod || '').includes('qris')) transferTotal += t.dpAmount;
+      else cashTotal += t.dpAmount;
+      if ((t.remainingMethod || '').includes('transfer') || (t.remainingMethod || '').includes('qris')) transferTotal += t.remainingAmount;
+      else cashTotal += t.remainingAmount;
+    } else {
+      if (t.paymentMethod.includes('transfer') || t.paymentMethod.includes('qris')) transferTotal += t.total;
+      else cashTotal += t.total;
+    }
+  });
 
   const BULAN_NAMA = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 

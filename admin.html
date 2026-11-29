@@ -1375,6 +1375,14 @@
           <div id="returnFineCalculationHint" style="font-size: 0.8rem; color: #fca5a5; margin-top: 0.35rem; line-height: 1.4;"></div>
         </div>
 
+        <div class="form-group" id="returnRemainingPayGroup" style="display:none;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.3);border-radius:8px;padding:0.75rem;margin-bottom:0.85rem;">
+          <label class="form-label" style="color:#38bdf8;">💳 Pelunasan Sisa Pembayaran (<span id="returnRemainingAmountText">Rp 0</span>)</label>
+          <select id="returnRemainingMethod" class="form-select">
+            <option value="cash">💵 Tunai (Cash)</option>
+            <option value="transfer">🏦 Transfer</option>
+          </select>
+        </div>
+
         <div class="form-group">
           <label class="form-label">Catatan Pengembalian</label>
           <input type="text" id="returnNotes" class="form-input" placeholder="Unit kembali dalam kondisi baik & lengkap.">
@@ -1530,6 +1538,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261129k"></script>
+  <script src="app.js?v=20261129m"></script>
 </body>
 </html>
