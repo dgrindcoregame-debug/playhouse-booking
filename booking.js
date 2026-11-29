@@ -541,6 +541,14 @@ async function submitOnlineBooking() {
   btn.disabled = true; btn.textContent = '⏳ Menyimpan pesanan…';
 
   // Payload Supabase
+  const nowDate = new Date(now);
+  let expiresAt = now + 15 * 60 * 1000;
+  if (nowDate.getHours() < 7) {
+    const pagi07 = new Date(now);
+    pagi07.setHours(7, 0, 0, 0);
+    expiresAt = pagi07.getTime();
+  }
+
   const payload = {
     id              : bookCode,
     booking_code    : bookCode,
@@ -563,7 +571,7 @@ async function submitOnlineBooking() {
     pickup_option   : '',
     notes           : note,
     status          : 'Pending',
-    expires_at      : now + 15 * 60 * 1000,
+    expires_at      : expiresAt,
   };
 
   if (typeof supabaseClient !== 'undefined' && supabaseClient) {
