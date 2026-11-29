@@ -244,8 +244,8 @@ async function loadBusySlots(dateStr) {
 
   const appData = (storeRow && storeRow.data) ? storeRow.data : { stations: [], dailyRentals: [] };
   const busy = [];
-  // Jeda 20 menit jika pelanggan berikutnya Main di Tempat, jeda 1 jam jika Sewa Bawa Pulang
-  const GAP_MS = st.bookingType === 'inplace' ? (20 * 60 * 1000) : (60 * 60 * 1000);
+  // Jeda 10 menit jika pelanggan berikutnya Main di Tempat, jeda 1 jam jika Sewa Bawa Pulang
+  const GAP_MS = st.bookingType === 'inplace' ? (10 * 60 * 1000) : (60 * 60 * 1000);
 
   // Walk-in aktif di station (termasuk jika lewat waktu tapi belum diselesaikan kasir)
   (appData.stations || []).forEach(s => {
