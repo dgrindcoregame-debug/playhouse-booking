@@ -1,5 +1,5 @@
 // =====================================================
-// booking.js — PlayHouseStation Online Booking (v20261129j)
+// booking.js — PlayHouseStation Online Booking (v20261129k)
 // =====================================================
 
 const WA_ADMIN_NUMBER = '6282156405960';
@@ -274,7 +274,12 @@ function selectPackage(i) {
 
 // ─── 4. Slot loading & rendering ─────────────────────
 async function onDateOrPackageChange() {
-  const dateVal = document.getElementById('bkDate').value;
+  const dateInput = document.getElementById('bkDate');
+  let dateVal = dateInput ? dateInput.value : '';
+  if (!dateVal) {
+    dateVal = todayStr();
+    if (dateInput) dateInput.value = dateVal;
+  }
   const container = document.getElementById('slotContainer');
   const preview = document.getElementById('endTimePreview');
 
