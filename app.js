@@ -2194,6 +2194,9 @@ function openCheckoutModal(stationId) {
   const fnbFee = fnbOrders.reduce((sum, item) => sum + (item.price * item.qty), 0);
   const totalAmount = rentalFee + fnbFee;
 
+  const paySelect = document.getElementById('checkoutPaymentMethod');
+  if (paySelect) paySelect.value = station.paymentMethod || 'cash';
+
   currentCheckoutData = {
     stationId: station.id,
     stationName: station.name,
@@ -5289,6 +5292,7 @@ function checkInBooking(id) {
       st.warned5Min = false;
       st.isPaused = false;
       st.tvTurnedOff = false;
+      st.paymentMethod = b.paymentMethod || (b.fromOnlineBooking ? 'transfer' : 'cash');
       renderStations();
       showToast(`Check-in berhasil! ${st.name} langsung dimulai untuk ${b.customerName}.`, 'success');
     } else {
@@ -5307,6 +5311,7 @@ function checkInBooking(id) {
 
     appState.dailyRentals.unshift({
       id: 'RNT-' + now.toString(36).toUpperCase(),
+      paymentMethod: b.paymentMethod || (b.fromOnlineBooking ? 'transfer' : 'cash'),
       console: consoleType,
       unitName: b.stationName || getBookingUnitLabel(st),
       customerName: b.customerName,
@@ -6027,7 +6032,7 @@ function getLaporanData(year, month0) {
       rentalFee: Number(tx.rentalFee || tx.rentalTotal || 0),
       fnbFee: Number(tx.fnbFee || tx.fnbTotal || 0),
       total: Number(tx.totalAmount || tx.grandTotal || 0),
-      paymentMethod: tx.paymentMethod || 'cash'
+      paymentMethod: String(tx.paymentMethod || 'cash').toLowerCase()
     });
   });
 
@@ -6047,7 +6052,7 @@ function getLaporanData(year, month0) {
       rentalFee: Number(r.rentalFee || 0),
       fnbFee: 0,
       total: Number(r.rentalFee || 0),
-      paymentMethod: 'cash'
+      paymentMethod: String(r.paymentMethod || (r.fromOnlineBooking ? 'transfer' : 'cash')).toLowerCase()
     });
   });
 
