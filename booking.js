@@ -20,9 +20,9 @@ const PACKAGES = {
     'PS5 Slim Disc':    [{ label:'1 Jam', hours:1,  price:13000 },{ label:'3 Jam (Hemat)', hours:3,  price:37000 },{ label:'5 Jam (Hemat)', hours:5,  price:60000 }],
   },
   takehome: {
-    'PS4 Pro':          [{ label:'1 Hari (24 Jam)', hours:24,  price:100000 },{ label:'3 Hari', hours:72,  price:270000 },{ label:'7 Hari', hours:168, price:600000  }],
-    'PS5 Slim Digital': [{ label:'1 Hari (24 Jam)', hours:24,  price:200000 },{ label:'3 Hari', hours:72,  price:550000 },{ label:'7 Hari', hours:168, price:1000000 }],
-    'PS5 Slim Disc':    [{ label:'1 Hari (24 Jam)', hours:24,  price:200000 },{ label:'3 Hari', hours:72,  price:550000 },{ label:'7 Hari', hours:168, price:1000000 }],
+    'PS4 Pro':          [{ label:'1 Hari (24 Jam)', hours:24,  price:100000 },{ label:'2 Hari', hours:48,  price:200000 },{ label:'3 Hari', hours:72,  price:270000 },{ label:'4 Hari', hours:96,  price:370000 },{ label:'7 Hari', hours:168, price:600000  }],
+    'PS5 Slim Digital': [{ label:'1 Hari (24 Jam)', hours:24,  price:200000 },{ label:'2 Hari', hours:48,  price:400000 },{ label:'3 Hari', hours:72,  price:550000 },{ label:'4 Hari', hours:96,  price:750000 },{ label:'7 Hari', hours:168, price:1000000 }],
+    'PS5 Slim Disc':    [{ label:'1 Hari (24 Jam)', hours:24,  price:200000 },{ label:'2 Hari', hours:48,  price:400000 },{ label:'3 Hari', hours:72,  price:550000 },{ label:'4 Hari', hours:96,  price:750000 },{ label:'7 Hari', hours:168, price:1000000 }],
   }
 };
 
