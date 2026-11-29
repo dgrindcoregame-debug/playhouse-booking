@@ -6019,11 +6019,23 @@ function initLaporanDropdowns() {
 
 /** Ambil semua data transaksi yang relevan untuk bulan tertentu */
 function getLaporanData(year, month0) {
+  const onlineBookings = (appState.bookings || []).filter(b => b.fromOnlineBooking || String(b.id || '').startsWith('BK-') || String(b.paymentMethod || '').toLowerCase() === 'transfer');
+  const isOnlineCustomer = (name, d) => {
+    const n = String(name || '').trim().toLowerCase();
+    if (!n) return false;
+    return onlineBookings.some(b => {
+      if (String(b.customerName || '').trim().toLowerCase() !== n) return false;
+      const bd = new Date(b.startTime || b.createdAt || 0);
+      return bd.getFullYear() === d.getFullYear() && bd.getMonth() === d.getMonth() && bd.getDate() === d.getDate();
+    });
+  };
+
   // ── Walk-in / Main di Tempat (dari appState.history)
   const walkin = [];
   (appState.history || []).forEach(tx => {
     const d = new Date(tx.date || tx.endTime || tx.startTime);
     if (!d || d.getFullYear() !== year || d.getMonth() !== month0) return;
+    const pm = tx.paymentMethod || (isOnlineCustomer(tx.customerName, d) ? 'transfer' : 'cash');
     walkin.push({
       date: d,
       station: tx.stationName || tx.station || '—',
@@ -6032,7 +6044,7 @@ function getLaporanData(year, month0) {
       rentalFee: Number(tx.rentalFee || tx.rentalTotal || 0),
       fnbFee: Number(tx.fnbFee || tx.fnbTotal || 0),
       total: Number(tx.totalAmount || tx.grandTotal || 0),
-      paymentMethod: String(tx.paymentMethod || 'cash').toLowerCase()
+      paymentMethod: String(pm).toLowerCase()
     });
   });
 
@@ -6044,6 +6056,7 @@ function getLaporanData(year, month0) {
     const d = new Date(r.startDate || r.createdAt || r.returnDate || r.returnedAt);
     if (!d || d.getFullYear() !== year || d.getMonth() !== month0) return;
     if (r.status === 'active' && (r.paymentStatus || '').toLowerCase() === 'belum bayar') return;
+    const pm = r.paymentMethod || ((r.fromOnlineBooking || String(r.bookingCode || '').startsWith('BK-') || isOnlineCustomer(r.customerName, d)) ? 'transfer' : 'cash');
     harian.push({
       date: d,
       station: r.unitName || r.unit || '—',
@@ -6052,7 +6065,7 @@ function getLaporanData(year, month0) {
       rentalFee: Number(r.rentalFee || 0),
       fnbFee: 0,
       total: Number(r.rentalFee || 0),
-      paymentMethod: String(r.paymentMethod || (r.fromOnlineBooking ? 'transfer' : 'cash')).toLowerCase()
+      paymentMethod: String(pm).toLowerCase()
     });
   });
 
