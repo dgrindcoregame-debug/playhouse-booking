@@ -2453,16 +2453,18 @@ async function openMobileConnectModal() {
  * Daily rental yang masih aktif tidak ditampilkan di sini.
  */
 function getMergedHistory() {
-  const regularHistory = appState.history || [];
+  const regularHistory = (appState.history || []).map(r => ({ ...r, _isDailyRent: false }));
   // Ambil sewa harian yang sudah selesai (returned)
   const dailyHistory = (appState.dailyRentalHistory || []).map(r => ({
     ...r,
+    _isDailyRent: true,
     type: 'daily_rent',
     // Normalize fields agar kompatibel dengan kolom tabel regular
     date: r.returnDate || r.startDate,
     stationName: `${r.console} - ${r.unitName || 'Harian'}`,
     durationMinutes: (r.durationDays || 1) * 24 * 60, // convert hari ke menit
     fnbFee: 0,
+    paymentMethod: r.paymentMethod || 'cash',
     totalAmount: (r.rentalFee || 0) + (r.fineAmount || 0)
   }));
   // Merge dan sort by date descending
@@ -2535,7 +2537,7 @@ function renderHistoryTable() {
       <td>${formatRp(item.rentalFee)}</td>
       <td>${fnbLabel}</td>
       <td><strong style="color:#38bdf8;">${formatRp(item.totalAmount)}</strong>
-        <button class="btn btn-sm" style="margin-left:6px;padding:2px 7px;font-size:0.72rem;background:${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? 'rgba(167,139,250,0.2)' : 'rgba(56,189,248,0.15)'};color:${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? '#a78bfa' : '#38bdf8'};border:1px solid currentColor;border-radius:6px;cursor:pointer;" onclick="toggleHistoryPaymentMethod('${item.id}', ${item._isDailyRent ? 'true' : 'false'})" title="Klik untuk ubah Tunai / Transfer">${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? '🏦 Transfer' : '💵 Tunai'}</button>
+        <button class="btn btn-sm" style="margin-left:6px;padding:2px 7px;font-size:0.72rem;background:${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? 'rgba(167,139,250,0.2)' : 'rgba(56,189,248,0.15)'};color:${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? '#a78bfa' : '#38bdf8'};border:1px solid currentColor;border-radius:6px;cursor:pointer;" onclick="toggleHistoryPaymentMethod('${item.id}', ${isDailyRent})" title="Klik untuk ubah Tunai / Transfer">${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? '🏦 Transfer' : '💵 Tunai'}</button>
       </td>
       <td>${actionBtns}</td>
     </tr>`;
@@ -2550,8 +2552,8 @@ function toggleHistoryPaymentMethod(txId, isDailyRent) {
   item.paymentMethod = cur === 'transfer' ? 'cash' : 'transfer';
   saveState();
   renderHistoryTable();
-  if (typeof renderMonthlyFinancialReport === 'function') renderMonthlyFinancialReport();
-  showToast(`Metode bayar ${txId} diubah ke ${item.paymentMethod === 'transfer' ? 'Transfer' : 'Tunai'}`, 'success');
+  renderMonthlyFinancialReport();
+  showToast(`Metode bayar ${txId} → ${item.paymentMethod === 'transfer' ? '🏦 Transfer' : '💵 Tunai'}`, 'success');
 }
 
 function toggleSelectAllHistory(masterEl) {
