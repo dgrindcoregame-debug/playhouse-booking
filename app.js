@@ -5491,6 +5491,9 @@ function checkInBooking(id) {
       st.isPaused = false;
       st.tvTurnedOff = false;
       st.paymentMethod = b.paymentMethod || (b.fromOnlineBooking ? 'transfer' : 'cash');
+      // Kunci harga paket dari booking online agar checkout tidak hitung ulang per jam
+      st.lockedRentalFee = b.totalPrice || b.total_price || null;
+      st.packageName = b.duration_label || b.packageName || null;
       renderStations();
       showToast(`Check-in berhasil! ${st.name} langsung dimulai untuk ${b.customerName}.`, 'success');
     } else {
