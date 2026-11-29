@@ -1,5 +1,5 @@
 // =====================================================
-// booking.js — PlayHouseStation Online Booking (v20261128b)
+// booking.js — PlayHouseStation Online Booking (v20261129g)
 // =====================================================
 
 const WA_ADMIN_NUMBER = '6282156405960';
@@ -15,9 +15,9 @@ const UNITS = [
 // Paket harga per tipe sewa
 const PACKAGES = {
   inplace: {
-    'PS4 Pro':          [{ label:'1 Jam', hours:1,  price:9000  },{ label:'3 Jam (Hemat)', hours:3,  price:25000 },{ label:'5 Jam (Hemat)', hours:5,  price:40000 }],
-    'PS5 Slim Digital': [{ label:'1 Jam', hours:1,  price:13000 },{ label:'3 Jam (Hemat)', hours:3,  price:37000 },{ label:'5 Jam (Hemat)', hours:5,  price:60000 }],
-    'PS5 Slim Disc':    [{ label:'1 Jam', hours:1,  price:13000 },{ label:'3 Jam (Hemat)', hours:3,  price:37000 },{ label:'5 Jam (Hemat)', hours:5,  price:60000 }],
+    'PS4 Pro':          [{ label:'3 Jam (Hemat Rp 2.000)', hours:3,  price:25000 },{ label:'5 Jam (Hemat Rp 5.000)', hours:5,  price:40000 }],
+    'PS5 Slim Digital': [{ label:'3 Jam (Hemat Rp 2.000)', hours:3,  price:37000 },{ label:'5 Jam (Hemat Rp 5.000)', hours:5,  price:60000 }],
+    'PS5 Slim Disc':    [{ label:'3 Jam (Hemat Rp 2.000)', hours:3,  price:37000 },{ label:'5 Jam (Hemat Rp 5.000)', hours:5,  price:60000 }],
   },
   takehome: {
     'PS4 Pro':          [
@@ -62,6 +62,7 @@ let st = {
   bookingType : 'inplace',   // 'inplace' | 'takehome'
   consoleType : 'PS4 Pro',
   packageIdx  : 0,
+  extendHours : 0,
   selectedSlot: '',           // "HH:MM"
   jaminan2    : 'SIM',        // 'SIM' | 'STNK' | 'BPKB'
   metode      : 'CASH',
@@ -199,16 +200,70 @@ function selectConsole(c) {
   onDateOrPackageChange();
 }
 
-// ─── 3. Paket ────────────────────────────────────────
+// ─── 3. Paket & Extend ───────────────────────────────
+function getSelectedPkgInfo() {
+  const pkg = getSelectedPkgInfo();
+  if (!pkg) return { baseLabel: '', label: '', hours: 0, price: 0, extendHours: 0, extendPrice: 0 };
+  const extHours = st.bookingType === 'inplace' ? (st.extendHours || 0) : 0;
+  const unitRate = UNITS.find(u => u.id === st.consoleType)?.rate || 0;
+  const extPrice = extHours * unitRate;
+  const totalHours = pkg.hours + extHours;
+  const totalPrice = pkg.price + extPrice;
+  const label = extHours > 0 ? `${pkg.label} + Extend ${extHours} Jam` : pkg.label;
+  return {
+    baseLabel: pkg.label,
+    label,
+    hours: totalHours,
+    price: totalPrice,
+    extendHours: extHours,
+    extendPrice: extPrice
+  };
+}
+
 function renderPackages() {
   const list = PACKAGES[st.bookingType][st.consoleType];
   const grid = document.getElementById('packageGrid');
-  grid.innerHTML = list.map((p, i) => `
+  let html = list.map((p, i) => `
     <div class="bk-opt ${i === st.packageIdx ? 'active' : ''}" onclick="selectPackage(${i})">
       <div class="bk-opt-title">${p.label}</div>
       <div class="bk-opt-price">${formatRp(p.price)}</div>
     </div>
   `).join('');
+
+  if (st.bookingType === 'inplace') {
+    const unitRate = UNITS.find(u => u.id === st.consoleType)?.rate || 0;
+    const extendOpts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    html += `
+      <div style="grid-column:1/-1;margin-top:0.65rem;">
+        <div style="font-size:0.78rem;color:#94a3b8;margin-bottom:0.4rem;">
+          ⏱️ Tambah Extend (Opsional — ${formatRp(unitRate)}/jam, geser ke samping):
+        </div>
+        <div style="display:flex;gap:0.5rem;overflow-x:auto;padding-bottom:0.45rem;-webkit-overflow-scrolling:touch;">
+          ${extendOpts.map(h => {
+            const isAct = (st.extendHours || 0) === h;
+            const sub = h === 0 ? 'Tanpa Extend' : `+${formatRp(h * unitRate)}`;
+            const ttl = h === 0 ? '0 Jam' : `+${h} Jam`;
+            return `
+              <div class="bk-opt ${isAct ? 'active' : ''}" onclick="selectExtend(${h})" style="flex:0 0 auto;min-width:105px;padding:0.55rem 0.7rem;">
+                <div class="bk-opt-title" style="font-size:0.82rem;">${ttl}</div>
+                <div class="bk-opt-price" style="font-size:0.72rem;">${sub}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  grid.innerHTML = html;
+}
+
+function selectExtend(h) {
+  st.extendHours = h;
+  st.selectedSlot = '';
+  renderPackages();
+  updateNominalAuto();
+  onDateOrPackageChange();
 }
 
 function selectPackage(i) {
@@ -302,7 +357,7 @@ async function loadBusySlots(dateStr) {
 }
 
 function renderSlotGrid(dateStr) {
-  const pkg       = PACKAGES[st.bookingType][st.consoleType][st.packageIdx];
+  const pkg       = getSelectedPkgInfo();
   const slots     = st.bookingType === 'inplace' ? INPLACE_SLOTS : TAKEHOME_SLOTS;
   const stock     = UNITS.find(u => u.id === st.consoleType)?.stock || 1;
   const now       = Date.now();
@@ -355,7 +410,7 @@ function selectSlot(timeStr, dateStr) {
   st.selectedSlot = timeStr;
   st.isAvailable  = true;
 
-  const pkg      = PACKAGES[st.bookingType][st.consoleType][st.packageIdx];
+  const pkg      = getSelectedPkgInfo();
   const slotStart = slotToMs(dateStr, timeStr);
   const slotEnd   = slotStart + pkg.hours * 3600000;
 
@@ -383,7 +438,7 @@ function selectMetode(m) {
 function updateNominalAuto() {
   const nomInput = document.getElementById('bkNominal');
   if (!nomInput) return;
-  const pkg = PACKAGES[st.bookingType]?.[st.consoleType]?.[st.packageIdx];
+  const pkg = getSelectedPkgInfo();
   if (!pkg) return;
   if (st.statusBayar === 'DP') {
     const dpTarget = st.consoleType.includes('PS4') ? 50000 : 100000;
@@ -411,7 +466,7 @@ function updateSummary() {
   const box = document.getElementById('bkSummaryBox');
   if (!box) return;
 
-  const pkg  = PACKAGES[st.bookingType][st.consoleType][st.packageIdx];
+  const pkg  = getSelectedPkgInfo();
   const dateVal = document.getElementById('bkDate')?.value || '';
   const name = document.getElementById('bkName')?.value?.trim() || '';
 
@@ -467,7 +522,7 @@ async function submitOnlineBooking() {
   if (st.statusBayar !== 'BELUM BAYAR' && !nominal) { bkToast('⚠️ Mohon isi nominal pembayaran.'); return; }
   if (!st.isAvailable) { bkToast('⚠️ Slot tidak tersedia, silakan pilih ulang.'); return; }
 
-  const pkg       = PACKAGES[st.bookingType][st.consoleType][st.packageIdx];
+  const pkg       = getSelectedPkgInfo();
   const slotStart = slotToMs(dateVal, st.selectedSlot);
   const slotEnd   = slotStart + pkg.hours * 3600000;
   const now       = Date.now();
