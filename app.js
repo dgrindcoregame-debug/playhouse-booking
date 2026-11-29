@@ -5891,7 +5891,12 @@ async function checkUpcomingOnlineBookings() {
 
   if (data && data.length > 0) {
     data.forEach(b => {
-      if (b.status === 'Pending' && b.expires_at < now) return;
+      if (b.status === 'Pending' && new Date(b.expires_at).getTime() < now) return;
+      const alreadyDone = (appState.bookings || []).some(lb =>
+        (lb.onlineBookingId === b.id || lb.id === b.id || (String(lb.customerName || '').toLowerCase() === String(b.customer_name || '').toLowerCase() && Math.abs((lb.startTime || 0) - (b.start_time || 0)) < 60000)) &&
+        (lb.status === 'checked_in' || lb.status === 'completed' || lb.status === 'cancelled')
+      );
+      if (alreadyDone) return;
       const jam = new Date(b.start_time).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
       showToast(`📅 Booking Online Mendekat: ${b.customer_name} (${b.console_type}) jam ${jam} [${b.status}]`, 'warning');
     });
