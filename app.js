@@ -5481,8 +5481,9 @@ async function checkInBooking(id) {
   }
   b.status = 'checked_in';
 
-  if (typeof supabaseClient !== 'undefined' && supabaseClient && (b.fromOnlineBooking || String(b.id || '').startsWith('BK-'))) {
-    supabaseClient.from('online_bookings').update({ status: 'CheckedIn' }).eq('id', b.onlineBookingId || b.id).then(() => {
+  if (typeof supabaseClient !== 'undefined' && supabaseClient && (b.fromOnlineBooking || b.fromOnline || b.onlineId || String(b.id || '').startsWith('BK-') || String(b.id || '').startsWith('ONL-'))) {
+    const sbId = b.onlineBookingId || b.onlineId || String(b.id || '').replace(/^ONL-/, '');
+    supabaseClient.from('online_bookings').update({ status: 'CheckedIn' }).eq('id', sbId).then(() => {
       if (typeof loadOnlineBookings === 'function') loadOnlineBookings();
     });
   }
@@ -5936,7 +5937,7 @@ async function checkUpcomingOnlineBookings() {
     data.forEach(b => {
       if (b.status === 'Pending' && new Date(b.expires_at).getTime() < now) return;
       const alreadyDone = (appState.bookings || []).some(lb =>
-        (lb.onlineBookingId === b.id || lb.id === b.id || (String(lb.customerName || '').toLowerCase() === String(b.customer_name || '').toLowerCase() && Math.abs((lb.startTime || 0) - (b.start_time || 0)) < 60000)) &&
+        (lb.onlineBookingId === b.id || lb.onlineId === b.id || lb.id === b.id || lb.id === 'ONL-' + b.id || (String(lb.customerName || '').trim().toLowerCase() === String(b.customer_name || '').trim().toLowerCase() && Math.abs((lb.startTime || 0) - (b.start_time || 0)) < 60000)) &&
         (lb.status === 'checked_in' || lb.status === 'completed' || lb.status === 'cancelled')
       );
       if (alreadyDone) return;
