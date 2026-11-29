@@ -5442,9 +5442,21 @@ function renderBookingsTable() {
   `; }).join('');
 }
 
-function checkInBooking(id) {
+async function checkInBooking(id) {
   const b = (appState.bookings || []).find(item => item.id === id);
   if (!b) return;
+
+  // Jika booking online tapi totalPrice belum tersimpan lokal, ambil dari Supabase dulu
+  if (b.type === 'inplace' && !b.totalPrice && !b.total_price && b.onlineId && typeof supabaseClient !== 'undefined' && supabaseClient) {
+    const { data: row } = await supabaseClient.from('online_bookings').select('total_price, duration_label, package_name, payment_method').eq('id', b.onlineId).single();
+    if (row) {
+      b.totalPrice   = row.total_price || 0;
+      b.total_price  = row.total_price || 0;
+      b.duration_label = row.duration_label || row.package_name || null;
+      b.packageName  = row.package_name || row.duration_label || null;
+      b.paymentMethod = b.paymentMethod || row.payment_method || 'transfer';
+    }
+  }
   b.status = 'checked_in';
 
   if (typeof supabaseClient !== 'undefined' && supabaseClient && (b.fromOnlineBooking || String(b.id || '').startsWith('BK-'))) {
@@ -5848,6 +5860,12 @@ async function confirmAndImportBooking(id) {
       guarantee_2 : row.guarantee_2 || '',
       fromOnline  : true,
       onlineId    : id,
+      totalPrice  : row.total_price || row.total || 0,
+      total_price : row.total_price || row.total || 0,
+      duration_label: row.duration_label || row.package_name || null,
+      packageName : row.package_name || row.duration_label || null,
+      paymentMethod: row.payment_method || 'transfer',
+      fromOnlineBooking: true,
     });
     syncToServer();
     renderBookingAvailability();
@@ -5861,12 +5879,12 @@ async function confirmAndImportBooking(id) {
 async function checkInOnlineBooking(id) {
   const local = (appState.bookings || []).find(b => b.onlineId === id);
   if (local) {
-    checkInBooking(local.id);
+    await checkInBooking(local.id);
     return;
   }
   await confirmAndImportBooking(id);
   const local2 = (appState.bookings || []).find(b => b.onlineId === id);
-  if (local2) checkInBooking(local2.id);
+  if (local2) await checkInBooking(local2.id);
 }
 
 async function cancelOnlineBookingFromTab(id) {
