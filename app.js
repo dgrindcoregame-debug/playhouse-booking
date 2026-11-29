@@ -1335,7 +1335,20 @@ function renderStations() {
   }
 
   if (filtered.length === 0) {
-    container.innerHTML = `
+    const isPS5 = String(item.console || '').toUpperCase().includes('PS5');
+  const extRate = item.extendRate || (isPS5 ? 13000 : 9000);
+  let extHours = Number(item.extendHours || 0);
+  let extFee = Number(item.extendFee || 0);
+  if (!extHours && item.notes) {
+    const m = String(item.notes).match(/Overtime\s*\+(\d+)\s*jam/i);
+    if (m) {
+      extHours = parseInt(m[1], 10) || 0;
+      extFee = extHours * extRate;
+    }
+  }
+  const baseFee = Math.max(0, Number(item.rentalFee || 0) - extFee);
+
+  container.innerHTML = `
       <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; background: var(--bg-card); border-radius: 12px; border: 1px dashed var(--border-color);">
         <p style="font-size: 1.1rem; color: var(--text-muted); margin-bottom: 0.5rem;">Tidak ada meja yang sesuai kriteria.</p>
         <button class="btn btn-outline btn-sm" onclick="resetFilters()">Reset Filter</button>
@@ -2352,6 +2365,19 @@ function showReceiptModal(tx) {
       `).join('')}
     `;
   }
+
+  const isPS5 = String(item.console || '').toUpperCase().includes('PS5');
+  const extRate = item.extendRate || (isPS5 ? 13000 : 9000);
+  let extHours = Number(item.extendHours || 0);
+  let extFee = Number(item.extendFee || 0);
+  if (!extHours && item.notes) {
+    const m = String(item.notes).match(/Overtime\s*\+(\d+)\s*jam/i);
+    if (m) {
+      extHours = parseInt(m[1], 10) || 0;
+      extFee = extHours * extRate;
+    }
+  }
+  const baseFee = Math.max(0, Number(item.rentalFee || 0) - extFee);
 
   container.innerHTML = `
     <div class="receipt-box" id="print-area">
@@ -3578,6 +3604,9 @@ function openEditDailyRentModal(id) {
   if (document.getElementById('dailyGuaranteeNumber1')) document.getElementById('dailyGuaranteeNumber1').value = item.guaranteeNumber1 || item.guaranteeNumber || '';
   if (document.getElementById('dailyGuaranteeType2')) document.getElementById('dailyGuaranteeType2').value = item.guaranteeType2 || 'SIM A / C Aktif';
   if (document.getElementById('dailyGuaranteeNumber2')) document.getElementById('dailyGuaranteeNumber2').value = item.guaranteeNumber2 || '';
+  selectDailyConsole(item.console || 'PS4');
+  selectedDailyDays = item.durationDays || 1;
+
   document.getElementById('dailyPaymentStatus').value = item.paymentStatus || 'Lunas';
   const dpmEdit = document.getElementById('dailyPaymentMethod');
   if (dpmEdit) dpmEdit.value = item.paymentMethod || 'cash';
@@ -3601,9 +3630,6 @@ function openEditDailyRentModal(id) {
   document.getElementById('itemPower').checked = eq.power !== false;
   document.getElementById('itemCharge').checked = eq.charge !== false;
   document.getElementById('itemBag').checked = eq.bag !== false;
-
-  selectDailyConsole(item.console || 'PS4');
-  selectedDailyDays = item.durationDays || 1;
 
   openModal('modalDailyRentForm');
 }
@@ -4155,6 +4181,9 @@ function extendDailyRentalHours(id) {
   }
 
   const extraFee = extraHours * hourlyRate;
+  item.extendHours = (Number(item.extendHours) || 0) + extraHours;
+  item.extendFee = (Number(item.extendFee) || 0) + extraFee;
+  item.extendRate = hourlyRate;
   item.rentalFee = (Number(item.rentalFee) || 0) + extraFee;
   item.dueDate = new Date(new Date(item.dueDate).getTime() + extraHours * 3600000).toISOString();
   const otNote = `Overtime +${extraHours} jam (${formatRp(extraFee)})`;
@@ -4337,6 +4366,19 @@ function showDailyRentalReceipt(id, isHistory = false) {
     ? `<div style="display:flex;justify-content:space-between;"><span>Jaminan 2:</span> <strong>${item.guaranteeType2} (${item.guaranteeNumber2 || '-'})</strong></div>`
     : '';
 
+  const isPS5 = String(item.console || '').toUpperCase().includes('PS5');
+  const extRate = item.extendRate || (isPS5 ? 13000 : 9000);
+  let extHours = Number(item.extendHours || 0);
+  let extFee = Number(item.extendFee || 0);
+  if (!extHours && item.notes) {
+    const m = String(item.notes).match(/Overtime\s*\+(\d+)\s*jam/i);
+    if (m) {
+      extHours = parseInt(m[1], 10) || 0;
+      extFee = extHours * extRate;
+    }
+  }
+  const baseFee = Math.max(0, Number(item.rentalFee || 0) - extFee);
+
   container.innerHTML = `
     <div class="receipt-box" id="print-area" style="font-family: monospace; font-size: 0.85rem; line-height: 1.4;">
       <div class="receipt-header" style="text-align: center; border-bottom: 1px dashed #000; padding-bottom: 0.5rem; margin-bottom: 0.5rem;">
@@ -4380,7 +4422,7 @@ function showDailyRentalReceipt(id, isHistory = false) {
         <span>Tipe Konsol:</span> <strong>${item.console} (${item.unitName})</strong>
       </div>
       <div style="display: flex; justify-content: space-between;">
-        <span>Durasi Paket:</span> <strong>${item.durationDays} Hari</strong>
+        <span>Durasi Paket:</span> <strong>${item.durationDays} Hari${extHours > 0 ? ` + Extend ${extHours} Jam` : ''}</strong>
       </div>
       <div style="margin-top: 0.25rem; font-size: 0.78rem;">
         Kelengkapan: ${eqList.join(', ')}
@@ -4388,6 +4430,16 @@ function showDailyRentalReceipt(id, isHistory = false) {
 
       <div style="border-top: 1px dashed #000; margin: 0.4rem 0;"></div>
 
+      ${extHours > 0 ? `
+        <div style="display: flex; justify-content: space-between; font-size: 0.82rem;">
+          <span>Sewa ${item.durationDays} Hari:</span>
+          <span>${formatRp(baseFee)}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 0.82rem;">
+          <span>Extend ${extHours} Jam (x ${formatRp(extRate)}):</span>
+          <span>${formatRp(extFee)}</span>
+        </div>
+      ` : ''}
       <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 0.95rem;">
         <span>Total Biaya Sewa:</span>
         <span>${formatRp(item.rentalFee)}</span>
@@ -5568,7 +5620,20 @@ async function loadOnlineBookingsIntoTab() {
     .order('start_time', { ascending: true });
 
   if (error) {
-    container.innerHTML = `<p style="color:#f87171;font-size:0.82rem;">❌ Gagal: ${error.message}</p>`;
+    const isPS5 = String(item.console || '').toUpperCase().includes('PS5');
+  const extRate = item.extendRate || (isPS5 ? 13000 : 9000);
+  let extHours = Number(item.extendHours || 0);
+  let extFee = Number(item.extendFee || 0);
+  if (!extHours && item.notes) {
+    const m = String(item.notes).match(/Overtime\s*\+(\d+)\s*jam/i);
+    if (m) {
+      extHours = parseInt(m[1], 10) || 0;
+      extFee = extHours * extRate;
+    }
+  }
+  const baseFee = Math.max(0, Number(item.rentalFee || 0) - extFee);
+
+  container.innerHTML = `<p style="color:#f87171;font-size:0.82rem;">❌ Gagal: ${error.message}</p>`;
     return;
   }
 
@@ -5646,6 +5711,19 @@ async function loadOnlineBookingsIntoTab() {
         </td>
       </tr>`;
   }).join('');
+
+  const isPS5 = String(item.console || '').toUpperCase().includes('PS5');
+  const extRate = item.extendRate || (isPS5 ? 13000 : 9000);
+  let extHours = Number(item.extendHours || 0);
+  let extFee = Number(item.extendFee || 0);
+  if (!extHours && item.notes) {
+    const m = String(item.notes).match(/Overtime\s*\+(\d+)\s*jam/i);
+    if (m) {
+      extHours = parseInt(m[1], 10) || 0;
+      extFee = extHours * extRate;
+    }
+  }
+  const baseFee = Math.max(0, Number(item.rentalFee || 0) - extFee);
 
   container.innerHTML = `
     <div style="overflow-x:auto;">
@@ -6714,7 +6792,20 @@ function renderLoyaltyModalList() {
     .sort((a, b) => (b.stamps || 0) - (a.stamps || 0));
 
   if (list.length === 0) {
-    container.innerHTML = `<div style="text-align:center; padding:1.5rem; color:var(--text-muted); font-size:0.85rem;">Belum ada data stempel pelanggan.</div>`;
+    const isPS5 = String(item.console || '').toUpperCase().includes('PS5');
+  const extRate = item.extendRate || (isPS5 ? 13000 : 9000);
+  let extHours = Number(item.extendHours || 0);
+  let extFee = Number(item.extendFee || 0);
+  if (!extHours && item.notes) {
+    const m = String(item.notes).match(/Overtime\s*\+(\d+)\s*jam/i);
+    if (m) {
+      extHours = parseInt(m[1], 10) || 0;
+      extFee = extHours * extRate;
+    }
+  }
+  const baseFee = Math.max(0, Number(item.rentalFee || 0) - extFee);
+
+  container.innerHTML = `<div style="text-align:center; padding:1.5rem; color:var(--text-muted); font-size:0.85rem;">Belum ada data stempel pelanggan.</div>`;
     return;
   }
 
