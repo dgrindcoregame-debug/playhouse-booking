@@ -323,37 +323,40 @@ async function loadBusySlots(dateStr) {
 
   const appData = (storeRow && storeRow.data) ? storeRow.data : { stations: [], dailyRentals: [] };
   const busy = [];
-  // Jeda 10 menit jika pelanggan berikutnya Main di Tempat, jeda 1 jam jika Sewa Bawa Pulang
-  const GAP_MS = st.bookingType === 'inplace' ? (10 * 60 * 1000) : (60 * 60 * 1000);
+  // Jeda berdasarkan sesi SEBELUMNYA: Main di Tempat = 10 menit, Sewa Bawa Pulang = 1 jam
+  const GAP_INPLACE_MS  = 10 * 60 * 1000;
+  const GAP_TAKEHOME_MS = 60 * 60 * 1000;
 
   // Walk-in aktif di station (termasuk jika lewat waktu tapi belum diselesaikan kasir)
   (appData.stations || []).forEach(s => {
     if (s.status === 'available') return;
     const sStart = s.startTime || now;
     const sEnd = s.mode === 'open' ? (now + 3 * 3600000) : Math.max(s.endTime || now, now);
-    if (mapStationConsole(s) === st.consoleType) busy.push({ start: sStart, end: sEnd + GAP_MS, src: 'walkin' });
+    if (mapStationConsole(s) === st.consoleType) busy.push({ start: sStart, end: sEnd + GAP_INPLACE_MS, src: 'walkin' });
   });
 
-  // Sewa harian aktif (mundur otomatis jika lewat jadwal tapi belum dikembalikan di kasir)
+  // Sewa harian aktif (mundur otomatis jika lewat jadwal tapi belum dikembalikan di kasir) -> jeda 1 jam
   (appData.dailyRentals || []).forEach(r => {
     if (r.status !== 'active') return;
     if (mapDailyConsole(r) !== st.consoleType) return;
     const rEnd = Math.max(new Date(r.dueDate).getTime(), now);
-    busy.push({ start: new Date(r.startDate).getTime(), end: rEnd + GAP_MS, src: 'daily' });
+    busy.push({ start: new Date(r.startDate).getTime(), end: rEnd + GAP_TAKEHOME_MS, src: 'daily' });
   });
 
   // Booking terjadwal/fix di kasir (appData.bookings)
   (appData.bookings || []).forEach(b => {
     if (b.status !== 'confirmed' && b.status !== 'checked_in') return;
     if (mapBookingConsole(b) !== st.consoleType) return;
-    busy.push({ start: Number(b.startTime), end: Number(b.endTime) + GAP_MS, src: 'kasir_booking' });
+    const gap = b.type === 'takehome' ? GAP_TAKEHOME_MS : GAP_INPLACE_MS;
+    busy.push({ start: Number(b.startTime), end: Number(b.endTime) + gap, src: 'kasir_booking' });
   });
 
   // Booking online (Pending aktif / Confirmed)
   (onlineRows || []).forEach(b => {
     if (b.status === 'Pending' && new Date(b.expires_at).getTime() < now) return;
     if (b.console_type !== st.consoleType) return;
-    busy.push({ start: b.start_time, end: b.end_time + GAP_MS, src: 'online' });
+    const gap = b.booking_type === 'takehome' ? GAP_TAKEHOME_MS : GAP_INPLACE_MS;
+    busy.push({ start: b.start_time, end: b.end_time + gap, src: 'online' });
   });
 
   st.busySlots = busy;
