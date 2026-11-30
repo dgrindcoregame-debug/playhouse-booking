@@ -5717,20 +5717,7 @@ async function loadOnlineBookingsIntoTab() {
     .order('start_time', { ascending: true });
 
   if (error) {
-    const isPS5 = String(item.console || '').toUpperCase().includes('PS5');
-  const extRate = item.extendRate || (isPS5 ? 13000 : 9000);
-  let extHours = Number(item.extendHours || 0);
-  let extFee = Number(item.extendFee || 0);
-  if (!extHours && item.notes) {
-    const m = String(item.notes).match(/Overtime\s*\+(\d+)\s*jam/i);
-    if (m) {
-      extHours = parseInt(m[1], 10) || 0;
-      extFee = extHours * extRate;
-    }
-  }
-  const baseFee = Math.max(0, Number(item.rentalFee || 0) - extFee);
-
-  container.innerHTML = `<p style="color:#f87171;font-size:0.82rem;">❌ Gagal: ${error.message}</p>`;
+    container.innerHTML = `<p style="color:#f87171;font-size:0.82rem;">❌ Gagal: ${error.message}</p>`;
     return;
   }
 
