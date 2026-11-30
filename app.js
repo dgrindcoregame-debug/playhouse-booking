@@ -1051,7 +1051,8 @@ async function syncToServer() {
     dailyRentalHistory: appState.dailyRentalHistory || [],
     bookings: appState.bookings || [],
     expenses: appState.expenses || [],
-    loyalty: appState.loyalty || []
+    loyalty: appState.loyalty || [],
+    blackout: appState.blackout || null
   };
   const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.hostname.startsWith('192.168.') || window.location.protocol === 'file:';
   if (!isLocal && typeof supabaseClient !== 'undefined' && supabaseClient) {
@@ -2177,6 +2178,36 @@ function confirmTransfer() {
 // MODAL: CHECKOUT & PAYMENT
 // ------------------------------------------
 let checkoutStationId = null;
+function toggleBlackoutMode() {
+  const isActive = appState.blackout && appState.blackout.active;
+  if (isActive) {
+    appState.blackout = null;
+    showToast('⚡ Mode Mati Lampu: OFF — Semua slot booking terbuka kembali.', 'success');
+  } else {
+    appState.blackout = { active: true, since: Date.now() };
+    showToast('⚡ Mode Mati Lampu: ON — Slot Main di Tempat 2 jam ke depan diblokir.', 'warning');
+  }
+  updateBlackoutButton();
+  syncToServer();
+}
+
+function updateBlackoutButton() {
+  const btn = document.getElementById('btnBlackoutToggle');
+  if (!btn) return;
+  const isActive = appState.blackout && appState.blackout.active;
+  if (isActive) {
+    btn.innerHTML = '⚡ Mati Lampu: ON';
+    btn.style.background = 'rgba(239,68,68,0.25)';
+    btn.style.color = '#f87171';
+    btn.style.borderColor = 'rgba(239,68,68,0.6)';
+  } else {
+    btn.innerHTML = '⚡ Mati Lampu: OFF';
+    btn.style.background = '';
+    btn.style.color = '#fbbf24';
+    btn.style.borderColor = 'rgba(251,191,36,0.5)';
+  }
+}
+
 function saveBlackoutRemaining(stationId) {
   const station = (appState.stations || []).find(s => s.id === stationId);
   if (!station || station.status !== 'active') return;
@@ -6967,6 +6998,7 @@ _Dikirim otomatis dari sistem kasir PlayHouseStation Billing ${new Date().toLoca
 window.addEventListener('DOMContentLoaded', () => {
   initSupabaseAdminAuth();
   initLaporanDropdowns();
+  updateBlackoutButton();
   setInterval(checkUpcomingOnlineBookings, 60000);
   setInterval(autoStartDueInplaceBookings, 20000);
   pollNewOnlineBookings();

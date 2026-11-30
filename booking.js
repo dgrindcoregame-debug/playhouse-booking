@@ -332,6 +332,7 @@ async function loadBusySlots(dateStr) {
   ]);
 
   const appData = (storeRow && storeRow.data) ? storeRow.data : { stations: [], dailyRentals: [] };
+  st.isBlackout = !!(appData.blackout && appData.blackout.active);
   const busy = [];
   // Jeda berdasarkan sesi SEBELUMNYA: Main di Tempat = 10 menit, Sewa Bawa Pulang = 1 jam
   const GAP_INPLACE_MS  = 10 * 60 * 1000;
@@ -380,12 +381,14 @@ function renderSlotGrid(dateStr) {
   const container = document.getElementById('slotContainer');
 
   const closingLimitMs = st.bookingType === 'inplace' ? (slotToMs(dateStr, '00:30') + 86400000) : Infinity;
+  const blackoutLimitMs = (st.bookingType === 'inplace' && st.isBlackout) ? (now + 2 * 3600000) : 0;
 
   const optionsHtml = slots.map(timeStr => {
     const slotStart = slotToMs(dateStr, timeStr);
     const slotEnd   = slotStart + pkg.hours * 3600000;
     const isPast    = slotStart < now;
     const isOverClosing = st.bookingType === 'inplace' && slotEnd > closingLimitMs;
+    const isBlackoutBlocked = st.bookingType === 'inplace' && st.isBlackout && slotStart >= now && slotStart < blackoutLimitMs;
 
     let usedCount = 0;
     st.busySlots.forEach(b => {
@@ -394,15 +397,17 @@ function renderSlotGrid(dateStr) {
 
     const isTaken  = usedCount >= stock;
     const sisa     = Math.max(0, stock - usedCount);
-    const disabled = (isPast || isOverClosing || isTaken) ? 'disabled' : '';
+    const disabled = (isPast || isOverClosing || isBlackoutBlocked || isTaken) ? 'disabled' : '';
     const selected = timeStr === st.selectedSlot ? 'selected' : '';
     const label    = isPast
       ? `${timeStr} — (Sudah lewat)`
-      : isOverClosing
-        ? `${timeStr} — 🔒 Tutup (Lewat 00.30)`
-        : isTaken
-          ? `${timeStr} — ❌ Penuh`
-          : `${timeStr} — ✅ Tersedia (Sisa ${sisa} unit)`;
+      : isBlackoutBlocked
+        ? `${timeStr} — ⚡ Mati Lampu (Tutup Sementara)`
+        : isOverClosing
+          ? `${timeStr} — 🔒 Tutup (Lewat 00.30)`
+          : isTaken
+            ? `${timeStr} — ❌ Penuh`
+            : `${timeStr} — ✅ Tersedia (Sisa ${sisa} unit)`;
 
     return `<option value="${timeStr}" ${disabled} ${selected}>${label}</option>`;
   }).join('');
