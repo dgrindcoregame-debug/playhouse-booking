@@ -6051,18 +6051,22 @@ function _renderObTable(statusFilter) {
     const rowStyle = isExpired ? 'opacity:0.55;' : '';
 
     // Action buttons
+    const stLow = String(b.status || '').toLowerCase();
     let actionBtns = '';
-    if (b.status === 'Pending') {
+    if (stLow === 'pending') {
       actionBtns = `
         <button class="btn btn-sm" style="background:#10b981;color:#fff;padding:0.3rem 0.6rem;font-size:0.75rem;margin-bottom:0.3rem;" onclick="confirmOnlineBooking('${b.id}')">✅ Konfirmasi</button>
         <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:rgba(239,68,68,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="cancelOnlineBooking('${b.id}')">❌ Batalkan</button>`;
-    } else if (b.status === 'Confirmed') {
+    } else if (stLow === 'confirmed' || stLow === 'checkedin') {
       actionBtns = `
         <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:rgba(239,68,68,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;margin-bottom:0.3rem;" onclick="cancelOnlineBooking('${b.id}')">❌ Batalkan</button>
         <button class="btn btn-sm btn-outline" style="color:#94a3b8;border-color:rgba(148,163,184,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="deleteOnlineBooking('${b.id}')">🗑️ Hapus</button>`;
-    } else if (b.status === 'Cancelled') {
+    } else if (stLow === 'cancelled') {
       actionBtns = `
         <button class="btn btn-sm" style="background:#3b82f6;color:#fff;padding:0.3rem 0.6rem;font-size:0.75rem;margin-bottom:0.3rem;" onclick="restoreOnlineBooking('${b.id}')">↩️ Pulihkan</button>
+        <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:rgba(239,68,68,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="deleteOnlineBooking('${b.id}')">🗑️ Hapus</button>`;
+    } else {
+      actionBtns = `
         <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:rgba(239,68,68,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="deleteOnlineBooking('${b.id}')">🗑️ Hapus</button>`;
     }
 

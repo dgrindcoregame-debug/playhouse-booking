@@ -738,9 +738,9 @@ async function loadBookedScheduleBoard() {
     // 1. Dari online_bookings (sinkronkan dengan status lokal kasir)
     (onlineRows || []).forEach(b => {
       const expT = _toMs(b.expires_at);
-      if (b.status === 'Pending' && !isNaN(expT) && expT < now) return;
       const stT = _toMs(b.start_time);
       const enT = _toMs(b.end_time);
+      if (b.status === 'Pending' && ((!isNaN(expT) && expT < now) || (!isNaN(stT) && stT < now - 3600000))) return;
       if (isNaN(stT) || isNaN(enT) || enT < now) return;
 
       // Cek apakah di kasir lokal booking ini sudah selesai/dibatalkan
