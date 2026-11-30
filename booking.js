@@ -7,27 +7,78 @@ const MAX_TV_SLOTS    = 4;   // slot TV Main di Tempat bersamaan
 
 // Unit / konsol yang tersedia
 const UNITS = [
-  { id: 'PS4 Pro',         label: 'PS4 Pro',         emoji: '🎮', stock: 4, rate: 9000  },
+  { id: 'PS4 Pro 1',        label: 'PS4 Pro 1',        emoji: '🎮', stock: 1, rate: 9000  },
+  { id: 'PS4 Pro 2',        label: 'PS4 Pro 2',        emoji: '🎮', stock: 1, rate: 9000  },
+  { id: 'PS4 Pro 3',        label: 'PS4 Pro 3',        emoji: '🎮', stock: 1, rate: 9000  },
+  { id: 'PS4 Pro 4',        label: 'PS4 Pro 4',        emoji: '🎮', stock: 1, rate: 9000  },
   { id: 'PS5 Slim Digital', label: 'PS5 Slim Digital', emoji: '🎮', stock: 1, rate: 13000 },
-  { id: 'PS5 Slim Disc',   label: 'PS5 Slim Disc',   emoji: '💿', stock: 1, rate: 13000 },
+  { id: 'PS5 Slim Disc',    label: 'PS5 Slim Disc',    emoji: '💿', stock: 1, rate: 13000 },
+];
+
+const PS5_GAMES = [
+  'Crash Team Racing (CTR) Nitro-Fueled', 'EA Sports FC 27', 'eFootball',
+  'GTA VI Ultimate Edition', 'It Takes Two', 'Mortal Kombat II Ultimate',
+  'Moving Out 2', 'NBA 2K26', 'Overcooked! 2', 'Roblox', 'Stumble Guys'
+];
+
+const GAMES_BY_UNIT = {
+  'PS4 Pro 1': [
+    'A Way Out', 'EA Sports FC 27', 'F1 24', 'Gang Beasts', 'God of War Ragnarök',
+    'inFAMOUS Second Son', 'It Takes Two', 'LEGO Marvel Super Heroes 2', 'Minecraft',
+    'MotoGP 25', 'Naruto Shippuden: Ultimate Ninja Storm 4', 'PES 2027 (Monster Patch)',
+    'Road Redemption', 'Sonic Team Racing', 'Tekken 7', 'The Last of Us Part II',
+    'UFC 4', 'Uncharted 4'
+  ],
+  'PS4 Pro 2': [
+    'A Way Out', 'Ace Combat 7', 'Crash Team Racing (CTR) Nitro-Fueled', 'EA Sports FC 27',
+    'F1 24', 'Gang Beasts', 'Gran Turismo 7', 'GTA V', 'It Takes Two', 'Minecraft',
+    'Mortal Kombat 11', 'Naruto Shippuden: Ultimate Ninja Storm 4', 'Overcooked! 2',
+    'PES 2027 (Monster Patch)', 'Road Redemption', 'WWE 2K25'
+  ],
+  'PS4 Pro 3': [
+    'A Way Out', 'Crash Team Racing (CTR) Nitro-Fueled', 'EA Sports FC 27', 'F1 24',
+    'Gang Beasts', 'GTA V', 'It Takes Two', 'Minecraft', 'Mortal Kombat 11', 'MotoGP 25',
+    'Naruto Shippuden: Ultimate Ninja Storm 4', 'PES 2027 (Monster Patch)',
+    'Resident Evil 4', 'Road Redemption', 'Spider-Man: Miles Morales', 'WWE 2K25'
+  ],
+  'PS4 Pro 4': [
+    'A Way Out', 'Crash Team Racing (CTR) Nitro-Fueled', 'EA Sports FC 27', 'F1 24',
+    'Gang Beasts', 'GTA V', 'It Takes Two', "Marvel's Spider-Man", 'Moving Out 2',
+    'Naruto Shippuden: Ultimate Ninja Storm 4', 'Overcooked! 2', 'PES 2027 (Monster Patch)',
+    'Red Dead Redemption 2', 'Road Redemption', 'Tekken 7', 'WWE 2K25'
+  ],
+  'PS5 Slim Digital': PS5_GAMES,
+  'PS5 Slim Disc':    PS5_GAMES,
+};
+
+const PS4_INPLACE_PKGS = [
+  { label:'3 Jam (Hemat Rp 2.000)', hours:3, price:25000 },
+  { label:'5 Jam (Hemat Rp 5.000)', hours:5, price:40000 }
+];
+const PS4_TAKEHOME_PKGS = [
+  { label:'1 Hari (24 Jam)', hours:24, price:100000 },
+  { label:'2 Hari', hours:48, price:195000 },
+  { label:'3 Hari', hours:72, price:270000 },
+  { label:'4 Hari', hours:96, price:360000 },
+  { label:'5 Hari', hours:120, price:450000 },
+  { label:'6 Hari + Bonus 1 Hari (7 Hari)', hours:168, price:600000 }
 ];
 
 // Paket harga per tipe sewa
 const PACKAGES = {
   inplace: {
-    'PS4 Pro':          [{ label:'3 Jam (Hemat Rp 2.000)', hours:3,  price:25000 },{ label:'5 Jam (Hemat Rp 5.000)', hours:5,  price:40000 }],
+    'PS4 Pro 1':        PS4_INPLACE_PKGS,
+    'PS4 Pro 2':        PS4_INPLACE_PKGS,
+    'PS4 Pro 3':        PS4_INPLACE_PKGS,
+    'PS4 Pro 4':        PS4_INPLACE_PKGS,
     'PS5 Slim Digital': [{ label:'3 Jam (Hemat Rp 2.000)', hours:3,  price:37000 },{ label:'5 Jam (Hemat Rp 5.000)', hours:5,  price:60000 }],
     'PS5 Slim Disc':    [{ label:'3 Jam (Hemat Rp 2.000)', hours:3,  price:37000 },{ label:'5 Jam (Hemat Rp 5.000)', hours:5,  price:60000 }],
   },
   takehome: {
-    'PS4 Pro':          [
-      { label:'1 Hari (24 Jam)', hours:24,  price:100000 },
-      { label:'2 Hari', hours:48,  price:195000 },
-      { label:'3 Hari', hours:72,  price:270000 },
-      { label:'4 Hari', hours:96,  price:360000 },
-      { label:'5 Hari', hours:120, price:450000 },
-      { label:'6 Hari + Bonus 1 Hari (7 Hari)', hours:168, price:600000 }
-    ],
+    'PS4 Pro 1':        PS4_TAKEHOME_PKGS,
+    'PS4 Pro 2':        PS4_TAKEHOME_PKGS,
+    'PS4 Pro 3':        PS4_TAKEHOME_PKGS,
+    'PS4 Pro 4':        PS4_TAKEHOME_PKGS,
     'PS5 Slim Digital': [
       { label:'1 Hari (24 Jam)', hours:24,  price:200000 },
       { label:'2 Hari', hours:48,  price:390000 },
@@ -60,7 +111,7 @@ for (let h = 11; h <= 23; h++) {
 // ─── State ───────────────────────────────────────────
 let st = {
   bookingType : 'inplace',   // 'inplace' | 'takehome'
-  consoleType : 'PS4 Pro',
+  consoleType : 'PS4 Pro 1',
   packageIdx  : 0,
   extendHours : 0,
   selectedSlot: '',           // "HH:MM"
@@ -109,18 +160,27 @@ function mapBookingConsole(b) {
   return 'PS4 Pro';
 }
 
+function _mapPs4UnitNum(rawName) {
+  const n = String(rawName || '').toLowerCase();
+  if (n.includes('1')) return 'PS4 Pro 1';
+  if (n.includes('2')) return 'PS4 Pro 2';
+  if (n.includes('3')) return 'PS4 Pro 3';
+  if (n.includes('4')) return 'PS4 Pro 4';
+  return 'PS4 Pro 1';
+}
+
 function mapStationConsole(st) {
   const name = (st.name || '').toLowerCase();
   if (st.id === 'st-1' || (st.console === 'PS5' && name.includes('digital'))) return 'PS5 Slim Digital';
   if (st.id === 'st-ps5-disc' || (st.console === 'PS5' && name.includes('disc'))) return 'PS5 Slim Disc';
-  return 'PS4 Pro';
+  return _mapPs4UnitNum(name);
 }
 function mapDailyConsole(r) {
   const unit = (r.unitName || '').toLowerCase();
   if (r.console === 'PS5' && unit.includes('digital')) return 'PS5 Slim Digital';
   if (r.console === 'PS5' && unit.includes('disc')) return 'PS5 Slim Disc';
   if (r.console === 'PS5') return 'PS5 Slim Digital';
-  return 'PS4 Pro';
+  return _mapPs4UnitNum(unit);
 }
 
 // ─── Step-label renumbering for Bawa Pulang ──────────
@@ -198,6 +258,20 @@ function renderUnitGrid() {
       <div class="bk-opt-price">${st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →'}</div>
     </div>
   `).join('');
+  renderUnitGames();
+}
+
+function renderUnitGames() {
+  const titleEl = document.getElementById('unitGamesTitle');
+  const listEl = document.getElementById('unitGamesList');
+  if (!listEl) return;
+  if (titleEl) titleEl.textContent = st.consoleType;
+  const games = GAMES_BY_UNIT[st.consoleType] || [];
+  if (games.length === 0) {
+    listEl.innerHTML = '<div style="color:#64748b;">Daftar game belum tersedia.</div>';
+    return;
+  }
+  listEl.innerHTML = games.map(g => `<div style="padding:2px 0;">• ${g}</div>`).join('');
 }
 
 function selectConsole(c) {
