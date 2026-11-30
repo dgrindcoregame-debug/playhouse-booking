@@ -636,7 +636,8 @@ function _normalizeUnitName(raw) {
   const s = String(raw || '').toLowerCase();
   if (s.includes('disc') || s.includes('2118')) return 'PS5 Slim Disc';
   if (s.includes('digital') || s.includes('2018') || s.includes('ps5')) return 'PS5 Slim Digital';
-  if (s.includes('ps4')) return 'PS4 Pro';
+  if (s.includes('ps4')) return String(raw).trim() || 'PS4 Pro';
+  if (s.includes('pro')) return 'PS4 ' + String(raw).trim();
   return raw || 'Unit PS';
 }
 
