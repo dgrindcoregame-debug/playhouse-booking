@@ -768,7 +768,41 @@ async function loadBookedScheduleBoard() {
     const activeDaily = (appData.dailyRentals || []).filter(r => r.status === 'active');
     const localBookings = appData.bookings || [];
 
-    // 1. Dari online_bookings (sinkronkan dengan status lokal kasir)
+    // 1. Dari meja aktif (stations) -> PRIORITAS UTAMA (waktu aktual check-in, tambah/kurang waktu)
+    activeStations.forEach(s => {
+      if (!s.startTime) return;
+      const stT = _toMs(s.startTime);
+      const enT = _toMs(s.endTime) || (stT + (s.durationMinutes || 60) * 60000);
+      if (isNaN(stT) || isNaN(enT) || enT < now) return;
+      const unit = _normalizeUnitName(s.name || s.console);
+      items.push({
+        unit,
+        service: 'Main di Tempat' + (s.packageName ? ` (${s.packageName})` : ''),
+        startTime: stT,
+        endTime: enT,
+        status: 'Sedang Main',
+        isActual: true
+      });
+    });
+
+    // 2. Dari sewa harian aktif (dailyRentals) -> PRIORITAS UTAMA (waktu aktual)
+    activeDaily.forEach(r => {
+      if (!r.dueDate) return;
+      const enT = _toMs(r.dueDate);
+      if (isNaN(enT) || enT < now) return;
+      const stT = _toMs(r.startDate) || (enT - (r.durationDays || 1) * 86400000);
+      const unit = _normalizeUnitName(r.unitName || r.console);
+      items.push({
+        unit,
+        service: `Sewa Bawa Pulang (${r.durationDays || 1} Hari)`,
+        startTime: stT,
+        endTime: enT,
+        status: 'Sedang Disewa',
+        isActual: true
+      });
+    });
+
+    // 3. Dari online_bookings (sinkronkan dengan status & data aktual kasir)
     (onlineRows || []).forEach(b => {
       const expT = _toMs(b.expires_at);
       const stT = _toMs(b.start_time);
@@ -782,15 +816,11 @@ async function loadBookedScheduleBoard() {
 
       const unit = _normalizeUnitName(b.console_type);
 
-      // Jika status CheckedIn tapi di kasir sudah tidak aktif (sudah selesai/dikembalikan), lewati
-      if (b.status === 'CheckedIn' && stT < now) {
-        if (b.booking_type === 'takehome') {
-          const stillActiveDaily = activeDaily.some(r => _normalizeUnitName(r.unitName || r.console) === unit);
-          if (!stillActiveDaily) return;
-        } else {
-          const stillActiveStation = activeStations.some(s => _normalizeUnitName(s.name || s.console) === unit);
-          if (!stillActiveStation) return;
-        }
+      // Jika status CheckedIn, utamakan data aktual dari stations/dailyRentals di atas
+      if (b.status === 'CheckedIn') {
+        const hasActual = items.some(it => it.isActual && it.unit === unit);
+        if (hasActual) return;
+        if (stT < now) return;
       }
 
       const svc = (b.booking_type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat') + (b.duration_label ? ` (${b.duration_label})` : '');
@@ -803,45 +833,14 @@ async function loadBookedScheduleBoard() {
       });
     });
 
-    // 2. Dari meja aktif (stations)
-    (appData.stations || []).forEach(s => {
-      if (s.status !== 'active' || !s.startTime) return;
-      const stT = _toMs(s.startTime);
-      const enT = _toMs(s.endTime) || (stT + (s.durationMinutes || 60) * 60000);
-      if (isNaN(stT) || isNaN(enT) || enT < now) return;
-      const unit = _normalizeUnitName(s.name || s.console);
-      items.push({
-        unit,
-        service: 'Main di Tempat' + (s.packageName ? ` (${s.packageName})` : ''),
-        startTime: stT,
-        endTime: enT,
-        status: 'Sedang Main'
-      });
-    });
-
-    // 3. Dari sewa harian aktif (dailyRentals)
-    (appData.dailyRentals || []).forEach(r => {
-      if (r.status !== 'active' || !r.dueDate) return;
-      const enT = _toMs(r.dueDate);
-      if (isNaN(enT) || enT < now) return;
-      const stT = _toMs(r.startDate) || (enT - (r.durationDays || 1) * 86400000);
-      const unit = _normalizeUnitName(r.unitName || r.console);
-      items.push({
-        unit,
-        service: `Sewa Bawa Pulang (${r.durationDays || 1} Hari)`,
-        startTime: stT,
-        endTime: enT,
-        status: 'Sedang Disewa'
-      });
-    });
-
     // 4. Dari bookings lokal (kasir)
-    (appData.bookings || []).forEach(b => {
+    localBookings.forEach(b => {
       if (b.status !== 'confirmed' && b.status !== 'checked_in') return;
       const stT = _toMs(b.startTime);
       const enT = _toMs(b.endTime);
       if (isNaN(stT) || isNaN(enT) || enT < now) return;
       const unit = _normalizeUnitName(b.stationName || b.console);
+      if (b.status === 'checked_in' && items.some(it => it.isActual && it.unit === unit)) return;
       items.push({
         unit,
         service: b.type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat',
@@ -851,17 +850,22 @@ async function loadBookedScheduleBoard() {
       });
     });
 
-    // Deduplikasi item yang unit sama & waktunya overlap (misal dari online_bookings + dailyRentals/stations)
+    // Deduplikasi item yang unit sama & waktunya overlap
     const deduped = [];
     items.sort((a, b) => a.startTime - b.startTime);
     items.forEach(it => {
       const dup = deduped.find(d =>
         d.unit === it.unit &&
-        Math.abs(d.endTime - it.endTime) < 3600000 &&
         d.startTime < it.endTime && d.endTime > it.startTime
       );
       if (!dup) {
         deduped.push(it);
+      } else if (it.isActual && !dup.isActual) {
+        dup.startTime = it.startTime;
+        dup.endTime = it.endTime;
+        dup.status = it.status;
+        dup.service = it.service;
+        dup.isActual = true;
       } else if ((it.status === 'Sedang Main' || it.status === 'Sedang Disewa') && dup.status === 'Terbooking') {
         dup.status = it.status;
       }
