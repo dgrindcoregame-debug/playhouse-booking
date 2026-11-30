@@ -1506,6 +1506,7 @@ function renderStations() {
               <button class="btn btn-danger btn-sm" onclick="openCheckoutModal('${station.id}')" title="Selesai & Bayar">
                 💵 Selesai
               </button>
+              ${station.mode !== 'open' ? `<button class="btn btn-outline btn-sm" style="color:#fbbf24; border-color:rgba(251,191,36,0.4);" onclick="saveBlackoutRemaining('${station.id}')" title="Simpan sisa waktu ke Booking & Jadwal (Mati Lampu)">⚡ Sisa</button>` : ''}
             `)}
           </div>
         </div>
@@ -2176,6 +2177,59 @@ function confirmTransfer() {
 // MODAL: CHECKOUT & PAYMENT
 // ------------------------------------------
 let checkoutStationId = null;
+function saveBlackoutRemaining(stationId) {
+  const station = (appState.stations || []).find(s => s.id === stationId);
+  if (!station || station.status !== 'active') return;
+  const now = Date.now();
+  const remMs = (station.isPaused && station.pausedRemainingMs != null)
+    ? station.pausedRemainingMs
+    : Math.max(0, (station.endTime || 0) - now);
+  const remMinutes = Math.ceil(remMs / 60000);
+  if (remMinutes <= 0) {
+    showToast('Tidak ada sisa waktu tersisa untuk disimpan.', 'warning');
+    return;
+  }
+  const cust = station.customerName || 'Tamu';
+  if (!confirm(`Simpan sisa waktu ${remMinutes} menit untuk ${cust} ke Booking & Jadwal (Mati Lampu) dan kosongkan ${station.name}?`)) return;
+
+  if (!appState.bookings) appState.bookings = [];
+  const nextDayStart = now + 24 * 3600000;
+  appState.bookings.unshift({
+    id: 'BLK-' + now.toString(36).toUpperCase(),
+    customerName: cust,
+    customerPhone: '',
+    stationId: station.id,
+    stationName: station.name,
+    type: 'inplace',
+    startTime: nextDayStart,
+    endTime: nextDayStart + remMinutes * 60000,
+    dpAmount: 0,
+    totalPrice: 0,
+    payStatus: 'paid',
+    status: 'confirmed',
+    notes: `⚡ Sisa waktu mati lampu (${remMinutes} menit) dari ${station.name}`
+  });
+
+  station.status = 'available';
+  station.customerName = null;
+  station.mode = null;
+  station.packageName = null;
+  station.lockedRentalFee = null;
+  station.startTime = null;
+  station.endTime = null;
+  station.durationMinutes = 0;
+  station.orders = [];
+  station.isPaused = false;
+  station.pausedRemainingMs = null;
+  station.alarmDismissed = false;
+  station.warned5Min = false;
+
+  syncToServer();
+  renderStations();
+  if (typeof renderBookingsTable === 'function') renderBookingsTable();
+  showToast(`⚡ Sisa waktu ${remMinutes} menit untuk ${cust} disimpan ke Booking & Jadwal!`, 'success');
+}
+
 let currentCheckoutData = null;
 
 function openCheckoutModal(stationId) {

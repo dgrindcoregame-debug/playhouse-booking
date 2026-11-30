@@ -145,6 +145,8 @@ function selectBookingType(type) {
   document.getElementById('jaminanCard').style.display = type === 'takehome' ? '' : 'none';
   const pickupWrap = document.getElementById('pickupReturnWrap');
   if (pickupWrap) pickupWrap.style.display = type === 'takehome' ? 'block' : 'none';
+  const blackoutNote = document.getElementById('inplaceBlackoutNote');
+  if (blackoutNote) blackoutNote.style.display = type === 'inplace' ? 'block' : 'none';
   const step4Title = document.getElementById('step4Title');
   if (step4Title) {
     step4Title.innerHTML = type === 'takehome'
