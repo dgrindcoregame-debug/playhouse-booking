@@ -802,39 +802,13 @@ async function loadBookedScheduleBoard() {
       });
     });
 
-    // 3. Dari online_bookings (sinkronkan dengan status & data aktual kasir)
-    (onlineRows || []).forEach(b => {
-      const expT = _toMs(b.expires_at);
-      const stT = _toMs(b.start_time);
-      const enT = _toMs(b.end_time);
-      if (b.status === 'Pending' && ((!isNaN(expT) && expT < now) || (!isNaN(stT) && stT < now - 3600000))) return;
-      if (isNaN(stT) || isNaN(enT) || enT < now) return;
-
-      // Cek apakah di kasir lokal booking ini sudah selesai/dibatalkan
-      const localMatch = localBookings.find(lb => lb.onlineId === b.id || lb.id === 'ONL-' + b.id || lb.onlineBookingId === b.id);
-      if (localMatch && (localMatch.status === 'completed' || localMatch.status === 'cancelled')) return;
-
-      const unit = _normalizeUnitName(b.console_type);
-
-      // Jika status CheckedIn, utamakan data aktual dari stations/dailyRentals di atas
-      if (b.status === 'CheckedIn') {
-        const hasActual = items.some(it => it.isActual && it.unit === unit);
-        if (hasActual) return;
-        if (stT < now) return;
-      }
-
-      const svc = (b.booking_type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat') + (b.duration_label ? ` (${b.duration_label})` : '');
-      items.push({
-        unit,
-        service: svc,
-        startTime: stT,
-        endTime: enT,
-        status: b.status === 'Pending' ? 'Menunggu Konfirmasi' : (b.status === 'CheckedIn' ? 'Sedang Main' : 'Terbooking')
-      });
-    });
-
-    // 4. Dari bookings lokal (kasir)
+    // 3. Dari bookings lokal (kasir - tab Booking & Jadwal, bisa diedit kasir sewaktu-waktu)
+    const handledOnlineIds = new Set();
     localBookings.forEach(b => {
+      if (b.onlineId) handledOnlineIds.add(b.onlineId);
+      if (b.onlineBookingId) handledOnlineIds.add(b.onlineBookingId);
+      if (String(b.id || '').startsWith('ONL-')) handledOnlineIds.add(String(b.id).replace(/^ONL-/, ''));
+
       if (b.status !== 'confirmed' && b.status !== 'checked_in') return;
       const stT = _toMs(b.startTime);
       const enT = _toMs(b.endTime);
@@ -847,6 +821,31 @@ async function loadBookedScheduleBoard() {
         startTime: stT,
         endTime: enT,
         status: b.status === 'checked_in' ? 'Sedang Main' : 'Terbooking'
+      });
+    });
+
+    // 4. Dari online_bookings (hanya untuk yang belum ada di bookings kasir)
+    (onlineRows || []).forEach(b => {
+      if (handledOnlineIds.has(b.id)) return;
+      const expT = _toMs(b.expires_at);
+      const stT = _toMs(b.start_time);
+      const enT = _toMs(b.end_time);
+      if (b.status === 'Pending' && ((!isNaN(expT) && expT < now) || (!isNaN(stT) && stT < now - 3600000))) return;
+      if (isNaN(stT) || isNaN(enT) || enT < now) return;
+
+      const unit = _normalizeUnitName(b.console_type);
+      if (b.status === 'CheckedIn') {
+        if (items.some(it => it.isActual && it.unit === unit)) return;
+        if (stT < now) return;
+      }
+
+      const svc = (b.booking_type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat') + (b.duration_label ? ` (${b.duration_label})` : '');
+      items.push({
+        unit,
+        service: svc,
+        startTime: stT,
+        endTime: enT,
+        status: b.status === 'Pending' ? 'Menunggu Konfirmasi' : (b.status === 'CheckedIn' ? 'Sedang Main' : 'Terbooking')
       });
     });
 
