@@ -730,14 +730,36 @@ async function loadBookedScheduleBoard() {
     const items = [];
     const seenKeys = new Set();
 
-    // 1. Dari online_bookings
+    const appData = (storeRow && storeRow.data) ? storeRow.data : {};
+    const activeStations = (appData.stations || []).filter(s => s.status === 'active');
+    const activeDaily = (appData.dailyRentals || []).filter(r => r.status === 'active');
+    const localBookings = appData.bookings || [];
+
+    // 1. Dari online_bookings (sinkronkan dengan status lokal kasir)
     (onlineRows || []).forEach(b => {
       const expT = _toMs(b.expires_at);
       if (b.status === 'Pending' && !isNaN(expT) && expT < now) return;
       const stT = _toMs(b.start_time);
       const enT = _toMs(b.end_time);
       if (isNaN(stT) || isNaN(enT) || enT < now) return;
+
+      // Cek apakah di kasir lokal booking ini sudah selesai/dibatalkan
+      const localMatch = localBookings.find(lb => lb.onlineId === b.id || lb.id === 'ONL-' + b.id || lb.onlineBookingId === b.id);
+      if (localMatch && (localMatch.status === 'completed' || localMatch.status === 'cancelled')) return;
+
       const unit = _normalizeUnitName(b.console_type);
+
+      // Jika status CheckedIn tapi di kasir sudah tidak aktif (sudah selesai/dikembalikan), lewati
+      if (b.status === 'CheckedIn' && stT < now) {
+        if (b.booking_type === 'takehome') {
+          const stillActiveDaily = activeDaily.some(r => _normalizeUnitName(r.unitName || r.console) === unit);
+          if (!stillActiveDaily) return;
+        } else {
+          const stillActiveStation = activeStations.some(s => _normalizeUnitName(s.name || s.console) === unit);
+          if (!stillActiveStation) return;
+        }
+      }
+
       const svc = (b.booking_type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat') + (b.duration_label ? ` (${b.duration_label})` : '');
       items.push({
         unit,
@@ -747,8 +769,6 @@ async function loadBookedScheduleBoard() {
         status: b.status === 'Pending' ? 'Menunggu Konfirmasi' : (b.status === 'CheckedIn' ? 'Sedang Main' : 'Terbooking')
       });
     });
-
-    const appData = (storeRow && storeRow.data) ? storeRow.data : {};
 
     // 2. Dari meja aktif (stations)
     (appData.stations || []).forEach(s => {
