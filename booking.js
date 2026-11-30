@@ -640,8 +640,19 @@ function _normalizeUnitName(raw) {
   return raw || 'Unit PS';
 }
 
+function _toMs(val) {
+  if (typeof val === 'number' && !isNaN(val)) return val;
+  if (!val) return NaN;
+  const n = Number(val);
+  if (!isNaN(n)) return n;
+  const p = Date.parse(val);
+  return isNaN(p) ? NaN : p;
+}
+
 function _fmtSchTime(ms) {
-  const d = new Date(ms);
+  const t = _toMs(ms);
+  if (isNaN(t)) return '-';
+  const d = new Date(t);
   const now = new Date();
   const isToday = d.toDateString() === now.toDateString();
   const tom = new Date(now.getTime() + 86400000);
@@ -721,16 +732,18 @@ async function loadBookedScheduleBoard() {
 
     // 1. Dari online_bookings
     (onlineRows || []).forEach(b => {
-      if (b.status === 'Pending' && b.expires_at && new Date(b.expires_at).getTime() < now) return;
+      const expT = _toMs(b.expires_at);
+      if (b.status === 'Pending' && !isNaN(expT) && expT < now) return;
+      const stT = _toMs(b.start_time);
+      const enT = _toMs(b.end_time);
+      if (isNaN(stT) || isNaN(enT) || enT < now) return;
       const unit = _normalizeUnitName(b.console_type);
-      const key = `${unit}|${b.start_time}|${b.end_time}`;
-      seenKeys.add(key);
       const svc = (b.booking_type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat') + (b.duration_label ? ` (${b.duration_label})` : '');
       items.push({
         unit,
         service: svc,
-        startTime: Number(b.start_time),
-        endTime: Number(b.end_time),
+        startTime: stT,
+        endTime: enT,
         status: b.status === 'Pending' ? 'Menunggu Konfirmasi' : (b.status === 'CheckedIn' ? 'Sedang Main' : 'Terbooking')
       });
     });
@@ -740,16 +753,15 @@ async function loadBookedScheduleBoard() {
     // 2. Dari meja aktif (stations)
     (appData.stations || []).forEach(s => {
       if (s.status !== 'active' || !s.startTime) return;
+      const stT = _toMs(s.startTime);
+      const enT = _toMs(s.endTime) || (stT + (s.durationMinutes || 60) * 60000);
+      if (isNaN(stT) || isNaN(enT) || enT < now) return;
       const unit = _normalizeUnitName(s.name || s.console);
-      const endT = s.endTime || (s.startTime + (s.durationMinutes || 60) * 60000);
-      if (endT < now) return;
-      const key = `${unit}|${s.startTime}|${endT}`;
-      if (seenKeys.has(key)) return;
       items.push({
         unit,
         service: 'Main di Tempat' + (s.packageName ? ` (${s.packageName})` : ''),
-        startTime: Number(s.startTime),
-        endTime: Number(endT),
+        startTime: stT,
+        endTime: enT,
         status: 'Sedang Main'
       });
     });
@@ -757,13 +769,15 @@ async function loadBookedScheduleBoard() {
     // 3. Dari sewa harian aktif (dailyRentals)
     (appData.dailyRentals || []).forEach(r => {
       if (r.status !== 'active' || !r.dueDate) return;
-      if (r.dueDate < now) return;
+      const enT = _toMs(r.dueDate);
+      if (isNaN(enT) || enT < now) return;
+      const stT = _toMs(r.startDate) || (enT - (r.durationDays || 1) * 86400000);
       const unit = _normalizeUnitName(r.unitName || r.console);
       items.push({
         unit,
         service: `Sewa Bawa Pulang (${r.durationDays || 1} Hari)`,
-        startTime: Number(r.startDate || now),
-        endTime: Number(r.dueDate),
+        startTime: stT,
+        endTime: enT,
         status: 'Sedang Disewa'
       });
     });
@@ -771,21 +785,36 @@ async function loadBookedScheduleBoard() {
     // 4. Dari bookings lokal (kasir)
     (appData.bookings || []).forEach(b => {
       if (b.status !== 'confirmed' && b.status !== 'checked_in') return;
-      if (!b.endTime || b.endTime < now) return;
+      const stT = _toMs(b.startTime);
+      const enT = _toMs(b.endTime);
+      if (isNaN(stT) || isNaN(enT) || enT < now) return;
       const unit = _normalizeUnitName(b.stationName || b.console);
-      const key = `${unit}|${b.startTime}|${b.endTime}`;
-      if (seenKeys.has(key)) return;
       items.push({
         unit,
         service: b.type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat',
-        startTime: Number(b.startTime),
-        endTime: Number(b.endTime),
+        startTime: stT,
+        endTime: enT,
         status: b.status === 'checked_in' ? 'Sedang Main' : 'Terbooking'
       });
     });
 
+    // Deduplikasi item yang unit sama & waktunya overlap (misal dari online_bookings + dailyRentals/stations)
+    const deduped = [];
     items.sort((a, b) => a.startTime - b.startTime);
-    _bookedScheduleCache = items;
+    items.forEach(it => {
+      const dup = deduped.find(d =>
+        d.unit === it.unit &&
+        Math.abs(d.endTime - it.endTime) < 3600000 &&
+        d.startTime < it.endTime && d.endTime > it.startTime
+      );
+      if (!dup) {
+        deduped.push(it);
+      } else if ((it.status === 'Sedang Main' || it.status === 'Sedang Disewa') && dup.status === 'Terbooking') {
+        dup.status = it.status;
+      }
+    });
+
+    _bookedScheduleCache = deduped;
     renderBookedScheduleList();
   } catch (err) {
     console.error('loadBookedScheduleBoard error:', err);
