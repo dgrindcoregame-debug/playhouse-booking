@@ -731,12 +731,16 @@ function renderBookedScheduleList() {
     return true;
   });
 
+  const blackoutBanner = st.isBlackout
+    ? `<div style="background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.45); color:#fca5a5; border-radius:8px; padding:0.55rem 0.75rem; font-size:0.78rem; font-weight:600; margin-bottom:0.35rem;">⚡ <strong>SEDANG MATI LAMPU PLN:</strong> Booking Main di Tempat untuk 2 jam ke depan ditutup sementara.</div>`
+    : '';
+
   if (filtered.length === 0) {
-    wrap.innerHTML = `<div style="color:#4ade80; font-size:0.8rem; text-align:center; padding:0.75rem; background:rgba(34,197,94,0.08); border:1px dashed rgba(34,197,94,0.3); border-radius:8px;">✅ Semua jadwal untuk filter ini masih kosong / tersedia!</div>`;
+    wrap.innerHTML = blackoutBanner + `<div style="color:#4ade80; font-size:0.8rem; text-align:center; padding:0.75rem; background:rgba(34,197,94,0.08); border:1px dashed rgba(34,197,94,0.3); border-radius:8px;">✅ Semua jadwal untuk filter ini masih kosong / tersedia!</div>`;
     return;
   }
 
-  wrap.innerHTML = filtered.map(it => {
+  wrap.innerHTML = blackoutBanner + filtered.map(it => {
     const unitColor = it.unit.includes('PS4') ? '#38bdf8' : (it.unit.includes('Disc') ? '#c084fc' : '#60a5fa');
     const statusBadge = it.status === 'Sedang Main' || it.status === 'Sedang Disewa'
       ? `<span style="background:rgba(239,68,68,0.18);color:#f87171;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;">🔴 ${it.status}</span>`
@@ -771,6 +775,7 @@ async function loadBookedScheduleBoard() {
     const seenKeys = new Set();
 
     const appData = (storeRow && storeRow.data) ? storeRow.data : {};
+    st.isBlackout = !!(appData.blackout && appData.blackout.active);
     const activeStations = (appData.stations || []).filter(s => s.status === 'active');
     const activeDaily = (appData.dailyRentals || []).filter(r => r.status === 'active');
     const localBookings = appData.bookings || [];
