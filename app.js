@@ -5219,6 +5219,8 @@ function populateBookingDurationOptions(customHours = null) {
         { hours: 168, label: '6 Hari + Bonus 1 Hari (7 Hari)' }
       ]
     : [
+        { hours: 1,  label: '1 Jam' },
+        { hours: 2,  label: '2 Jam' },
         { hours: 3,  label: '3 Jam (Paket Hemat)' },
         { hours: 4,  label: '3 Jam + Extend 1 Jam (4 Jam)' },
         { hours: 5,  label: '5 Jam (Paket Hemat)' },
