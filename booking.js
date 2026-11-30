@@ -439,6 +439,20 @@ function selectJaminan(j) {
   });
 }
 
+function selectPickupMethod(val) {
+  st.pickupMethod = val;
+  document.getElementById('pkAmbil')?.classList.toggle('active', val === 'Ambil Sendiri');
+  document.getElementById('pkDiantar')?.classList.toggle('active', val === 'Diantar');
+  renderSummary();
+}
+
+function selectReturnMethod(val) {
+  st.returnMethod = val;
+  document.getElementById('rtKembali')?.classList.toggle('active', val === 'Kembalikan Sendiri');
+  document.getElementById('rtDijemput')?.classList.toggle('active', val === 'Dijemput');
+  renderSummary();
+}
+
 // ─── 6. Metode & Status Bayar ────────────────────────
 function selectMetode(m) {
   st.metode = m;
@@ -576,7 +590,7 @@ async function submitOnlineBooking() {
     payment_nominal : Number(nominal) || 0,
     guarantee_1     : st.bookingType === 'takehome' ? 'KTP' : '',
     guarantee_2     : st.bookingType === 'takehome' ? st.jaminan2 : '',
-    pickup_option   : '',
+    pickup_option   : st.bookingType === 'takehome' ? `Ambil: ${st.pickupMethod || 'Ambil Sendiri'} | Kembali: ${st.returnMethod || 'Kembalikan Sendiri'}` : '',
     notes           : note,
     status          : 'Pending',
     expires_at      : expiresAt,
@@ -610,6 +624,8 @@ async function submitOnlineBooking() {
       `• Paket : ${pkg.label}\n` +
       `• Mulai : ${tgl}, jam ${jam}\n` +
       `• Jaminan : KTP + ${st.jaminan2}\n` +
+      `• Pengambilan : ${st.pickupMethod || 'Ambil Sendiri'}\n` +
+      `• Pengembalian : ${st.returnMethod || 'Kembalikan Sendiri'}\n` +
       `• Pembayaran : ${st.metode} (${st.statusBayar})\n` +
       `• Nominal : Rp ${nominalRp}\n` +
       `• Total Tagihan : *Rp ${totalRp}*\n` +
