@@ -5710,6 +5710,7 @@ async function loadOnlineBookingsIntoTab() {
 
   container.innerHTML = '<div style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:1rem 0;">⏳ Memuat…</div>';
 
+  try {
   const { data, error } = await supabaseClient
     .from('online_bookings')
     .select('*')
@@ -5826,6 +5827,10 @@ async function loadOnlineBookingsIntoTab() {
         <tbody>${rows}</tbody>
       </table>
     </div>`;
+  } catch (err) {
+    console.error('loadOnlineBookingsIntoTab error:', err);
+    container.innerHTML = `<p style="color:#f87171;font-size:0.82rem;">❌ Error: ${err.message || err}</p>`;
+  }
 }
 
 async function confirmAndImportBooking(id) {
