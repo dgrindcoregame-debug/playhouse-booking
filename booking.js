@@ -628,6 +628,171 @@ async function submitOnlineBooking() {
   window.location.href = `https://wa.me/${WA_ADMIN_NUMBER}?text=${encodeURIComponent(msg)}`;
 }
 
+// ─── Papan Jadwal Terbooking Live ────────────────────
+let _bookedScheduleCache = [];
+let _bookedScheduleUnitFilter = 'ALL';
+
+function _normalizeUnitName(raw) {
+  const s = String(raw || '').toLowerCase();
+  if (s.includes('disc') || s.includes('2118')) return 'PS5 Slim Disc';
+  if (s.includes('digital') || s.includes('2018') || s.includes('ps5')) return 'PS5 Slim Digital';
+  if (s.includes('ps4')) return 'PS4 Pro';
+  return raw || 'Unit PS';
+}
+
+function _fmtSchTime(ms) {
+  const d = new Date(ms);
+  const now = new Date();
+  const isToday = d.toDateString() === now.toDateString();
+  const tom = new Date(now.getTime() + 86400000);
+  const isTom = d.toDateString() === tom.toDateString();
+  const jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  if (isToday) return `Hari ini ${jam}`;
+  if (isTom) return `Besok ${jam}`;
+  const tgl = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+  return `${tgl} ${jam}`;
+}
+
+function filterBookedSchedule(unit, btnEl) {
+  _bookedScheduleUnitFilter = unit;
+  document.querySelectorAll('#bkScheduleFilter .bk-sch-tab').forEach(b => {
+    b.style.background = 'rgba(15,23,42,0.6)';
+    b.style.color = '#94a3b8';
+    b.style.borderColor = '#334155';
+  });
+  if (btnEl) {
+    btnEl.style.background = 'rgba(56,189,248,0.2)';
+    btnEl.style.color = '#38bdf8';
+    btnEl.style.borderColor = 'rgba(56,189,248,0.4)';
+  }
+  renderBookedScheduleList();
+}
+
+function renderBookedScheduleList() {
+  const wrap = document.getElementById('bkScheduleList');
+  if (!wrap) return;
+
+  const filtered = _bookedScheduleCache.filter(item => {
+    if (_bookedScheduleUnitFilter === 'ALL') return true;
+    if (_bookedScheduleUnitFilter === 'PS4') return item.unit.includes('PS4');
+    if (_bookedScheduleUnitFilter === 'PS5 Digital') return item.unit.includes('Digital');
+    if (_bookedScheduleUnitFilter === 'PS5 Disc') return item.unit.includes('Disc');
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    wrap.innerHTML = `<div style="color:#4ade80; font-size:0.8rem; text-align:center; padding:0.75rem; background:rgba(34,197,94,0.08); border:1px dashed rgba(34,197,94,0.3); border-radius:8px;">✅ Semua jadwal untuk filter ini masih kosong / tersedia!</div>`;
+    return;
+  }
+
+  wrap.innerHTML = filtered.map(it => {
+    const unitColor = it.unit.includes('PS4') ? '#38bdf8' : (it.unit.includes('Disc') ? '#c084fc' : '#60a5fa');
+    const statusBadge = it.status === 'Sedang Main' || it.status === 'Sedang Disewa'
+      ? `<span style="background:rgba(239,68,68,0.18);color:#f87171;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;">🔴 ${it.status}</span>`
+      : (it.status === 'Menunggu Konfirmasi'
+        ? `<span style="background:rgba(251,191,36,0.18);color:#fbbf24;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;">⏳ Hold</span>`
+        : `<span style="background:rgba(56,189,248,0.18);color:#38bdf8;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;">📅 Terbooking</span>`);
+
+    return `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem; background:rgba(15,23,42,0.65); border:1px solid #1e293b; border-radius:8px; padding:0.55rem 0.75rem; font-size:0.78rem;">
+      <div>
+        <div style="font-weight:700; color:${unitColor};">${it.unit} <span style="color:#94a3b8; font-weight:500;">• ${it.service}</span></div>
+        <div style="color:#cbd5e1; font-size:0.74rem; margin-top:2px;">🕒 ${_fmtSchTime(it.startTime)} → ${_fmtSchTime(it.endTime)}</div>
+      </div>
+      <div>${statusBadge}</div>
+    </div>`;
+  }).join('');
+}
+
+async function loadBookedScheduleBoard() {
+  const wrap = document.getElementById('bkScheduleList');
+  if (!wrap || typeof supabaseClient === 'undefined' || !supabaseClient) return;
+  const now = Date.now();
+
+  try {
+    const [{ data: storeRow }, { data: onlineRows }] = await Promise.all([
+      supabaseClient.from('app_store').select('data').eq('id', 'main').single(),
+      supabaseClient.from('online_bookings').select('id, console_type, booking_type, service_type, duration_label, start_time, end_time, status, expires_at')
+        .in('status', ['Pending', 'Confirmed', 'CheckedIn'])
+        .gte('end_time', now)
+    ]);
+
+    const items = [];
+    const seenKeys = new Set();
+
+    // 1. Dari online_bookings
+    (onlineRows || []).forEach(b => {
+      if (b.status === 'Pending' && b.expires_at && new Date(b.expires_at).getTime() < now) return;
+      const unit = _normalizeUnitName(b.console_type);
+      const key = `${unit}|${b.start_time}|${b.end_time}`;
+      seenKeys.add(key);
+      const svc = (b.booking_type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat') + (b.duration_label ? ` (${b.duration_label})` : '');
+      items.push({
+        unit,
+        service: svc,
+        startTime: Number(b.start_time),
+        endTime: Number(b.end_time),
+        status: b.status === 'Pending' ? 'Menunggu Konfirmasi' : (b.status === 'CheckedIn' ? 'Sedang Main' : 'Terbooking')
+      });
+    });
+
+    const appData = (storeRow && storeRow.data) ? storeRow.data : {};
+
+    // 2. Dari meja aktif (stations)
+    (appData.stations || []).forEach(s => {
+      if (s.status !== 'active' || !s.startTime) return;
+      const unit = _normalizeUnitName(s.name || s.console);
+      const endT = s.endTime || (s.startTime + (s.durationMinutes || 60) * 60000);
+      if (endT < now) return;
+      const key = `${unit}|${s.startTime}|${endT}`;
+      if (seenKeys.has(key)) return;
+      items.push({
+        unit,
+        service: 'Main di Tempat' + (s.packageName ? ` (${s.packageName})` : ''),
+        startTime: Number(s.startTime),
+        endTime: Number(endT),
+        status: 'Sedang Main'
+      });
+    });
+
+    // 3. Dari sewa harian aktif (dailyRentals)
+    (appData.dailyRentals || []).forEach(r => {
+      if (r.status !== 'active' || !r.dueDate) return;
+      if (r.dueDate < now) return;
+      const unit = _normalizeUnitName(r.unitName || r.console);
+      items.push({
+        unit,
+        service: `Sewa Bawa Pulang (${r.durationDays || 1} Hari)`,
+        startTime: Number(r.startDate || now),
+        endTime: Number(r.dueDate),
+        status: 'Sedang Disewa'
+      });
+    });
+
+    // 4. Dari bookings lokal (kasir)
+    (appData.bookings || []).forEach(b => {
+      if (b.status !== 'confirmed' && b.status !== 'checked_in') return;
+      if (!b.endTime || b.endTime < now) return;
+      const unit = _normalizeUnitName(b.stationName || b.console);
+      const key = `${unit}|${b.startTime}|${b.endTime}`;
+      if (seenKeys.has(key)) return;
+      items.push({
+        unit,
+        service: b.type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat',
+        startTime: Number(b.startTime),
+        endTime: Number(b.endTime),
+        status: b.status === 'checked_in' ? 'Sedang Main' : 'Terbooking'
+      });
+    });
+
+    items.sort((a, b) => a.startTime - b.startTime);
+    _bookedScheduleCache = items;
+    renderBookedScheduleList();
+  } catch (err) {
+    console.error('loadBookedScheduleBoard error:', err);
+    wrap.innerHTML = `<div style="color:#94a3b8; font-size:0.78rem; text-align:center; padding:0.5rem;">Gagal memuat jadwal. Klik Refresh untuk coba lagi.</div>`;
+  }
+}
+
 // ─── Init ────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', () => {
   // Set tanggal default = hari ini
@@ -638,4 +803,5 @@ window.addEventListener('DOMContentLoaded', () => {
   selectBookingType(st.bookingType);
   updateNominalAuto();
   onDateOrPackageChange();
+  loadBookedScheduleBoard();
 });
