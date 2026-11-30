@@ -15,10 +15,17 @@ const UNITS = [
   { id: 'PS5 Slim Disc',    label: 'PS5 Slim Disc',    emoji: '💿', stock: 1, rate: 13000 },
 ];
 
-const PS5_GAMES = [
-  'Crash Team Racing (CTR) Nitro-Fueled', 'EA Sports FC 27', 'eFootball',
-  'GTA VI Ultimate Edition', 'It Takes Two', 'Mortal Kombat II Ultimate',
-  'Moving Out 2', 'NBA 2K26', 'Overcooked! 2', 'Roblox', 'Stumble Guys'
+const PS5_DISC_GAMES = [
+  'Astro\'s Playroom', 'Borderlands 3', 'Crash Team Racing (CTR) Nitro-Fueled',
+  'EA Sports FC 27', 'eFootball', 'GTA VI', 'It Takes Two', 'Moving Out 2',
+  'NBA 2K26', 'Overcooked! 2', 'Roblox', 'Street Fighter 6', 'Stumble Guys'
+];
+
+const PS5_DIGITAL_GAMES = [
+  'Borderlands 3', 'Crash Team Racing (CTR) Nitro-Fueled', 'EA Sports FC 27',
+  'eFootball', 'GTA VI', 'It Takes Two', 'Marvel Rivals',
+  'Mortal Kombat II Ultimate', 'Moving Out 2', 'NBA 2K26',
+  'Overcooked! 2', 'Roblox', 'Stumble Guys'
 ];
 
 const GAMES_BY_UNIT = {
@@ -47,8 +54,8 @@ const GAMES_BY_UNIT = {
     'Naruto Shippuden: Ultimate Ninja Storm 4', 'Overcooked! 2', 'PES 2027 (Monster Patch)',
     'Red Dead Redemption 2', 'Road Redemption', 'Tekken 7', 'WWE 2K25'
   ],
-  'PS5 Slim Digital': PS5_GAMES,
-  'PS5 Slim Disc':    PS5_GAMES,
+  'PS5 Slim Digital': PS5_DIGITAL_GAMES,
+  'PS5 Slim Disc':    PS5_DISC_GAMES,
 };
 
 const PS4_INPLACE_PKGS = [
