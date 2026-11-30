@@ -164,7 +164,7 @@
 
     <!-- STEP 4 : PILIH PAKET & JADWAL -->
     <div class="bk-card">
-      <div class="bk-card-title"><span class="bk-step-num">4</span> Pilih Paket &amp; Jadwal</div>
+      <div class="bk-card-title" id="step4Title"><span class="bk-step-num">4</span> Pilih Paket &amp; Jadwal</div>
 
       <!-- Paket -->
       <div style="margin-bottom:1rem;">
@@ -190,6 +190,29 @@
       <div class="end-time-preview" id="endTimePreview">
         🕐 Waktu Selesai Otomatis: <strong id="endTimeText">–</strong>
       </div>
+
+      <!-- Pengambilan & Pengembalian Unit (Hanya Bawa Pulang) -->
+      <div id="pickupReturnWrap" style="display:none; margin-top:1rem; padding-top:1rem; border-top:1px solid #1e293b;">
+        <div style="margin-bottom:0.85rem;">
+          <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:0.35rem;font-weight:600;">🚚 Pengambilan Unit</div>
+          <div class="jaminan-pills">
+            <div class="jaminan-pill active" id="pkAmbil" onclick="selectPickupMethod('Ambil Sendiri')">Ambil Sendiri</div>
+            <div class="jaminan-pill" id="pkDiantar" onclick="selectPickupMethod('Diantar')">Diantar</div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:0.85rem;">
+          <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:0.35rem;font-weight:600;">🔄 Pengembalian Unit</div>
+          <div class="jaminan-pills">
+            <div class="jaminan-pill active" id="rtKembali" onclick="selectReturnMethod('Kembalikan Sendiri')">Kembalikan Sendiri</div>
+            <div class="jaminan-pill" id="rtDijemput" onclick="selectReturnMethod('Dijemput')">Dijemput</div>
+          </div>
+        </div>
+
+        <div style="padding:0.65rem 0.85rem;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);border-radius:8px;font-size:0.75rem;color:#bae6fd;line-height:1.45;">
+          ℹ️ <strong>Info Antar Jemput:</strong> Menyesuaikan ketersediaan waktu admin. Biaya antar &amp; jemput dihitung terpisah sesuai jarak (jika pilih salah satu saja, hanya bayar <strong>1x ongkir</strong>; jika antar-jemput, bayar <strong>2x ongkir</strong>). Tarif dan waktu diinfokan admin saat konfirmasi WA.
+        </div>
+      </div>
     </div>
 
     <!-- STEP 5 : JAMINAN (Hanya untuk Bawa Pulang) -->
@@ -204,28 +227,6 @@
         <div class="jaminan-pill" id="jpBPKB" onclick="selectJaminan('BPKB')">BPKB</div>
       </div>
       <p style="font-size:0.75rem;color:#64748b;margin-top:0.75rem;">* Jaminan fisik dikumpulkan saat pengambilan unit.</p>
-
-      <div style="border-top:1px solid #1e293b;margin:1rem 0;"></div>
-
-      <div style="margin-bottom:0.85rem;">
-        <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:0.35rem;font-weight:600;">🚚 Pengambilan Unit</div>
-        <div class="jaminan-pills">
-          <div class="jaminan-pill active" id="pkAmbil" onclick="selectPickupMethod('Ambil Sendiri')">Ambil Sendiri</div>
-          <div class="jaminan-pill" id="pkDiantar" onclick="selectPickupMethod('Diantar')">Diantar</div>
-        </div>
-      </div>
-
-      <div style="margin-bottom:0.85rem;">
-        <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:0.35rem;font-weight:600;">🔄 Pengembalian Unit</div>
-        <div class="jaminan-pills">
-          <div class="jaminan-pill active" id="rtKembali" onclick="selectReturnMethod('Kembalikan Sendiri')">Kembalikan Sendiri</div>
-          <div class="jaminan-pill" id="rtDijemput" onclick="selectReturnMethod('Dijemput')">Dijemput</div>
-        </div>
-      </div>
-
-      <div style="padding:0.65rem 0.85rem;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.25);border-radius:8px;font-size:0.75rem;color:#bae6fd;line-height:1.45;">
-        ℹ️ <strong>Info Antar Jemput:</strong> Menyesuaikan ketersediaan waktu admin. Biaya antar &amp; jemput dihitung terpisah sesuai jarak (jika pilih salah satu saja, hanya bayar <strong>1x ongkir</strong>; jika antar-jemput, bayar <strong>2x ongkir</strong>). Tarif dan waktu diinfokan admin saat konfirmasi WA.
-      </div>
     </div>
 
     <!-- STEP 6 : STATUS PEMBAYARAN + NOMINAL -->
@@ -287,6 +288,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="booking.js?v=20261130h"></script>
+  <script src="booking.js?v=20261130i"></script>
 </body>
 </html>

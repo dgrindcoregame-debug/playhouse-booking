@@ -143,6 +143,14 @@ function selectBookingType(type) {
   document.getElementById('optTypeInplace').classList.toggle('active', type === 'inplace');
   document.getElementById('optTypeTakehome').classList.toggle('active', type === 'takehome');
   document.getElementById('jaminanCard').style.display = type === 'takehome' ? '' : 'none';
+  const pickupWrap = document.getElementById('pickupReturnWrap');
+  if (pickupWrap) pickupWrap.style.display = type === 'takehome' ? 'block' : 'none';
+  const step4Title = document.getElementById('step4Title');
+  if (step4Title) {
+    step4Title.innerHTML = type === 'takehome'
+      ? '<span class="bk-step-num">4</span> Pilih Paket, Jadwal, Pengambilan &amp; Pengembalian Unit'
+      : '<span class="bk-step-num">4</span> Pilih Paket &amp; Jadwal';
+  }
   const addrGroup = document.getElementById('addressGroup');
   if (addrGroup) addrGroup.style.display = type === 'takehome' ? 'block' : 'none';
 
