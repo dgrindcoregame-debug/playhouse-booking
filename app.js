@@ -6163,7 +6163,6 @@ function _renderObTable(statusFilter) {
     const payColor = payStatus === 'LUNAS' ? '#10b981' : '#f59e0b';
 
     // Expired check for Pending
-    const isExpired = b.status === 'Pending' && b.expires_at && b.expires_at < now;
     const rowStyle = isExpired ? 'opacity:0.55;' : '';
 
     // Action buttons
