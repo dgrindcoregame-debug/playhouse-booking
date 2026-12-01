@@ -5415,6 +5415,24 @@ function saveBookingFromModal() {
   const station = (appState.stations || []).find(s => s.id === stationId);
   const stationName = station ? getBookingUnitLabel(station) : stationId;
 
+  // Hitung totalPrice otomatis sesuai paket (agar 3 jam / 5 jam pakai harga paket hemat)
+  const durHours = Math.max(1, Math.round((endTime - startTime) / 3600000));
+  const isPs5 = station ? (station.console === 'PS5' || (station.name || '').toUpperCase().includes('PS5')) : stationName.toUpperCase().includes('PS5');
+  let calcTotalPrice = 0;
+  if (type === 'inplace') {
+    const rate = isPs5 ? 13000 : 9000;
+    if (durHours === 3) calcTotalPrice = isPs5 ? 37000 : 25000;
+    else if (durHours === 4) calcTotalPrice = (isPs5 ? 37000 : 25000) + rate;
+    else if (durHours === 5) calcTotalPrice = isPs5 ? 60000 : 40000;
+    else if (durHours > 5) calcTotalPrice = (isPs5 ? 60000 : 40000) + (durHours - 5) * rate;
+    else calcTotalPrice = durHours * rate;
+  } else {
+    const days = Math.max(1, Math.round(durHours / 24));
+    const tariff = DAILY_TARIFFS[isPs5 ? 'PS5' : 'PS4'] || DAILY_TARIFFS.PS4;
+    const pkg = tariff.packages.find(p => p.days === days);
+    calcTotalPrice = pkg ? pkg.price : days * tariff.dailyRate;
+  }
+
   if (!appState.bookings) appState.bookings = [];
 
   if (editId) {
@@ -5423,7 +5441,8 @@ function saveBookingFromModal() {
       appState.bookings[idx] = {
         ...appState.bookings[idx],
         customerName, customerPhone, type, stationId, stationName,
-        startTime, endTime, dpAmount, payStatus, notes
+        startTime, endTime, dpAmount, payStatus, notes,
+        totalPrice: calcTotalPrice, total_price: calcTotalPrice
       };
       if (appState.bookings[idx].onlineId && typeof supabaseClient !== 'undefined' && supabaseClient) {
         supabaseClient.from('online_bookings')
@@ -5444,6 +5463,8 @@ function saveBookingFromModal() {
       startTime,
       endTime,
       dpAmount,
+      totalPrice: calcTotalPrice,
+      total_price: calcTotalPrice,
       payStatus,
       notes,
       status: 'confirmed',
