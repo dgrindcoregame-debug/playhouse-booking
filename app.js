@@ -977,6 +977,8 @@ async function fetchServerData() {
         appState.bookings = data.bookings || appState.bookings || [];
         appState.expenses = data.expenses || appState.expenses || [];
         appState.loyalty = data.loyalty || appState.loyalty || [];
+        appState.blackout = data.blackout || null;
+        if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
         appState.serverConnected = true;
         updateConnectionBadge(true);
         saveLocalCopyOnly();
@@ -1000,6 +1002,8 @@ async function fetchServerData() {
         appState.bookings = data.bookings || appState.bookings || [];
         appState.expenses = data.expenses || appState.expenses || [];
         appState.loyalty = data.loyalty || appState.loyalty || [];
+        appState.blackout = data.blackout || null;
+        if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
         appState.serverConnected = true;
         updateConnectionBadge(true);
         saveLocalCopyOnly();
