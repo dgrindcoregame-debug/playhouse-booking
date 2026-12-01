@@ -6128,8 +6128,9 @@ function _renderObTable(statusFilter) {
   if (tableWrapper) tableWrapper.style.display = 'block';
 
   tbody.innerHTML = list.map((b, idx) => {
-    const statusColor = b.status === 'Confirmed' ? '#10b981' : b.status === 'Cancelled' ? '#ef4444' : '#f59e0b';
-    const statusLabel = b.status === 'Confirmed' ? '✅ Dikonfirmasi' : b.status === 'Cancelled' ? '❌ Dibatalkan' : '⏳ Pending';
+    const isExpired = b.status === 'Pending' && b.expires_at && new Date(b.expires_at).getTime() < now;
+    const statusColor = b.status === 'Confirmed' ? '#10b981' : (b.status === 'CheckedIn' ? '#38bdf8' : (b.status === 'Cancelled' ? '#ef4444' : (isExpired ? '#94a3b8' : '#f59e0b')));
+    const statusLabel = b.status === 'Confirmed' ? '✅ Dikonfirmasi' : (b.status === 'CheckedIn' ? '🎮 Sedang Main' : (b.status === 'Cancelled' ? '❌ Dibatalkan' : (isExpired ? '⌛ Kedaluwarsa' : '⏳ Pending')));
     const isBawaPulang = (b.service_type || '').toLowerCase().includes('bawa') || (b.service_type || '').toLowerCase().includes('harian');
 
     const startDate = b.start_time ? new Date(b.start_time) : null;
