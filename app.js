@@ -5553,7 +5553,10 @@ function renderBookingsTable() {
         ${b.notes ? `<br><small style="color:#94a3b8;">📝 ${escapeHtml(b.notes)}</small>` : ''}
       </td>
       <td><strong>${escapeHtml(displayUnitName)}</strong></td>
-      <td>${b.type === 'takehome' ? '🛵 Bawa Pulang' : '🎮 Main di Tempat'}</td>
+      <td>
+        ${b.type === 'takehome' ? '🛵 Bawa Pulang' : '🎮 Main di Tempat'}
+        <br><small style="color:#38bdf8;font-weight:600;">📦 ${escapeHtml(b.duration_label || b.packageName || (() => { const h = Math.max(1, Math.round((b.endTime - b.startTime) / 3600000)); return b.type === 'takehome' ? Math.max(1, Math.round(h / 24)) + ' Hari' : (h === 3 ? 'Paket 3 Jam' : (h === 5 ? 'Paket 5 Jam' : h + ' Jam')); })())}</small>
+      </td>
       <td style="font-size:0.85rem;">${formatBookingTimeRange(b.startTime, b.endTime)}</td>
       <td>
         ${payLabels[b.payStatus] || b.payStatus}
