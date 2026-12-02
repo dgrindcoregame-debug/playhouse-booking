@@ -5899,6 +5899,10 @@ async function checkInBooking(id) {
         remainingMethod,
         paymentMethod: remainingMethod
       };
+      if (remainingMethod === 'transfer' && remainingAmount > 0) {
+        const bank = pickBankPrompt(`Pelunasan Sisa ${b.customerName} (${formatRp(remainingAmount)})`);
+        recordBankDeposit(bank, remainingAmount, `Pelunasan Sewa Harian ${b.customerName}`);
+      }
       b.payStatus = 'paid';
     }
 
@@ -6175,6 +6179,12 @@ async function confirmAndImportBooking(id) {
   const { error: upErr } = await supabaseClient
     .from('online_bookings').update({ status: 'Confirmed' }).eq('id', id);
   if (upErr) { showToast('❌ Gagal konfirmasi: ' + upErr.message, 'error'); return; }
+
+  const nom = Number(row.payment_nominal || 0);
+  if (nom > 0 && String(row.payment_method || '').toLowerCase().includes('transfer')) {
+    const bank = pickBankPrompt(`Transfer Booking Online ${row.customer_name || ''} (${formatRp(nom)})`);
+    recordBankDeposit(bank, nom, `Booking Online ${row.customer_name || ''}`);
+  }
 
   if (!appState.bookings) appState.bookings = [];
   const existing = appState.bookings.find(b => b.id === 'ONL-' + id);
@@ -7797,6 +7807,15 @@ function addManualLoyaltyPrompt() {
 // ─────────────────────────────────────────────────────────────────
 // SALDO REKENING TRANSFER (BCA, MANDIRI, BRI)
 // ─────────────────────────────────────────────────────────────────
+function pickBankPrompt(label) {
+  const ans = prompt(`${label}\nMasuk ke rekening bank mana?\nKetik: BCA / Mandiri / BRI`, 'BCA');
+  if (!ans) return 'BCA';
+  const low = ans.trim().toLowerCase();
+  if (low.includes('mandiri')) return 'Mandiri';
+  if (low.includes('bri')) return 'BRI';
+  return 'BCA';
+}
+
 function ensureBankBalances() {
   if (!appState.bankBalances) appState.bankBalances = { BCA: 0, Mandiri: 0, BRI: 0 };
   ['BCA', 'Mandiri', 'BRI'].forEach(b => {
