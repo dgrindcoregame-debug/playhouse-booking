@@ -106,7 +106,7 @@ const PACKAGES = {
 };
 
 // Slot waktu mulai (11:00 – 23:00): per 10 menit untuk Main di Tempat, per 1 jam untuk Bawa Pulang
-const TAKEHOME_SLOTS = ['11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00','23:00'];
+const TAKEHOME_SLOTS = ['11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00','23:00','24:00'];
 const INPLACE_SLOTS = [];
 for (let h = 11; h <= 23; h++) {
   for (let m = 0; m < 60; m += 10) {
@@ -516,6 +516,7 @@ function renderSlotGrid(dateStr) {
   const blackoutLimitMs = (st.bookingType === 'inplace' && st.isBlackout) ? (now + 2 * 3600000) : 0;
 
   const optionsHtml = slots.map(timeStr => {
+    const dispTime = timeStr === '24:00' ? '00:00' : timeStr;
     const slotStart = slotToMs(dateStr, timeStr);
     const slotEnd   = slotStart + pkg.hours * 3600000;
     const isPast    = slotStart < now;
@@ -545,24 +546,24 @@ function renderSlotGrid(dateStr) {
     const disabled = (isManualDisabledInplace || isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTempClosed || isSchedClosed || isPs4Pro4Locked || isTaken) ? 'disabled' : '';
     const selected = timeStr === st.selectedSlot ? 'selected' : '';
     const label    = isManualDisabledInplace
-      ? `${timeStr} — 🚫 Nonaktif (Rolling TV)`
+      ? `${dispTime} — 🚫 Nonaktif (Rolling TV)`
       : isUnitDisabledInplace
-      ? `${timeStr} — 📺 TV Penuh (Tersedia lagi jam ${earliestTvFreeStr})`
+      ? `${dispTime} — 📺 TV Penuh (Tersedia lagi jam ${earliestTvFreeStr})`
       : isPast
-      ? `${timeStr} — (Sudah lewat)`
+      ? `${dispTime} — (Sudah lewat)`
       : isSchedClosed
-        ? `${timeStr} — 🚪 Tutup Terjadwal${matchedClosedSched.note ? ` (${matchedClosedSched.note})` : ''}`
+        ? `${dispTime} — 🚪 Tutup Terjadwal${matchedClosedSched.note ? ` (${matchedClosedSched.note})` : ''}`
       : isPs4Pro4Locked
-        ? `${timeStr} — 📺 Khusus Bawa Pulang (2 PS5 Belum Disewa Harian)`
+        ? `${dispTime} — 📺 Khusus Bawa Pulang (2 PS5 Belum Disewa Harian)`
       : isTempClosed
-        ? `${timeStr} — 🚪 Tutup Sementara (Buka ${st.tempClose.untilLabel})`
+        ? `${dispTime} — 🚪 Tutup Sementara (Buka ${st.tempClose.untilLabel})`
       : isBlackoutBlocked
-        ? `${timeStr} — ⚡ Mati Lampu (Tutup Sementara)`
+        ? `${dispTime} — ⚡ Mati Lampu (Tutup Sementara)`
         : isOverClosing
-          ? `${timeStr} — 🔒 Tutup (Lewat 00.30)`
+          ? `${dispTime} — 🔒 Tutup (Lewat 00.30)`
           : isTaken
-            ? `${timeStr} — ❌ Penuh`
-            : `${timeStr} — ✅ Tersedia`;
+            ? `${dispTime} — ❌ Penuh`
+            : `${dispTime} — ✅ Tersedia`;
 
     return `<option value="${timeStr}" ${disabled} ${selected}>${label}</option>`;
   }).join('');
