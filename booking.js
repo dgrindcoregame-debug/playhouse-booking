@@ -260,12 +260,17 @@ function selectBookingType(type) {
 function renderUnitGrid() {
   const grid = document.getElementById('unitGrid');
   const disabledUnits = st.bookingType === 'inplace' ? (st.disabledInplaceUnits || []) : [];
+  const nowMs = Date.now();
+  const activeTvEnds = (st.allInplaceBusy || []).filter(b => b.start <= nowMs && b.end > nowMs).map(b => b.end);
+  const nextTvFreeStr = (activeTvEnds.length >= MAX_TV_SLOTS)
+    ? new Date(Math.min(...activeTvEnds)).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    : '';
   grid.innerHTML = UNITS.map(u => {
     const isOff = disabledUnits.includes(u.id);
     return `
     <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" onclick="selectConsole('${u.id}')">
       <div class="bk-opt-title">${u.emoji} ${u.label}</div>
-      <div class="bk-opt-sub">${isOff ? '<span style="color:#fbbf24;">📺 TV Penuh Saat Ini</span>' : `Stok: ${u.stock} unit`}</div>
+      <div class="bk-opt-sub">${isOff ? `<span style="color:#fbbf24;">📺 TV Penuh${nextTvFreeStr ? ` (Tersedia ${nextTvFreeStr})` : ' Saat Ini'}</span>` : `Stok: ${u.stock} unit`}</div>
       <div class="bk-opt-price">${st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →'}</div>
     </div>
   `;
