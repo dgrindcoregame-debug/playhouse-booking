@@ -7579,12 +7579,12 @@ function deleteLoyaltyCustomer(id) {
   showToast(`Pelanggan "${cust.name}" dihapus dari member.`, 'info');
 }
 
-let _memberPhoneBackfilled = false;
+let _memberPhoneBackfillRunning = false;
 async function backfillMemberPhonesFromSupabase() {
-  if (_memberPhoneBackfilled || typeof supabaseClient === 'undefined' || !supabaseClient) return;
+  if (_memberPhoneBackfillRunning || typeof supabaseClient === 'undefined' || !supabaseClient) return;
   const needPhone = (appState.loyalty || []).filter(c => !c.phone && c.name);
   if (needPhone.length === 0) return;
-  _memberPhoneBackfilled = true;
+  _memberPhoneBackfillRunning = true;
   try {
     const { data } = await supabaseClient.from('online_bookings').select('customer_name, customer_phone').not('customer_phone', 'is', null);
     if (!data || data.length === 0) return;
@@ -7604,7 +7604,10 @@ async function backfillMemberPhonesFromSupabase() {
       syncToServer();
       renderMemberTab();
     }
-  } catch (e) {}
+  } catch (e) {
+  } finally {
+    _memberPhoneBackfillRunning = false;
+  }
 }
 
 function renderMemberTab() {
