@@ -512,7 +512,7 @@ function renderSlotGrid(dateStr) {
           ? `${timeStr} — 🔒 Tutup (Lewat 00.30)`
           : isTaken
             ? `${timeStr} — ❌ Penuh`
-            : `${timeStr} — ✅ Tersedia (Sisa ${sisa} unit)`;
+            : `${timeStr} — ✅ Tersedia`;
 
     return `<option value="${timeStr}" ${disabled} ${selected}>${label}</option>`;
   }).join('');
