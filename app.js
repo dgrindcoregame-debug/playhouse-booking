@@ -980,6 +980,8 @@ async function fetchServerData() {
         appState.blackout = data.blackout || null;
         appState.tempClose = data.tempClose || null;
         appState.closedSchedules = data.closedSchedules || [];
+        appState.bankBalances = data.bankBalances || { BCA: 0, Mandiri: 0, BRI: 0 };
+        appState.bankLogs = data.bankLogs || [];
         appState.disabledInplaceUnits = data.disabledInplaceUnits || [];
         if (typeof migrateLoyaltyMembers === 'function') migrateLoyaltyMembers();
         if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
@@ -1011,6 +1013,8 @@ async function fetchServerData() {
         appState.blackout = data.blackout || null;
         appState.tempClose = data.tempClose || null;
         appState.closedSchedules = data.closedSchedules || [];
+        appState.bankBalances = data.bankBalances || { BCA: 0, Mandiri: 0, BRI: 0 };
+        appState.bankLogs = data.bankLogs || [];
         appState.disabledInplaceUnits = data.disabledInplaceUnits || [];
         if (typeof migrateLoyaltyMembers === 'function') migrateLoyaltyMembers();
         if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
@@ -1071,6 +1075,8 @@ async function syncToServer() {
     blackout: appState.blackout || null,
     tempClose: appState.tempClose || null,
     closedSchedules: appState.closedSchedules || [],
+    bankBalances: appState.bankBalances || { BCA: 0, Mandiri: 0, BRI: 0 },
+    bankLogs: appState.bankLogs || [],
     disabledInplaceUnits: appState.disabledInplaceUnits || []
   };
   const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.hostname.startsWith('192.168.') || window.location.protocol === 'file:';
@@ -2517,7 +2523,11 @@ function openCheckoutModal(stationId) {
   const totalAmount = rentalFee + fnbFee;
 
   const paySelect = document.getElementById('checkoutPaymentMethod');
-  if (paySelect) paySelect.value = station.paymentMethod || 'cash';
+  if (paySelect) {
+    paySelect.value = station.paymentMethod || 'cash';
+    const bankGrp = document.getElementById('checkoutBankGroup');
+    if (bankGrp) bankGrp.style.display = paySelect.value === 'transfer' ? 'block' : 'none';
+  }
 
   currentCheckoutData = {
     stationId: station.id,
@@ -2595,9 +2605,13 @@ function completeCheckout(andPrint = false) {
     date: new Date().toISOString(),
     ...currentCheckoutData,
     paymentMethod: (document.getElementById('checkoutPaymentMethod')?.value || 'cash'),
+    bankName: (document.getElementById('checkoutPaymentMethod')?.value === 'transfer') ? (document.getElementById('checkoutBankSelect')?.value || 'BCA') : '',
     cashReceived: cash,
     changeAmount: Math.max(0, cash - currentCheckoutData.totalAmount)
   };
+  if (record.paymentMethod === 'transfer') {
+    recordBankDeposit(record.bankName || 'BCA', currentCheckoutData.totalAmount, `Walk-in ${currentCheckoutData.customerName}`);
+  }
 
   appState.history.unshift(txRecord);
   saveHistory();
@@ -6705,6 +6719,7 @@ function getLaporanData(year, month0) {
 
 /** Render seluruh laporan keuangan */
 function renderLaporanKeuangan() {
+  if (typeof renderBankBalancesPanel === 'function') renderBankBalancesPanel();
   const selBulan = document.getElementById('laporanBulan');
   const selTahun = document.getElementById('laporanTahun');
   if (!selBulan || !selTahun) return;
@@ -7776,4 +7791,116 @@ function addManualLoyaltyPrompt() {
   syncToServer();
   renderLoyaltyModalList();
   showToast(`⭐ ${cust.name} (${val} stempel) berhasil disimpan.`, 'success');
+}
+
+
+// ─────────────────────────────────────────────────────────────────
+// SALDO REKENING TRANSFER (BCA, MANDIRI, BRI)
+// ─────────────────────────────────────────────────────────────────
+function ensureBankBalances() {
+  if (!appState.bankBalances) appState.bankBalances = { BCA: 0, Mandiri: 0, BRI: 0 };
+  ['BCA', 'Mandiri', 'BRI'].forEach(b => {
+    if (appState.bankBalances[b] == null) appState.bankBalances[b] = 0;
+  });
+  if (!Array.isArray(appState.bankLogs)) appState.bankLogs = [];
+}
+
+function recordBankDeposit(bank, amount, note) {
+  ensureBankBalances();
+  const amt = Number(amount || 0);
+  if (amt <= 0) return;
+  const bKey = ['BCA', 'Mandiri', 'BRI'].includes(bank) ? bank : 'BCA';
+  appState.bankBalances[bKey] = Number(appState.bankBalances[bKey] || 0) + amt;
+  appState.bankLogs.unshift({
+    ts: Date.now(),
+    bank: bKey,
+    type: 'in',
+    amount: amt,
+    balance: appState.bankBalances[bKey],
+    note: note || 'Transfer Masuk'
+  });
+  if (appState.bankLogs.length > 100) appState.bankLogs = appState.bankLogs.slice(0, 100);
+}
+
+function withdrawBankBalance(bank) {
+  ensureBankBalances();
+  const cur = Number(appState.bankBalances[bank] || 0);
+  if (cur <= 0) { showToast(`Saldo Bank ${bank} sudah Rp 0.`, 'info'); return; }
+  const raw = prompt(`Tarik tunai saldo Bank ${bank} (Tersedia: ${formatRp(cur)}).\nMasukkan nominal yang ditarik:`, String(cur));
+  if (raw === null) return;
+  const amt = parseInt(String(raw).replace(/\D/g, ''), 10) || 0;
+  if (amt <= 0 || amt > cur) { showToast('Nominal penarikan tidak valid.', 'error'); return; }
+  appState.bankBalances[bank] = cur - amt;
+  appState.bankLogs.unshift({
+    ts: Date.now(),
+    bank,
+    type: 'out',
+    amount: amt,
+    balance: appState.bankBalances[bank],
+    note: 'Tarik Tunai / Disimpan'
+  });
+  if (appState.bankLogs.length > 100) appState.bankLogs = appState.bankLogs.slice(0, 100);
+  syncToServer();
+  renderBankBalancesPanel();
+  showToast(`💸 Berhasil tarik ${formatRp(amt)} dari Bank ${bank}. Sisa: ${formatRp(appState.bankBalances[bank])}`, 'success');
+}
+
+function addManualBankDeposit(bank) {
+  ensureBankBalances();
+  const raw = prompt(`Tambah saldo masuk manual ke Bank ${bank} (misal dari Sewa Harian / DP):`, '');
+  if (raw === null) return;
+  const amt = parseInt(String(raw).replace(/\D/g, ''), 10) || 0;
+  if (amt <= 0) { showToast('Nominal tidak valid.', 'error'); return; }
+  const note = prompt('Keterangan (opsional):', 'Transfer Masuk') || 'Transfer Masuk';
+  recordBankDeposit(bank, amt, note);
+  syncToServer();
+  renderBankBalancesPanel();
+  showToast(`✅ +${formatRp(amt)} masuk ke Bank ${bank}.`, 'success');
+}
+
+function renderBankBalancesPanel() {
+  const grid = document.getElementById('bankBalancesGrid');
+  if (!grid) return;
+  ensureBankBalances();
+  const banks = [
+    { key: 'BCA', color: '#38bdf8', bg: 'rgba(56,189,248,0.09)', border: 'rgba(56,189,248,0.3)' },
+    { key: 'Mandiri', color: '#fbbf24', bg: 'rgba(251,191,36,0.09)', border: 'rgba(251,191,36,0.3)' },
+    { key: 'BRI', color: '#34d399', bg: 'rgba(16,185,129,0.09)', border: 'rgba(16,185,129,0.3)' }
+  ];
+  grid.innerHTML = banks.map(b => {
+    const bal = Number(appState.bankBalances[b.key] || 0);
+    return `
+      <div style="background:${b.bg}; border:1px solid ${b.border}; border-radius:11px; padding:0.9rem;">
+        <div style="font-size:0.76rem; color:#94a3b8; font-weight:700; margin-bottom:0.25rem;">🏦 Bank ${b.key}</div>
+        <div style="font-size:1.2rem; font-weight:800; color:${b.color}; margin-bottom:0.6rem;">${formatRp(bal)}</div>
+        <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+          <button class="btn btn-sm" style="background:rgba(239,68,68,0.18); color:#f87171; border:1px solid rgba(239,68,68,0.4); font-size:0.72rem; padding:3px 8px;" onclick="withdrawBankBalance('${b.key}')">💸 Tarik Saldo</button>
+          <button class="btn btn-sm btn-outline" style="font-size:0.72rem; padding:3px 8px;" onclick="addManualBankDeposit('${b.key}')">+ Masuk</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function openBankLogModal() {
+  ensureBankBalances();
+  document.getElementById('memberLogTitle').textContent = '📜 Riwayat Mutasi Rekening Transfer';
+  const body = document.getElementById('memberLogBody');
+  const logs = appState.bankLogs || [];
+  if (logs.length === 0) {
+    body.innerHTML = '<p style="color:var(--text-muted); text-align:center; padding:1rem;">Belum ada mutasi rekening.</p>';
+  } else {
+    body.innerHTML = logs.map(l => {
+      const tgl = new Date(l.ts).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const isIn = l.type === 'in';
+      return `<div style="display:flex; justify-content:space-between; align-items:center; padding:0.45rem 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:0.82rem;">
+        <div>
+          <div style="color:#e2e8f0; font-weight:600;">[Bank ${l.bank}] ${escapeHtml(l.note || '')}</div>
+          <div style="color:#64748b; font-size:0.72rem;">${tgl} • Sisa: ${formatRp(l.balance)}</div>
+        </div>
+        <span style="color:${isIn ? '#4ade80' : '#f87171'}; font-weight:800;">${isIn ? '+' : '-'}${formatRp(l.amount)}</span>
+      </div>`;
+    }).join('');
+  }
+  document.getElementById('modalMemberLog').classList.add('active');
 }

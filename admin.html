@@ -501,6 +501,18 @@
     <!-- TAB: LAPORAN KEUANGAN BULANAN & TAHUNAN        -->
     <!-- ============================================== -->
     <div class="tab-content" id="tabFinance" style="display: none;">
+      <!-- PANEL SALDO REKENING TRANSFER (BCA, MANDIRI, BRI) -->
+      <div id="bankBalancesPanel" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 1.15rem; margin-bottom: 1.25rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.85rem;">
+          <div>
+            <h3 style="font-size:1.05rem; font-weight:800; margin:0; color:#f8fafc;">🏦 Saldo Rekening Transfer</h3>
+            <p style="font-size:0.76rem; color:var(--text-muted); margin:0.15rem 0 0 0;">Otomatis bertambah saat transaksi Transfer, dan berkurang saat ditarik tunai.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="openBankLogModal()">📜 Riwayat Mutasi</button>
+        </div>
+        <div id="bankBalancesGrid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:0.75rem;"></div>
+      </div>
+
       <div id="laporanKeuanganPanel" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; padding: 1.25rem; margin-bottom: 1.75rem;">
 
         <!-- Header & Filter -->
@@ -1206,10 +1218,18 @@
 
         <div class="form-group" style="margin-top: 0.5rem;">
           <label class="form-label">Metode Pembayaran</label>
-          <select id="checkoutPaymentMethod" class="form-input" style="font-size: 0.95rem;">
+          <select id="checkoutPaymentMethod" class="form-input" style="font-size: 0.95rem;" onchange="document.getElementById('checkoutBankGroup').style.display = this.value === 'transfer' ? 'block' : 'none'">
             <option value="cash">💵 Tunai (Cash)</option>
-            <option value="transfer">🏦 Transfer / QRIS</option>
+            <option value="transfer">🏦 Transfer Bank</option>
           </select>
+          <div id="checkoutBankGroup" style="display:none; margin-top:0.5rem;">
+            <label class="form-label" style="font-size:0.8rem;">Rekening Tujuan</label>
+            <select id="checkoutBankSelect" class="form-input" style="font-size:0.9rem;">
+              <option value="BCA">🏦 Bank BCA</option>
+              <option value="Mandiri">🏦 Bank Mandiri</option>
+              <option value="BRI">🏦 Bank BRI</option>
+            </select>
+          </div>
         </div>
         <div class="form-group" style="margin-top: 0.5rem;">
           <label class="form-label">Uang Tunai Diterima (Rp)</label>
@@ -1720,6 +1740,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-  <script src="app.js?v=20261202u"></script>
+  <script src="app.js?v=20261202w"></script>
 </body>
 </html>
