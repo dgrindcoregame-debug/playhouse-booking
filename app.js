@@ -2207,7 +2207,7 @@ function confirmTransfer() {
 // MODAL: CHECKOUT & PAYMENT
 // ------------------------------------------
 let checkoutStationId = null;
-const ROLLING_TV_UNITS = ['PS4 Pro 1', 'PS4 Pro 2', 'PS4 Pro 3', 'PS4 Pro 4', 'PS5 Slim Digital', 'PS5 Slim Disc'];
+const ROLLING_TV_UNITS = ['PS4 Pro 2', 'PS4 Pro 3', 'PS4 Pro 4', 'PS5 Slim Digital', 'PS5 Slim Disc'];
 
 function isStationDisabledInplace(station) {
   const disabled = appState.disabledInplaceUnits || [];
