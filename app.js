@@ -7278,14 +7278,17 @@ function migrateLoyaltyMembers() {
   if (!appState.loyalty) appState.loyalty = [];
   let maxNum = 0;
   appState.loyalty.forEach(c => {
-    const m = String(c.memberId || '').match(/^MBR-(\d+)$/i);
+    const m = String(c.memberId || '').match(/^(?:MBR|PHS)-(\d+)$/i);
     if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
   });
   let changed = false;
   appState.loyalty.forEach(c => {
-    if (!c.memberId) {
+    if (c.memberId && /^MBR-/i.test(c.memberId)) {
+      c.memberId = c.memberId.replace(/^MBR-/i, 'PHS-');
+      changed = true;
+    } else if (!c.memberId) {
       maxNum++;
-      c.memberId = 'MBR-' + String(maxNum).padStart(3, '0');
+      c.memberId = 'PHS-' + String(maxNum).padStart(3, '0');
       changed = true;
     }
     if (c.phone === undefined) c.phone = '';
@@ -7349,12 +7352,12 @@ function ensureLoyaltyCustomer(name, phone = '') {
   if (!cust) {
     let maxNum = 0;
     appState.loyalty.forEach(c => {
-      const m = String(c.memberId || '').match(/^MBR-(\d+)$/i);
+      const m = String(c.memberId || '').match(/^(?:MBR|PHS)-(\d+)$/i);
       if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
     });
     cust = {
       id: 'LOY-' + Date.now().toString(36).toUpperCase(),
-      memberId: 'MBR-' + String(maxNum + 1).padStart(3, '0'),
+      memberId: 'PHS-' + String(maxNum + 1).padStart(3, '0'),
       name: clean,
       phone: String(phone || '').trim(),
       notes: '',
