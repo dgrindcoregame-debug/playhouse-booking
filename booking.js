@@ -1112,7 +1112,7 @@ async function cekMemberStamp() {
     resEl.innerHTML = `
       <div style="background:rgba(15,23,42,0.75); border:1px solid rgba(251,191,36,0.35); border-radius:10px; padding:0.75rem 0.9rem; font-size:0.82rem;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem; margin-bottom:0.45rem;">
-          <div><strong style="color:#f8fafc; font-size:0.9rem;">${found.name}</strong> <span style="color:#38bdf8; font-size:0.78rem; font-weight:700;">(${found.memberId || 'Member'})</span>${found.phone ? ` <span style="color:#cbd5e1; font-size:0.8rem; font-weight:600;">${found.phone}</span>` : ''}</div>
+          <div><strong style="color:#f8fafc; font-size:0.9rem;">${found.name}</strong> <span style="color:#38bdf8; font-size:0.78rem; font-weight:700;">(${String(found.memberId || 'Member').replace(/^MBR-/i, 'PHS-')})</span>${found.phone ? ` <span style="color:#cbd5e1; font-size:0.8rem; font-weight:600;">${found.phone}</span>` : ''}</div>
           <div style="display:flex; gap:4px; flex-wrap:wrap;">
             ${readyPs4 ? '<span style="background:rgba(56,189,248,0.18);color:#38bdf8;padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:700;">✅ Siap Klaim PS4</span>' : ''}
             ${readyPs5 ? '<span style="background:rgba(168,85,247,0.18);color:#c084fc;padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:700;">✅ Siap Klaim PS5</span>' : ''}
