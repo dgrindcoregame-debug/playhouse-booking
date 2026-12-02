@@ -426,6 +426,7 @@ async function loadBusySlots(dateStr) {
 
   const appData = (storeRow && storeRow.data) ? storeRow.data : { stations: [], dailyRentals: [] };
   st.isBlackout = !!(appData.blackout && appData.blackout.active);
+  st.tempClose = (appData.tempClose && appData.tempClose.active && appData.tempClose.untilMs > now) ? appData.tempClose : null;
   st.disabledInplaceUnits = appData.disabledInplaceUnits || [];
   renderUnitGrid();
   const busy = [];
@@ -500,12 +501,15 @@ function renderSlotGrid(dateStr) {
     const isUnitDisabledInplace = st.bookingType === 'inplace' && tvUsedAtSlot >= MAX_TV_SLOTS;
     const earliestTvFreeMs = isUnitDisabledInplace ? Math.min(...overlappingTvs.map(b => b.end)) : 0;
     const earliestTvFreeStr = earliestTvFreeMs ? new Date(earliestTvFreeMs).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
-    const disabled = (isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTaken) ? 'disabled' : '';
+    const isTempClosed = st.bookingType === 'inplace' && st.tempClose && slotStart >= now && slotStart < st.tempClose.untilMs;
+    const disabled = (isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTempClosed || isTaken) ? 'disabled' : '';
     const selected = timeStr === st.selectedSlot ? 'selected' : '';
     const label    = isUnitDisabledInplace
       ? `${timeStr} — 📺 TV Penuh (Tersedia lagi jam ${earliestTvFreeStr})`
       : isPast
       ? `${timeStr} — (Sudah lewat)`
+      : isTempClosed
+        ? `${timeStr} — 🚪 Tutup Sementara (Buka ${st.tempClose.untilLabel})`
       : isBlackoutBlocked
         ? `${timeStr} — ⚡ Mati Lampu (Tutup Sementara)`
         : isOverClosing
@@ -839,13 +843,17 @@ function renderBookedScheduleList() {
   const blackoutBanner = st.isBlackout
     ? `<div style="background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.45); color:#fca5a5; border-radius:8px; padding:0.55rem 0.75rem; font-size:0.78rem; font-weight:600; margin-bottom:0.35rem;">⚡ <strong>SEDANG MATI LAMPU PLN:</strong> Booking Main di Tempat untuk 2 jam ke depan ditutup sementara.</div>`
     : '';
+  const tempCloseBanner = st.tempClose
+    ? `<div style="background:rgba(249,115,22,0.16); border:1px solid rgba(249,115,22,0.45); color:#fdba74; border-radius:8px; padding:0.55rem 0.75rem; font-size:0.78rem; font-weight:600; margin-bottom:0.35rem;">🚪 <strong>RENTAL TUTUP SEMENTARA:</strong> Main di Tempat buka kembali pukul <strong>${st.tempClose.untilLabel}</strong>.</div>`
+    : '';
+  const topBanners = blackoutBanner + tempCloseBanner;
 
   if (filtered.length === 0) {
-    wrap.innerHTML = blackoutBanner + `<div style="color:#4ade80; font-size:0.8rem; text-align:center; padding:0.75rem; background:rgba(34,197,94,0.08); border:1px dashed rgba(34,197,94,0.3); border-radius:8px;">✅ Semua jadwal untuk filter ini masih kosong / tersedia!</div>`;
+    wrap.innerHTML = topBanners + `<div style="color:#4ade80; font-size:0.8rem; text-align:center; padding:0.75rem; background:rgba(34,197,94,0.08); border:1px dashed rgba(34,197,94,0.3); border-radius:8px;">✅ Semua jadwal untuk filter ini masih kosong / tersedia!</div>`;
     return;
   }
 
-  wrap.innerHTML = blackoutBanner + filtered.map(it => {
+  wrap.innerHTML = topBanners + filtered.map(it => {
     const unitColor = it.unit.includes('PS4') ? '#38bdf8' : (it.unit.includes('Disc') ? '#c084fc' : '#60a5fa');
     const statusBadge = it.status === 'Sedang Main' || it.status === 'Sedang Disewa'
       ? `<span style="background:rgba(239,68,68,0.18);color:#f87171;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;">🔴 ${it.status}</span>`
@@ -881,6 +889,7 @@ async function loadBookedScheduleBoard() {
 
     const appData = (storeRow && storeRow.data) ? storeRow.data : {};
     st.isBlackout = !!(appData.blackout && appData.blackout.active);
+    st.tempClose = (appData.tempClose && appData.tempClose.active && appData.tempClose.untilMs > now) ? appData.tempClose : null;
     const activeStations = (appData.stations || []).filter(s => s.status === 'active');
     const activeDaily = (appData.dailyRentals || []).filter(r => r.status === 'active');
     const localBookings = appData.bookings || [];

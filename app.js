@@ -978,9 +978,11 @@ async function fetchServerData() {
         appState.expenses = data.expenses || appState.expenses || [];
         appState.loyalty = data.loyalty || appState.loyalty || [];
         appState.blackout = data.blackout || null;
+        appState.tempClose = data.tempClose || null;
         appState.disabledInplaceUnits = data.disabledInplaceUnits || [];
         if (typeof migrateLoyaltyMembers === 'function') migrateLoyaltyMembers();
         if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
+        if (typeof updateTempCloseButton === 'function') updateTempCloseButton();
         if (typeof renderRollingTvButtons === 'function') renderRollingTvButtons();
         appState.serverConnected = true;
         updateConnectionBadge(true);
@@ -1006,9 +1008,11 @@ async function fetchServerData() {
         appState.expenses = data.expenses || appState.expenses || [];
         appState.loyalty = data.loyalty || appState.loyalty || [];
         appState.blackout = data.blackout || null;
+        appState.tempClose = data.tempClose || null;
         appState.disabledInplaceUnits = data.disabledInplaceUnits || [];
         if (typeof migrateLoyaltyMembers === 'function') migrateLoyaltyMembers();
         if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
+        if (typeof updateTempCloseButton === 'function') updateTempCloseButton();
         if (typeof renderRollingTvButtons === 'function') renderRollingTvButtons();
         appState.serverConnected = true;
         updateConnectionBadge(true);
@@ -1063,6 +1067,7 @@ async function syncToServer() {
     expenses: appState.expenses || [],
     loyalty: appState.loyalty || [],
     blackout: appState.blackout || null,
+    tempClose: appState.tempClose || null,
     disabledInplaceUnits: appState.disabledInplaceUnits || []
   };
   const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.hostname.startsWith('192.168.') || window.location.protocol === 'file:';
@@ -2238,6 +2243,46 @@ function toggleInplaceUnitAvailability(unitName) {
   syncToServer();
 }
 
+function toggleTempCloseMode() {
+  const isActive = appState.tempClose && appState.tempClose.active;
+  if (isActive) {
+    appState.tempClose = null;
+    showToast('🚪 Tutup Sementara: OFF — Main di Tempat buka kembali.', 'success');
+  } else {
+    const input = prompt('Perkiraan jam buka kembali? (Format HH:MM, contoh 17:00 atau 19:30)', '17:00');
+    if (input === null) return;
+    const m = String(input).trim().match(/^(\d{1,2})[:.](\d{2})$/);
+    if (!m) { showToast('Format jam tidak valid. Gunakan contoh 17:00.', 'error'); return; }
+    const hh = Math.min(23, Math.max(0, parseInt(m[1], 10)));
+    const mm = Math.min(59, Math.max(0, parseInt(m[2], 10)));
+    const d = new Date();
+    d.setHours(hh, mm, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    const label = `${String(hh).padStart(2, '0')}.${String(mm).padStart(2, '0')}`;
+    appState.tempClose = { active: true, untilMs: d.getTime(), untilLabel: label };
+    showToast(`🚪 Tutup Sementara: ON — Main di Tempat ditutup hingga pukul ${label}.`, 'warning');
+  }
+  updateTempCloseButton();
+  syncToServer();
+}
+
+function updateTempCloseButton() {
+  const btn = document.getElementById('btnTempCloseToggle');
+  if (!btn) return;
+  const isActive = appState.tempClose && appState.tempClose.active && appState.tempClose.untilMs > Date.now();
+  if (isActive) {
+    btn.innerHTML = `🚪 Tutup s/d ${appState.tempClose.untilLabel}`;
+    btn.style.background = 'rgba(249,115,22,0.22)';
+    btn.style.color = '#fb923c';
+    btn.style.borderColor = 'rgba(249,115,22,0.6)';
+  } else {
+    btn.innerHTML = '🚪 Tutup Sementara: OFF';
+    btn.style.background = '';
+    btn.style.color = '#cbd5e1';
+    btn.style.borderColor = 'rgba(148,163,184,0.5)';
+  }
+}
+
 function toggleBlackoutMode() {
   const isActive = appState.blackout && appState.blackout.active;
   if (isActive) {
@@ -2248,6 +2293,7 @@ function toggleBlackoutMode() {
     showToast('⚡ Mode Mati Lampu: ON — Slot Main di Tempat 2 jam ke depan diblokir.', 'warning');
   }
   updateBlackoutButton();
+  updateTempCloseButton();
   renderRollingTvButtons();
   renderStations();
   syncToServer();
@@ -7103,6 +7149,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initLaporanDropdowns();
   migrateLoyaltyMembers();
   updateBlackoutButton();
+  updateTempCloseButton();
   renderRollingTvButtons();
   setInterval(checkUpcomingOnlineBookings, 60000);
   setInterval(autoStartDueInplaceBookings, 20000);
