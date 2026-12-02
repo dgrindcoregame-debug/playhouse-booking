@@ -6556,7 +6556,7 @@ async function restoreBooking(id) {
   showToast(`↩️ Booking ${b.customerName} dipulihkan ke Terjadwal (Fix)!`, 'success');
 }
 
-function restoreOnlineBooking(id) {
+async function restoreOnlineBooking(id) {
   if (!confirm('Pulihkan booking ini kembali ke status Pending (tanpa batas waktu)?')) return;
   const { error } = await supabaseClient
     .from('online_bookings')
