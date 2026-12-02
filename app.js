@@ -7133,6 +7133,13 @@ function migrateLoyaltyMembers() {
       changed = true;
     }
     if (c.phone === undefined) c.phone = '';
+    if (!c.phone && c.name) {
+      const cLow = c.name.trim().toLowerCase();
+      const bk = (appState.bookings || []).find(b => (b.customerName || '').trim().toLowerCase() === cLow && b.customerPhone);
+      const dr = !bk ? (appState.dailyRentals || []).find(r => (r.customerName || '').trim().toLowerCase() === cLow && r.customerPhone) : null;
+      const foundPhone = (bk && bk.customerPhone) || (dr && dr.customerPhone) || '';
+      if (foundPhone) { c.phone = foundPhone; changed = true; }
+    }
     if (c.notes === undefined) c.notes = '';
     if (!Array.isArray(c.logs)) c.logs = [];
   });
