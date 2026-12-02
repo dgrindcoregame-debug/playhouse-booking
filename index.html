@@ -122,6 +122,20 @@
       </div>
     </div>
 
+    <!-- CEK STAMP MEMBER (KHUSUS MAIN DI TEMPAT) -->
+    <div class="bk-card" id="bkStampCard" style="border-color: rgba(251,191,36,0.35);">
+      <div class="bk-card-title" style="margin-bottom:0.45rem;">⭐ Cek Stamp Member <span style="font-size:0.7rem; font-weight:600; color:#fbbf24; background:rgba(251,191,36,0.12); padding:2px 7px; border-radius:999px; margin-left:4px;">Khusus Main di Tempat</span></div>
+      <div style="font-size:0.76rem; color:#cbd5e1; line-height:1.45; margin-bottom:0.65rem;">
+        🎮 Setiap <strong>1 jam penuh Main di Tempat</strong> berbayar = <strong>+1 Stamp</strong> (saldo PS4 &amp; PS5 terpisah).<br>
+        🎁 Tukar gratis main: <strong>10 Stamp</strong> = Gratis 1 Jam PS4 • <strong>10 Stamp PS5</strong> (atau 15 Stamp PS4) = Gratis 1 Jam PS5.
+      </div>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <input type="text" id="bkStampQuery" class="bk-input" style="flex:1; min-width:180px; padding:0.45rem 0.75rem; font-size:0.84rem;" placeholder="Masukkan No. WA (08...) atau ID Member (MBR-001)" onkeydown="if(event.key==='Enter') cekMemberStamp()">
+        <button type="button" onclick="cekMemberStamp()" style="background:rgba(251,191,36,0.18); color:#fbbf24; border:1px solid rgba(251,191,36,0.45); border-radius:8px; padding:0.45rem 0.9rem; font-size:0.82rem; font-weight:700; cursor:pointer;">🔍 Cek Stamp</button>
+      </div>
+      <div id="bkStampResult" style="margin-top:0.65rem; display:none;"></div>
+    </div>
+
     <!-- STEP 1 : TIPE SEWA -->
     <div class="bk-card">
       <div class="bk-card-title"><span class="bk-step-num">1</span> Pilih Tipe Sewa</div>
@@ -297,6 +311,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="booking.js?v=20261202n"></script>
+  <script src="booking.js?v=20261202o"></script>
 </body>
 </html>

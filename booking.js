@@ -1064,6 +1064,67 @@ async function loadBookedScheduleBoard() {
   }
 }
 
+async function cekMemberStamp() {
+  const qEl = document.getElementById('bkStampQuery');
+  const resEl = document.getElementById('bkStampResult');
+  if (!qEl || !resEl) return;
+  const raw = (qEl.value || '').trim();
+  if (!raw) {
+    resEl.style.display = 'block';
+    resEl.innerHTML = '<div style="color:#f87171; font-size:0.8rem;">Masukkan No. WA atau ID Member (contoh: 0812... atau MBR-001).</div>';
+    return;
+  }
+  if (typeof supabaseClient === 'undefined' || !supabaseClient) {
+    resEl.style.display = 'block';
+    resEl.innerHTML = '<div style="color:#94a3b8; font-size:0.8rem;">Fitur cek stamp hanya tersedia saat online.</div>';
+    return;
+  }
+  resEl.style.display = 'block';
+  resEl.innerHTML = '<div style="color:#94a3b8; font-size:0.8rem;">⏳ Mencari data member...</div>';
+
+  try {
+    const { data: storeRow } = await supabaseClient.from('app_store').select('data').eq('id', 'main').single();
+    const loyalty = (storeRow && storeRow.data && storeRow.data.loyalty) ? storeRow.data.loyalty : [];
+    const qLow = raw.toLowerCase();
+    let qPhone = raw.replace(/\D/g, '');
+    if (qPhone.startsWith('0')) qPhone = '62' + qPhone.slice(1);
+
+    const found = loyalty.find(c => {
+      if ((c.memberId || '').toLowerCase() === qLow) return true;
+      let cp = String(c.phone || '').replace(/\D/g, '');
+      if (cp.startsWith('0')) cp = '62' + cp.slice(1);
+      if (qPhone.length >= 8 && cp === qPhone) return true;
+      return false;
+    });
+
+    if (!found) {
+      resEl.innerHTML = '<div style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:8px; padding:0.65rem 0.85rem; font-size:0.8rem; color:#fca5a5;">❌ Data member tidak ditemukan. Pastikan No. WA atau ID Member benar, atau hubungi admin jika belum terdaftar.</div>';
+      return;
+    }
+
+    const p4 = Number(found.stampsPs4 || 0);
+    const p5 = Number(found.stampsPs5 || 0);
+    const readyPs4 = (p4 >= 10 || p5 >= 10);
+    const readyPs5 = (p5 >= 10 || p4 >= 15);
+    resEl.innerHTML = `
+      <div style="background:rgba(15,23,42,0.75); border:1px solid rgba(251,191,36,0.35); border-radius:10px; padding:0.75rem 0.9rem; font-size:0.82rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem; margin-bottom:0.45rem;">
+          <div><strong style="color:#f8fafc; font-size:0.9rem;">${found.name}</strong> <span style="color:#38bdf8; font-size:0.75rem; font-weight:700;">(${found.memberId || 'Member'})</span></div>
+          <div style="display:flex; gap:4px; flex-wrap:wrap;">
+            ${readyPs4 ? '<span style="background:rgba(56,189,248,0.18);color:#38bdf8;padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:700;">✅ Siap Klaim PS4</span>' : ''}
+            ${readyPs5 ? '<span style="background:rgba(168,85,247,0.18);color:#c084fc;padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:700;">✅ Siap Klaim PS5</span>' : ''}
+          </div>
+        </div>
+        <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+          <div style="background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); border-radius:8px; padding:0.4rem 0.75rem; color:#38bdf8; font-weight:800;">🎮 Stamp PS4: ${p4}</div>
+          <div style="background:rgba(168,85,247,0.14); border:1px solid rgba(168,85,247,0.32); border-radius:8px; padding:0.4rem 0.75rem; color:#c084fc; font-weight:800;">🎮 Stamp PS5: ${p5}</div>
+        </div>
+      </div>`;
+  } catch (err) {
+    resEl.innerHTML = '<div style="color:#f87171; font-size:0.8rem;">Gagal memuat data. Coba lagi.</div>';
+  }
+}
+
 // ─── Init ────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', () => {
   // Set tanggal default = hari ini
