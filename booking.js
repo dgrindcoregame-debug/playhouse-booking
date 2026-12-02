@@ -952,9 +952,18 @@ async function loadBookedScheduleBoard() {
       const enT = _toMs(s.endTime) || (stT + (s.durationMinutes || 60) * 60000);
       if (isNaN(stT) || isNaN(enT) || enT < now) return;
       const unit = _normalizeUnitName(s.name || s.console);
+      const totalHrs = Math.round((enT - stT) / 3600000);
+      let pkgLabel = s.packageName || '';
+      if (s.mode === 'package' && totalHrs >= 1) {
+        if (totalHrs > 5) pkgLabel = `5 Jam + Extend ${totalHrs - 5} Jam (${totalHrs} Jam)`;
+        else if (totalHrs === 5) pkgLabel = 'Paket 5 Jam';
+        else if (totalHrs === 4) pkgLabel = '3 Jam + Extend 1 Jam (4 Jam)';
+        else if (totalHrs === 3) pkgLabel = 'Paket 3 Jam';
+        else pkgLabel = `${totalHrs} Jam`;
+      }
       items.push({
         unit,
-        service: 'Main di Tempat' + (s.packageName ? ` (${s.packageName})` : ''),
+        service: 'Main di Tempat' + (pkgLabel ? ` (${pkgLabel})` : ''),
         startTime: stT,
         endTime: enT,
         status: 'Sedang Main',
