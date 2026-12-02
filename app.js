@@ -1491,11 +1491,15 @@ function renderStations() {
               <button class="btn btn-secondary" disabled style="opacity:0.55; cursor:not-allowed; width:100%;">
                 🔒 Sedang Disewa Harian
               </button>
-            ` : (isAvailable ? `
+            ` : (isAvailable ? (isStationDisabledInplace(station) ? `
+              <button class="btn btn-outline" disabled style="opacity:0.55; cursor:not-allowed; color:#f87171; border-color:rgba(239,68,68,0.4);" title="Unit dinonaktifkan sementara (TV penuh)">
+                📺 TV Penuh (Nonaktif)
+              </button>
+            ` : `
               <button class="btn btn-primary" onclick="openStartModal('${station.id}')">
                 🎮 Mulai Rental
               </button>
-            ` : `
+            `) : `
               <button class="btn btn-sm ${station.isPaused ? 'btn-success' : 'btn-warning'}" onclick="toggleStationPause('${station.id}')" title="${station.isPaused ? 'Lanjutkan billing (Listrik nyala)' : 'Jeda billing sementara (Mati listrik)'}" style="${station.isPaused ? 'background:#16a34a; font-weight:700;' : 'background:#d97706; font-weight:700;'}">
                 ${station.isPaused ? '▶️ Lanjut' : '⏸️ Jeda'}
               </button>
@@ -2189,6 +2193,18 @@ function confirmTransfer() {
 let checkoutStationId = null;
 const ROLLING_TV_UNITS = ['PS4 Pro 1', 'PS4 Pro 2', 'PS4 Pro 3', 'PS4 Pro 4', 'PS5 Slim Digital', 'PS5 Slim Disc'];
 
+function isStationDisabledInplace(station) {
+  const disabled = appState.disabledInplaceUnits || [];
+  if (disabled.length === 0 || !station) return false;
+  const sName = String(station.name || '').toLowerCase();
+  return disabled.some(u => {
+    const uLow = u.toLowerCase();
+    if (sName === uLow || sName.includes(uLow)) return true;
+    if (uLow.startsWith('ps4 pro ') && sName.includes(uLow.replace('ps4 ', ''))) return true;
+    return false;
+  });
+}
+
 function renderRollingTvButtons() {
   const wrap = document.getElementById('rollingTvButtons');
   if (!wrap) return;
@@ -2210,6 +2226,7 @@ function toggleInplaceUnitAvailability(unitName) {
     showToast(`✅ ${unitName} diaktifkan kembali untuk Main di Tempat.`, 'success');
   }
   renderRollingTvButtons();
+  renderStations();
   syncToServer();
 }
 
@@ -2224,6 +2241,7 @@ function toggleBlackoutMode() {
   }
   updateBlackoutButton();
   renderRollingTvButtons();
+  renderStations();
   syncToServer();
 }
 
