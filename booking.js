@@ -263,10 +263,10 @@ function renderUnitGrid() {
   grid.innerHTML = UNITS.map(u => {
     const isOff = disabledUnits.includes(u.id);
     return `
-    <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" ${isOff ? 'style="opacity:0.45;cursor:not-allowed;"' : `onclick="selectConsole('${u.id}')"`}>
+    <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" onclick="selectConsole('${u.id}')">
       <div class="bk-opt-title">${u.emoji} ${u.label}</div>
-      <div class="bk-opt-sub">${isOff ? '<span style="color:#f87171;">📺 TV Penuh (Nonaktif)</span>' : `Stok: ${u.stock} unit`}</div>
-      <div class="bk-opt-price">${isOff ? 'Khusus Bawa Pulang' : (st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →')}</div>
+      <div class="bk-opt-sub">${isOff ? '<span style="color:#fbbf24;">📺 TV Penuh Saat Ini</span>' : `Stok: ${u.stock} unit`}</div>
+      <div class="bk-opt-price">${st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →'}</div>
     </div>
   `;
   }).join('');
@@ -420,12 +420,9 @@ async function loadBusySlots(dateStr) {
   const appData = (storeRow && storeRow.data) ? storeRow.data : { stations: [], dailyRentals: [] };
   st.isBlackout = !!(appData.blackout && appData.blackout.active);
   st.disabledInplaceUnits = appData.disabledInplaceUnits || [];
-  if (st.bookingType === 'inplace' && st.disabledInplaceUnits.includes(st.consoleType)) {
-    const firstAvail = UNITS.find(u => !st.disabledInplaceUnits.includes(u.id));
-    if (firstAvail) st.consoleType = firstAvail.id;
-  }
   renderUnitGrid();
   const busy = [];
+  const allInplaceBusy = [];
   // Jeda berdasarkan sesi SEBELUMNYA: Main di Tempat = 10 menit, Sewa Bawa Pulang = 1 jam
   const GAP_INPLACE_MS  = 10 * 60 * 1000;
   const GAP_TAKEHOME_MS = 60 * 60 * 1000;
@@ -435,6 +432,7 @@ async function loadBusySlots(dateStr) {
     if (s.status === 'available') return;
     const sStart = s.startTime || now;
     const sEnd = s.mode === 'open' ? (now + 3 * 3600000) : Math.max(s.endTime || now, now);
+    allInplaceBusy.push({ start: sStart, end: sEnd + GAP_INPLACE_MS });
     if (mapStationConsole(s) === st.consoleType) busy.push({ start: sStart, end: sEnd + GAP_INPLACE_MS, src: 'walkin' });
   });
 
@@ -463,6 +461,7 @@ async function loadBusySlots(dateStr) {
   });
 
   st.busySlots = busy;
+  st.allInplaceBusy = allInplaceBusy;
 }
 
 function renderSlotGrid(dateStr) {
@@ -489,11 +488,15 @@ function renderSlotGrid(dateStr) {
 
     const isTaken  = usedCount >= stock;
     const sisa     = Math.max(0, stock - usedCount);
-    const isUnitDisabledInplace = st.bookingType === 'inplace' && (st.disabledInplaceUnits || []).includes(st.consoleType);
-  const disabled = (isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTaken) ? 'disabled' : '';
+    const overlappingTvs = (st.allInplaceBusy || []).filter(b => slotStart < b.end && slotEnd > b.start);
+    const tvUsedAtSlot = overlappingTvs.length;
+    const isUnitDisabledInplace = st.bookingType === 'inplace' && (st.disabledInplaceUnits || []).includes(st.consoleType) && tvUsedAtSlot >= MAX_TV_SLOTS;
+    const earliestTvFreeMs = isUnitDisabledInplace ? Math.min(...overlappingTvs.map(b => b.end)) : 0;
+    const earliestTvFreeStr = earliestTvFreeMs ? new Date(earliestTvFreeMs).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
+    const disabled = (isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTaken) ? 'disabled' : '';
     const selected = timeStr === st.selectedSlot ? 'selected' : '';
     const label    = isUnitDisabledInplace
-      ? `${timeStr} — 📺 TV Penuh (Unit Nonaktif)`
+      ? `${timeStr} — 📺 TV Penuh (Tersedia lagi jam ${earliestTvFreeStr})`
       : isPast
       ? `${timeStr} — (Sudah lewat)`
       : isBlackoutBlocked
