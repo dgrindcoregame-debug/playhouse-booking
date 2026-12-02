@@ -5960,7 +5960,8 @@ function sendBookingWhatsApp(id) {
   })();
   const tipe = (b.type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat') + ` (${pkgLabel})`;
   const dpInfo = b.dpAmount > 0 ? `DP: ${formatRp(b.dpAmount)}` : 'Belum DP';
-  const msg = `Halo Kak *${b.customerName}*,\nKonfirmasi Booking *PlayHouseStation*:\n- Unit: *${b.stationName}*\n- Tipe: ${tipe}\n- Jadwal: ${formatBookingTimeRange(b.startTime, b.endTime)}\n- Pembayaran: ${dpInfo}\n\nTerima kasih!`;
+  const lateNote = b.type !== 'takehome' ? `\n⏱️ _Catatan: Billing berjalan otomatis sesuai jam booking (keterlambatan tidak menggeser jam selesai)._` : '';
+  const msg = `Halo Kak *${b.customerName}*,\nKonfirmasi Booking *PlayHouseStation*:\n- Unit: *${b.stationName}*\n- Tipe: ${tipe}\n- Jadwal: ${formatBookingTimeRange(b.startTime, b.endTime)}\n- Pembayaran: ${dpInfo}${lateNote}\n\nTerima kasih!`;
   window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
 }
 
