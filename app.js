@@ -7109,7 +7109,6 @@ function autoStartDueInplaceBookings() {
 // ─────────────────────────────────────────────────────────────────
 // SISTEM LOYALTY STEMPEL OTOMATIS
 // ─────────────────────────────────────────────────────────────────
-function findLoyaltyByName(name) {
 function normalizeWaPhone(p) {
   let s = String(p || '').replace(/\D/g, '');
   if (s.startsWith('0')) s = '62' + s.slice(1);
