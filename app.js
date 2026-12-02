@@ -7358,10 +7358,36 @@ function deleteLoyaltyCustomer(id) {
   showToast(`Pelanggan "${cust.name}" dihapus dari member.`, 'info');
 }
 
+let _memberPhoneBackfilled = false;
+async function backfillMemberPhonesFromSupabase() {
+  if (_memberPhoneBackfilled || typeof supabaseClient === 'undefined' || !supabaseClient) return;
+  const needPhone = (appState.loyalty || []).filter(c => !c.phone && c.name);
+  if (needPhone.length === 0) return;
+  _memberPhoneBackfilled = true;
+  try {
+    const { data } = await supabaseClient.from('online_bookings').select('customer_name, customer_phone').not('customer_phone', 'is', null);
+    if (!data || data.length === 0) return;
+    let updated = false;
+    needPhone.forEach(c => {
+      const cLow = c.name.trim().toLowerCase();
+      const match = data.find(r => (r.customer_name || '').trim().toLowerCase() === cLow && r.customer_phone);
+      if (match) {
+        c.phone = match.customer_phone;
+        updated = true;
+      }
+    });
+    if (updated) {
+      saveLocalCopyOnly();
+      renderMemberTab();
+    }
+  } catch (e) {}
+}
+
 function renderMemberTab() {
   const tbody = document.getElementById('memberTableBody');
   if (!tbody) return;
   migrateLoyaltyMembers();
+  backfillMemberPhonesFromSupabase();
   const q = (document.getElementById('memberSearchInput')?.value || '').trim().toLowerCase();
   const list = [...(appState.loyalty || [])]
     .filter(c => !q ||
