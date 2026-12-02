@@ -266,13 +266,16 @@ function renderUnitGrid() {
   const nextTvFreeStr = isTvFullNow
     ? new Date(Math.min(...activeTvEnds)).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
     : '';
+  const isTempClosedNow = st.bookingType === 'inplace' && st.tempClose && st.tempClose.untilMs > nowMs;
   grid.innerHTML = UNITS.map(u => {
     const isOff = disabledUnits.includes(u.id) || (st.bookingType === 'inplace' && isTvFullNow);
-    const isUnitBusyNow = (st.allInplaceBusy || []).some(b => b.start <= nowMs && b.end > nowMs);
+    const subNote = isTempClosedNow
+      ? `<div class="bk-opt-sub"><span style="color:#fb923c;">🚪 Tutup s/d ${st.tempClose.untilLabel}</span></div>`
+      : (isOff ? `<div class="bk-opt-sub"><span style="color:#fbbf24;">📺 TV Penuh${nextTvFreeStr ? ` (Tersedia ${nextTvFreeStr})` : ' Saat Ini'}</span></div>` : '');
     return `
     <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" onclick="selectConsole('${u.id}')">
       <div class="bk-opt-title">${u.emoji} ${u.label}</div>
-      ${isOff ? `<div class="bk-opt-sub"><span style="color:#fbbf24;">📺 TV Penuh${nextTvFreeStr ? ` (Tersedia ${nextTvFreeStr})` : ' Saat Ini'}</span></div>` : ''}
+      ${subNote}
       <div class="bk-opt-price">${st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →'}</div>
     </div>
   `;
