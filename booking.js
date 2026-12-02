@@ -127,6 +127,7 @@ let st = {
   statusBayar : 'DP',
   isAvailable : false,
   busySlots   : [],           // array of { start, end } ms — terisi saat loadSlots()
+  disabledInplaceUnits: [],
 };
 
 // ─── Helpers ─────────────────────────────────────────
@@ -258,13 +259,17 @@ function selectBookingType(type) {
 // ─── 2. Unit grid ────────────────────────────────────
 function renderUnitGrid() {
   const grid = document.getElementById('unitGrid');
-  grid.innerHTML = UNITS.map(u => `
-    <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" onclick="selectConsole('${u.id}')">
+  const disabledUnits = st.bookingType === 'inplace' ? (st.disabledInplaceUnits || []) : [];
+  grid.innerHTML = UNITS.map(u => {
+    const isOff = disabledUnits.includes(u.id);
+    return `
+    <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" ${isOff ? 'style="opacity:0.45;cursor:not-allowed;"' : `onclick="selectConsole('${u.id}')"`}>
       <div class="bk-opt-title">${u.emoji} ${u.label}</div>
-      <div class="bk-opt-sub">Stok: ${u.stock} unit</div>
-      <div class="bk-opt-price">${st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →'}</div>
+      <div class="bk-opt-sub">${isOff ? '<span style="color:#f87171;">📺 TV Penuh (Nonaktif)</span>' : `Stok: ${u.stock} unit`}</div>
+      <div class="bk-opt-price">${isOff ? 'Khusus Bawa Pulang' : (st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →')}</div>
     </div>
-  `).join('');
+  `;
+  }).join('');
   renderUnitGames();
 }
 
@@ -414,6 +419,12 @@ async function loadBusySlots(dateStr) {
 
   const appData = (storeRow && storeRow.data) ? storeRow.data : { stations: [], dailyRentals: [] };
   st.isBlackout = !!(appData.blackout && appData.blackout.active);
+  st.disabledInplaceUnits = appData.disabledInplaceUnits || [];
+  if (st.bookingType === 'inplace' && st.disabledInplaceUnits.includes(st.consoleType)) {
+    const firstAvail = UNITS.find(u => !st.disabledInplaceUnits.includes(u.id));
+    if (firstAvail) st.consoleType = firstAvail.id;
+  }
+  renderUnitGrid();
   const busy = [];
   // Jeda berdasarkan sesi SEBELUMNYA: Main di Tempat = 10 menit, Sewa Bawa Pulang = 1 jam
   const GAP_INPLACE_MS  = 10 * 60 * 1000;
@@ -478,9 +489,12 @@ function renderSlotGrid(dateStr) {
 
     const isTaken  = usedCount >= stock;
     const sisa     = Math.max(0, stock - usedCount);
-    const disabled = (isPast || isOverClosing || isBlackoutBlocked || isTaken) ? 'disabled' : '';
+    const isUnitDisabledInplace = st.bookingType === 'inplace' && (st.disabledInplaceUnits || []).includes(st.consoleType);
+  const disabled = (isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTaken) ? 'disabled' : '';
     const selected = timeStr === st.selectedSlot ? 'selected' : '';
-    const label    = isPast
+    const label    = isUnitDisabledInplace
+      ? `${timeStr} — 📺 TV Penuh (Unit Nonaktif)`
+      : isPast
       ? `${timeStr} — (Sudah lewat)`
       : isBlackoutBlocked
         ? `${timeStr} — ⚡ Mati Lampu (Tutup Sementara)`

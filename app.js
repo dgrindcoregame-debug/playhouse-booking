@@ -978,7 +978,9 @@ async function fetchServerData() {
         appState.expenses = data.expenses || appState.expenses || [];
         appState.loyalty = data.loyalty || appState.loyalty || [];
         appState.blackout = data.blackout || null;
+        appState.disabledInplaceUnits = data.disabledInplaceUnits || [];
         if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
+        if (typeof renderRollingTvButtons === 'function') renderRollingTvButtons();
         appState.serverConnected = true;
         updateConnectionBadge(true);
         saveLocalCopyOnly();
@@ -1003,7 +1005,9 @@ async function fetchServerData() {
         appState.expenses = data.expenses || appState.expenses || [];
         appState.loyalty = data.loyalty || appState.loyalty || [];
         appState.blackout = data.blackout || null;
+        appState.disabledInplaceUnits = data.disabledInplaceUnits || [];
         if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
+        if (typeof renderRollingTvButtons === 'function') renderRollingTvButtons();
         appState.serverConnected = true;
         updateConnectionBadge(true);
         saveLocalCopyOnly();
@@ -1056,7 +1060,8 @@ async function syncToServer() {
     bookings: appState.bookings || [],
     expenses: appState.expenses || [],
     loyalty: appState.loyalty || [],
-    blackout: appState.blackout || null
+    blackout: appState.blackout || null,
+    disabledInplaceUnits: appState.disabledInplaceUnits || []
   };
   const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.hostname.startsWith('192.168.') || window.location.protocol === 'file:';
   if (!isLocal && typeof supabaseClient !== 'undefined' && supabaseClient) {
@@ -2182,6 +2187,32 @@ function confirmTransfer() {
 // MODAL: CHECKOUT & PAYMENT
 // ------------------------------------------
 let checkoutStationId = null;
+const ROLLING_TV_UNITS = ['PS4 Pro 1', 'PS4 Pro 2', 'PS4 Pro 3', 'PS4 Pro 4', 'PS5 Slim Digital', 'PS5 Slim Disc'];
+
+function renderRollingTvButtons() {
+  const wrap = document.getElementById('rollingTvButtons');
+  if (!wrap) return;
+  const disabled = appState.disabledInplaceUnits || [];
+  wrap.innerHTML = ROLLING_TV_UNITS.map(u => {
+    const isOff = disabled.includes(u);
+    return `<button type="button" class="btn btn-sm" onclick="toggleInplaceUnitAvailability('${u}')" style="padding:3px 9px; font-size:0.74rem; border-radius:6px; border:1px solid ${isOff ? 'rgba(239,68,68,0.5)' : 'rgba(34,197,94,0.45)'}; background:${isOff ? 'rgba(239,68,68,0.16)' : 'rgba(34,197,94,0.14)'}; color:${isOff ? '#f87171' : '#4ade80'};" title="${isOff ? 'Klik untuk aktifkan kembali di Main di Tempat' : 'Klik untuk nonaktifkan sementara (TV penuh)'}">${isOff ? '🚫' : '✅'} ${u}</button>`;
+  }).join('');
+}
+
+function toggleInplaceUnitAvailability(unitName) {
+  if (!appState.disabledInplaceUnits) appState.disabledInplaceUnits = [];
+  const idx = appState.disabledInplaceUnits.indexOf(unitName);
+  if (idx === -1) {
+    appState.disabledInplaceUnits.push(unitName);
+    showToast(`🚫 ${unitName} dinonaktifkan sementara untuk Main di Tempat (TV penuh).`, 'warning');
+  } else {
+    appState.disabledInplaceUnits.splice(idx, 1);
+    showToast(`✅ ${unitName} diaktifkan kembali untuk Main di Tempat.`, 'success');
+  }
+  renderRollingTvButtons();
+  syncToServer();
+}
+
 function toggleBlackoutMode() {
   const isActive = appState.blackout && appState.blackout.active;
   if (isActive) {
@@ -2192,6 +2223,7 @@ function toggleBlackoutMode() {
     showToast('⚡ Mode Mati Lampu: ON — Slot Main di Tempat 2 jam ke depan diblokir.', 'warning');
   }
   updateBlackoutButton();
+  renderRollingTvButtons();
   syncToServer();
 }
 
@@ -7033,6 +7065,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initSupabaseAdminAuth();
   initLaporanDropdowns();
   updateBlackoutButton();
+  renderRollingTvButtons();
   setInterval(checkUpcomingOnlineBookings, 60000);
   setInterval(autoStartDueInplaceBookings, 20000);
   pollNewOnlineBookings();
