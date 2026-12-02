@@ -661,9 +661,15 @@
             <label>Catatan / Ciri <small style="color:var(--text-muted);">(Opsional — misal: anak pakai topi merah / adik Budi)</small></label>
             <input type="text" id="memberFormNotes" class="form-input" placeholder="Ciri khusus jika tidak punya WA">
           </div>
-          <div class="form-group">
-            <label>Jumlah Stamp</label>
-            <input type="number" id="memberFormStamps" class="form-input" min="0" value="0">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+            <div class="form-group">
+              <label>Stamp PS4</label>
+              <input type="number" id="memberFormStampsPs4" class="form-input" min="0" value="0">
+            </div>
+            <div class="form-group">
+              <label>Stamp PS5</label>
+              <input type="number" id="memberFormStampsPs5" class="form-input" min="0" value="0">
+            </div>
           </div>
         </div>
         <div class="modal-footer">
@@ -1673,6 +1679,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-  <script src="app.js?v=20261202i"></script>
+  <script src="app.js?v=20261202j"></script>
 </body>
 </html>

@@ -1739,7 +1739,7 @@ function updateStartRentalSummary() {
   if (!summaryEl) return;
 
   const loy = window.selectedLoyaltyReward;
-  const bonusMin = loy ? 60 : 0;
+  const bonusMin = loy ? (Number(loy.hours || 1) * 60) : 0;
   const paidMin = selectedDurationMinutes || 0;
   const totalMin = paidMin + bonusMin;
 
@@ -1799,11 +1799,17 @@ function confirmStartRental() {
     const cust = ensureLoyaltyCustomer(rawName);
     if (selectedRentalMode === 'package' && loy) {
       const cost = Number(loy.cost || 0);
-      if (cust.stamps >= cost) {
-        cust.stamps -= cost;
+      const sType = loy.stampType === 'PS5' ? 'PS5' : 'PS4';
+      const avail = sType === 'PS5' ? Number(cust.stampsPs5 || 0) : Number(cust.stampsPs4 || 0);
+      if (avail >= cost && cost > 0) {
+        if (sType === 'PS5') cust.stampsPs5 -= cost;
+        else cust.stampsPs4 -= cost;
+        cust.stamps = Number(cust.stampsPs4 || 0) + Number(cust.stampsPs5 || 0);
         cust.updatedAt = now;
-        loyaltyBonusMinutes = 60;
-        showToast(`🎁 Klaim +1 Jam Gratis ${loy.consoleType} berhasil! Sisa stempel ${cust.name}: ${cust.stamps}`, 'success');
+        const hrs = Number(loy.hours || 1);
+        loyaltyBonusMinutes = hrs * 60;
+        addMemberStampLog(cust, -cost, `Klaim ${hrs} Jam Gratis ${loy.consoleType} (pakai Stamp ${sType})`);
+        showToast(`🎁 Klaim +${hrs} Jam Gratis ${loy.consoleType} berhasil! Sisa Stamp ${sType}: ${sType === 'PS5' ? cust.stampsPs5 : cust.stampsPs4}`, 'success');
       }
     }
   }
@@ -7141,6 +7147,21 @@ function migrateLoyaltyMembers() {
       if (foundPhone) { c.phone = foundPhone; changed = true; }
     }
     if (c.notes === undefined) c.notes = '';
+    if (c.stampsPs4 === undefined || c.stampsPs5 === undefined) {
+      const oldStamps = Number(c.stamps || 0);
+      const cLow = (c.name || '').trim().toLowerCase();
+      const hasPs5Hist = (appState.history || []).some(h => (h.customerName || '').trim().toLowerCase() === cLow && String(h.console || '').toUpperCase().includes('PS5'));
+      const hasPs4Hist = (appState.history || []).some(h => (h.customerName || '').trim().toLowerCase() === cLow && String(h.console || '').toUpperCase().includes('PS4'));
+      if (hasPs5Hist && !hasPs4Hist) {
+        c.stampsPs5 = oldStamps;
+        c.stampsPs4 = 0;
+      } else {
+        c.stampsPs4 = oldStamps;
+        c.stampsPs5 = 0;
+      }
+      c.stamps = c.stampsPs4 + c.stampsPs5;
+      changed = true;
+    }
     if (!Array.isArray(c.logs)) c.logs = [];
   });
   if (changed) saveLocalCopyOnly();
@@ -7188,6 +7209,8 @@ function ensureLoyaltyCustomer(name, phone = '') {
       phone: String(phone || '').trim(),
       notes: '',
       stamps: 0,
+      stampsPs4: 0,
+      stampsPs5: 0,
       logs: [],
       updatedAt: Date.now()
     };
@@ -7221,7 +7244,7 @@ function handleStartCustomerNameInput(val) {
             <span style="color:#f8fafc; font-weight:600;">${escapeHtml(c.name)}</span>
             ${c.notes ? `<div style="font-size:0.72rem; color:#94a3b8;">📝 ${escapeHtml(c.notes)}</div>` : ''}
           </div>
-          <span style="color:#fbbf24; font-size:0.78rem; font-weight:700;">⭐ ${c.stamps || 0} stamp</span>
+          <span style="color:#fbbf24; font-size:0.76rem; font-weight:700;">PS4: ${c.stampsPs4 || 0} | PS5: ${c.stampsPs5 || 0}</span>
         </div>
       `).join('');
       acList.style.display = 'block';
@@ -7245,37 +7268,82 @@ function updateLoyaltyClaimBox(name) {
   const box = document.getElementById('loyaltyClaimBox');
   if (!box) return;
   const cust = findLoyaltyByName(name);
-  if (!cust || (cust.stamps || 0) < 10) {
+  if (!cust) {
     box.style.display = 'none';
     box.innerHTML = '';
     return;
   }
-  const stamps = Number(cust.stamps || 0);
-  let btns = '';
-  if (stamps >= 10) {
-    btns += `<button type="button" class="btn btn-sm" style="background:rgba(56,189,248,0.2);color:#38bdf8;border:1px solid rgba(56,189,248,0.45);" onclick="claimLoyaltyReward('PS4', 10)">🎁 Gratis 1 Jam PS4 (-10 Stempel)</button>`;
+  const st = (appState.stations || []).find(s => s.id === startModalStationId);
+  const isPs5Unit = st && String(st.console || '').toUpperCase().includes('PS5');
+  const p4 = Number(cust.stampsPs4 || 0);
+  const p5 = Number(cust.stampsPs5 || 0);
+  const ratePs4 = isPs5Unit ? 15 : 10;
+  const ratePs5 = 10;
+  const maxPs4 = Math.floor(p4 / ratePs4);
+  const maxPs5 = Math.floor(p5 / ratePs5);
+
+  if (maxPs4 <= 0 && maxPs5 <= 0) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
   }
-  if (stamps >= 15) {
-    btns += `<button type="button" class="btn btn-sm" style="background:rgba(167,139,250,0.2);color:#c4b5fd;border:1px solid rgba(167,139,250,0.45);" onclick="claimLoyaltyReward('PS5', 15)">🎁 Gratis 1 Jam PS5 (-15 Stempel)</button>`;
+
+  const cur = window.selectedLoyaltyReward;
+  const isChecked = !!(cur && cur.hours > 0);
+  const defaultStampType = (cur && cur.stampType) || (isPs5Unit ? (maxPs5 > 0 ? 'PS5' : 'PS4') : (maxPs4 > 0 ? 'PS4' : 'PS5'));
+  const activeMax = defaultStampType === 'PS5' ? maxPs5 : maxPs4;
+  const activeRate = defaultStampType === 'PS5' ? ratePs5 : ratePs4;
+  const curHours = (cur && cur.hours && cur.hours <= activeMax) ? cur.hours : 1;
+
+  let hourOpts = '';
+  for (let h = 1; h <= activeMax; h++) {
+    hourOpts += `<option value="${h}" ${h === curHours ? 'selected' : ''}>${h} Jam (-${h * activeRate} Stamp)</option>`;
   }
+
   box.innerHTML = `
-    <div style="font-size:0.78rem; color:#fde68a; font-weight:700; margin-bottom:0.4rem;">⭐ ${escapeHtml(cust.name)} punya ${stamps} stempel (Opsional — abaikan jika ingin menabung):</div>
-    <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">${btns}</div>
+    <div style="font-size:0.78rem; color:#fde68a; font-weight:700; margin-bottom:0.4rem;">
+      ⭐ ${escapeHtml(cust.name)} • Stamp PS4: <span style="color:#38bdf8;">${p4}</span> | Stamp PS5: <span style="color:#c084fc;">${p5}</span>
+    </div>
+    <label style="display:flex; align-items:center; gap:0.45rem; font-size:0.82rem; color:#f8fafc; cursor:pointer; margin-bottom:0.45rem;">
+      <input type="checkbox" id="useStampClaimCheck" ${isChecked ? 'checked' : ''} onchange="applyStampClaimFromBox()">
+      <span>🎁 <strong>Gunakan Klaim Stamp (Gratis)</strong></span>
+    </label>
+    <div id="stampClaimControls" style="display:${isChecked ? 'grid' : 'none'}; grid-template-columns:1fr 1fr; gap:0.5rem;">
+      <select id="claimStampTypeSelect" class="form-select" style="font-size:0.8rem; padding:0.35rem 0.5rem;" onchange="applyStampClaimFromBox()">
+        ${maxPs4 > 0 ? `<option value="PS4" ${defaultStampType === 'PS4' ? 'selected' : ''}>Stamp PS4 (${ratePs4}/jam)</option>` : ''}
+        ${maxPs5 > 0 ? `<option value="PS5" ${defaultStampType === 'PS5' ? 'selected' : ''}>Stamp PS5 (${ratePs5}/jam)</option>` : ''}
+      </select>
+      <select id="claimHoursSelect" class="form-select" style="font-size:0.8rem; padding:0.35rem 0.5rem;" onchange="applyStampClaimFromBox()">
+        ${hourOpts}
+      </select>
+    </div>
   `;
   box.style.display = 'block';
 }
 
-function claimLoyaltyReward(consoleType, cost) {
-  setRentalMode('package');
-  const current = window.selectedLoyaltyReward;
-  if (current && current.consoleType === consoleType) {
-    window.selectedLoyaltyReward = null;
-    showToast(`Bonus Loyalty ${consoleType} dibatalkan.`, 'info');
-  } else {
-    window.selectedLoyaltyReward = { consoleType, cost };
-    showToast(`🎁 +1 Jam Gratis ${consoleType} (-${cost} Stempel) ditambahkan! Bisa digabung dengan durasi berbayar.`, 'success');
-  }
+function applyStampClaimFromBox() {
+  const chk = document.getElementById('useStampClaimCheck');
+  const ctrl = document.getElementById('stampClaimControls');
   const inputName = document.getElementById('startCustomerName')?.value || '';
+  if (!chk || !chk.checked) {
+    window.selectedLoyaltyReward = null;
+    if (ctrl) ctrl.style.display = 'none';
+    updateStartRentalSummary();
+    return;
+  }
+  setRentalMode('package');
+  if (ctrl) ctrl.style.display = 'grid';
+  const st = (appState.stations || []).find(s => s.id === startModalStationId);
+  const isPs5Unit = st && String(st.console || '').toUpperCase().includes('PS5');
+  const stampType = document.getElementById('claimStampTypeSelect')?.value || (isPs5Unit ? 'PS5' : 'PS4');
+  const rate = (stampType === 'PS4' && isPs5Unit) ? 15 : 10;
+  const hours = Math.max(1, parseInt(document.getElementById('claimHoursSelect')?.value || '1', 10));
+  window.selectedLoyaltyReward = {
+    consoleType: isPs5Unit ? 'PS5' : 'PS4',
+    stampType,
+    hours,
+    cost: hours * rate
+  };
   updateLoyaltyClaimBox(inputName);
   updateStartRentalSummary();
 }
@@ -7406,28 +7474,38 @@ function renderMemberTab() {
     return;
   }
 
-  tbody.innerHTML = list.map(c => `
+  tbody.innerHTML = list.map(c => {
+    const p4 = Number(c.stampsPs4 || 0);
+    const p5 = Number(c.stampsPs5 || 0);
+    const readyPs4 = (p4 >= 10 || p5 >= 10);
+    const readyPs5 = (p5 >= 10 || p4 >= 15);
+    return `
     <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
       <td style="padding:0.55rem 0.65rem;"><span style="color:#38bdf8; font-weight:700;">${escapeHtml(c.memberId || '-')}</span></td>
       <td style="padding:0.55rem 0.65rem;">
         <strong style="color:#f8fafc;">${escapeHtml(c.name)}</strong>
         ${c.notes ? `<div style="font-size:0.74rem; color:#94a3b8;">📝 ${escapeHtml(c.notes)}</div>` : ''}
+        <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:3px;">
+          ${readyPs4 ? '<span style="background:rgba(56,189,248,0.16);color:#38bdf8;padding:1px 6px;border-radius:999px;font-size:0.68rem;font-weight:700;">✅ Siap Klaim PS4</span>' : ''}
+          ${readyPs5 ? '<span style="background:rgba(168,85,247,0.18);color:#c084fc;padding:1px 6px;border-radius:999px;font-size:0.68rem;font-weight:700;">✅ Siap Klaim PS5</span>' : ''}
+        </div>
       </td>
       <td style="padding:0.55rem 0.65rem; color:#cbd5e1;">${c.phone ? escapeHtml(c.phone) : '<span style="color:#64748b;">—</span>'}</td>
       <td style="padding:0.55rem 0.65rem; text-align:center;">
-        <span style="background:rgba(251,191,36,0.16); color:#fbbf24; padding:3px 10px; border-radius:999px; font-weight:800;">⭐ ${c.stamps || 0}</span>
+        <div style="display:inline-flex; gap:6px; align-items:center;">
+          <span style="background:rgba(56,189,248,0.14); color:#38bdf8; padding:3px 8px; border-radius:999px; font-weight:800; font-size:0.78rem;">PS4: ${p4}</span>
+          <span style="background:rgba(168,85,247,0.16); color:#c084fc; padding:3px 8px; border-radius:999px; font-weight:800; font-size:0.78rem;">PS5: ${p5}</span>
+        </div>
       </td>
       <td style="padding:0.55rem 0.65rem; text-align:right;">
         <div style="display:inline-flex; gap:4px; flex-wrap:wrap;">
-          <button class="btn btn-outline btn-sm" onclick="adjustLoyaltyStamps('${c.id}', 1); renderMemberTab()">+1</button>
-          <button class="btn btn-outline btn-sm" onclick="adjustLoyaltyStamps('${c.id}', -1); renderMemberTab()">-1</button>
-          <button class="btn btn-outline btn-sm" onclick="openMemberLogModal('${c.id}')" title="Log Riwayat">📜</button>
-          <button class="btn btn-outline btn-sm" onclick="openMemberFormModal('${c.id}')" title="Edit">✏️</button>
+          <button class="btn btn-outline btn-sm" onclick="openMemberLogModal('${c.id}')" title="Log Riwayat">📜 Log</button>
+          <button class="btn btn-outline btn-sm" onclick="openMemberFormModal('${c.id}')" title="Edit / Sesuaikan Stamp">✏️ Edit Stamp</button>
           <button class="btn btn-outline btn-sm" style="color:#f87171;" onclick="deleteLoyaltyCustomer('${c.id}')" title="Hapus">🗑️</button>
         </div>
       </td>
     </tr>
-  `).join('');
+  `; }).join('');
 }
 
 function openMemberFormModal(id = null) {
@@ -7439,7 +7517,8 @@ function openMemberFormModal(id = null) {
   document.getElementById('memberFormName').value = cust ? (cust.name || '') : '';
   document.getElementById('memberFormPhone').value = cust ? (cust.phone || '') : '';
   document.getElementById('memberFormNotes').value = cust ? (cust.notes || '') : '';
-  document.getElementById('memberFormStamps').value = cust ? (cust.stamps || 0) : 0;
+  document.getElementById('memberFormStampsPs4').value = cust ? (cust.stampsPs4 || 0) : 0;
+  document.getElementById('memberFormStampsPs5').value = cust ? (cust.stampsPs5 || 0) : 0;
   modal.classList.add('active');
 }
 
@@ -7448,26 +7527,34 @@ function saveMemberFromModal() {
   const name = (document.getElementById('memberFormName').value || '').trim();
   const phone = (document.getElementById('memberFormPhone').value || '').trim();
   const notes = (document.getElementById('memberFormNotes').value || '').trim();
-  const stamps = Math.max(0, parseInt(document.getElementById('memberFormStamps').value, 10) || 0);
+  const p4 = Math.max(0, parseInt(document.getElementById('memberFormStampsPs4').value, 10) || 0);
+  const p5 = Math.max(0, parseInt(document.getElementById('memberFormStampsPs5').value, 10) || 0);
   if (!name) { showToast('Nama pelanggan wajib diisi.', 'error'); return; }
 
   if (editId) {
     const cust = (appState.loyalty || []).find(c => c.id === editId);
     if (cust) {
-      const diff = stamps - Number(cust.stamps || 0);
+      const diff4 = p4 - Number(cust.stampsPs4 || 0);
+      const diff5 = p5 - Number(cust.stampsPs5 || 0);
       cust.name = name;
       cust.phone = phone;
       cust.notes = notes;
-      cust.stamps = stamps;
+      cust.stampsPs4 = p4;
+      cust.stampsPs5 = p5;
+      cust.stamps = p4 + p5;
       cust.updatedAt = Date.now();
-      if (diff !== 0) addMemberStampLog(cust, diff, 'Edit manual kasir');
+      if (diff4 !== 0) addMemberStampLog(cust, diff4, 'Edit manual kasir [Stamp PS4]');
+      if (diff5 !== 0) addMemberStampLog(cust, diff5, 'Edit manual kasir [Stamp PS5]');
     }
     showToast('Data member diperbarui.', 'success');
   } else {
     const cust = ensureLoyaltyCustomer(name, phone);
     cust.notes = notes;
-    cust.stamps = stamps;
-    if (stamps > 0) addMemberStampLog(cust, stamps, 'Saldo awal member');
+    cust.stampsPs4 = p4;
+    cust.stampsPs5 = p5;
+    cust.stamps = p4 + p5;
+    if (p4 > 0) addMemberStampLog(cust, p4, 'Saldo awal [Stamp PS4]');
+    if (p5 > 0) addMemberStampLog(cust, p5, 'Saldo awal [Stamp PS5]');
     showToast(`Member baru ${cust.memberId} (${cust.name}) ditambahkan!`, 'success');
   }
   closeModal('modalMemberForm');
