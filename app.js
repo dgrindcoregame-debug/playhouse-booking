@@ -5791,6 +5791,7 @@ function renderBookingsTable() {
           ${b.customerPhone ? `<button class="btn btn-outline btn-sm" style="color:#22c55e; border-color:rgba(34,197,94,0.4);" onclick="sendBookingWhatsApp('${b.id}')" title="Kirim Pengingat WA">💬 WA</button>` : ''}
           <button class="btn btn-outline btn-sm" onclick="openBookingModal('${b.id}')">✏️</button>
           ${b.status === 'confirmed' ? `<button class="btn btn-outline btn-sm" style="color:#f87171;" onclick="cancelBooking('${b.id}')" title="Batalkan">❌</button>` : ''}
+          ${b.status === 'cancelled' ? `<button class="btn btn-outline btn-sm" style="color:#38bdf8;" onclick="restoreBooking('${b.id}')" title="Pulihkan ke Terjadwal">↩️</button>` : ''}
           <button class="btn btn-outline btn-sm" style="color:#ef4444;" onclick="deleteBooking('${b.id}')" title="Hapus">🗑️</button>
         </div>
       </td>
@@ -6542,7 +6543,20 @@ async function cancelOnlineBooking(id) {
   renderOnlineBookingsTab();
 }
 
-async function restoreOnlineBooking(id) {
+async function restoreBooking(id) {
+  const b = (appState.bookings || []).find(item => item.id === id);
+  if (!b) return;
+  b.status = 'confirmed';
+  if (b.onlineId && typeof supabaseClient !== 'undefined' && supabaseClient) {
+    supabaseClient.from('online_bookings').update({ status: 'Confirmed' }).eq('id', b.onlineId).then(() => {});
+  }
+  syncToServer();
+  renderBookingAvailability();
+  renderBookingsTable();
+  showToast(`↩️ Booking ${b.customerName} dipulihkan ke Terjadwal (Fix)!`, 'success');
+}
+
+function restoreOnlineBooking(id) {
   if (!confirm('Pulihkan booking ini kembali ke status Pending (tanpa batas waktu)?')) return;
   const { error } = await supabaseClient
     .from('online_bookings')
