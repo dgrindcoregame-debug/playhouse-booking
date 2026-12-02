@@ -2609,7 +2609,7 @@ function completeCheckout(andPrint = false) {
     cashReceived: cash,
     changeAmount: Math.max(0, cash - currentCheckoutData.totalAmount)
   };
-  if (txRecord.paymentMethod === 'transfer') {
+  if (txRecord.paymentMethod === 'transfer' && !station.bankAlreadyRecorded) {
     recordBankDeposit(txRecord.bankName || 'BCA', currentCheckoutData.totalAmount, `Walk-in ${currentCheckoutData.customerName}`);
   }
 
@@ -5864,6 +5864,7 @@ async function checkInBooking(id) {
       st.isPaused = false;
       st.tvTurnedOff = false;
       st.paymentMethod = b.paymentMethod || (b.fromOnlineBooking ? 'transfer' : 'cash');
+      st.bankAlreadyRecorded = !!(b.fromOnlineBooking || b.fromOnline);
       // Kunci harga paket dari booking online agar checkout tidak hitung ulang per jam
       st.lockedRentalFee = b.totalPrice || b.total_price || null;
       st.packageName = b.duration_label || b.packageName || null;
