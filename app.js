@@ -2470,11 +2470,18 @@ function completeCheckout(andPrint = false) {
     const paidMinutes = Math.max(0, (Number(currentCheckoutData.durationMinutes) || 0) - bonusMin);
     const fullHours = Math.floor(paidMinutes / 60);
     if (fullHours > 0) {
-      const cust = ensureLoyaltyCustomer(cName);
-      cust.stamps = (Number(cust.stamps) || 0) + fullHours;
+      const cLow = cName.trim().toLowerCase();
+      const matchedBk = (appState.bookings || []).find(b => (b.customerName || '').trim().toLowerCase() === cLow && b.customerPhone);
+      const cPhone = currentCheckoutData.customerPhone || (matchedBk && matchedBk.customerPhone) || '';
+      const cust = ensureLoyaltyCustomer(cName, cPhone);
+      const isPs5 = String(currentCheckoutData.console || currentCheckoutData.stationName || '').toUpperCase().includes('PS5');
+      if (isPs5) cust.stampsPs5 = (Number(cust.stampsPs5) || 0) + fullHours;
+      else cust.stampsPs4 = (Number(cust.stampsPs4) || 0) + fullHours;
+      cust.stamps = (Number(cust.stampsPs4) || 0) + (Number(cust.stampsPs5) || 0);
       cust.updatedAt = Date.now();
+      addMemberStampLog(cust, fullHours, `Main ${isPs5 ? 'PS5' : 'PS4'} (${fullHours} jam berbayar)`);
       syncToServer();
-      showToast(`⭐ +${fullHours} Stempel untuk ${cust.name} (Total: ${cust.stamps} stempel)`, 'success');
+      showToast(`⭐ +${fullHours} Stamp ${isPs5 ? 'PS5' : 'PS4'} untuk ${cust.name} (PS4: ${cust.stampsPs4} | PS5: ${cust.stampsPs5})`, 'success');
     }
   }
 
@@ -5692,6 +5699,7 @@ async function checkInBooking(id) {
       const now = Date.now();
       st.status = 'active';
       st.customerName = b.customerName;
+      st.customerPhone = b.customerPhone || '';
       st.mode = 'package';
       st.startTime = now;
       st.durationMinutes = durationMinutes;
