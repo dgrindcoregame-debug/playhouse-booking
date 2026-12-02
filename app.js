@@ -7992,7 +7992,7 @@ function renderBankBalancesPanel() {
     const bal = Number(appState.bankBalances[b.key] || 0);
     return `
       <div style="background:${b.bg}; border:1px solid ${b.border}; border-radius:11px; padding:0.9rem;">
-        <div style="font-size:0.76rem; color:#94a3b8; font-weight:700; margin-bottom:0.25rem;">🏦 Bank ${b.key}</div>
+        <div style="font-size:0.78rem; color:#94a3b8; font-weight:700; margin-bottom:0.25rem; cursor:pointer; text-decoration:underline dotted;" onclick="openBankLogModal('${b.key}')" title="Klik untuk lihat riwayat mutasi Bank ${b.key}">🏦 Bank ${b.key} 📜</div>
         <div style="font-size:1.2rem; font-weight:800; color:${b.color}; margin-bottom:0.6rem;">${formatRp(bal)}</div>
         <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
           <button class="btn btn-sm" style="background:rgba(239,68,68,0.18); color:#f87171; border:1px solid rgba(239,68,68,0.4); font-size:0.72rem; padding:3px 8px;" onclick="withdrawBankBalance('${b.key}')">💸 Tarik Saldo</button>
@@ -8003,15 +8003,16 @@ function renderBankBalancesPanel() {
   }).join('');
 }
 
-function openBankLogModal() {
+function openBankLogModal(bankFilter = null) {
   ensureBankBalances();
-  document.getElementById('memberLogTitle').textContent = '📜 Riwayat Mutasi Rekening Transfer';
+  window._currentBankLogFilter = bankFilter;
+  document.getElementById('memberLogTitle').textContent = bankFilter ? `📜 Riwayat Mutasi Bank ${bankFilter}` : '📜 Riwayat Mutasi Rekening Transfer';
   const body = document.getElementById('memberLogBody');
-  const logs = appState.bankLogs || [];
+  const logs = (appState.bankLogs || []).map((l, idx) => ({ l, idx })).filter(x => !bankFilter || x.l.bank === bankFilter);
   if (logs.length === 0) {
-    body.innerHTML = '<p style="color:var(--text-muted); text-align:center; padding:1rem;">Belum ada mutasi rekening.</p>';
+    body.innerHTML = `<p style="color:var(--text-muted); text-align:center; padding:1rem;">Belum ada mutasi untuk ${bankFilter ? 'Bank ' + bankFilter : 'rekening ini'}.</p>`;
   } else {
-    body.innerHTML = logs.map((l, idx) => {
+    body.innerHTML = logs.map(({ l, idx }) => {
       const tgl = new Date(l.ts).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
       const isIn = l.type === 'in';
       return `<div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; padding:0.45rem 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:0.82rem;">
@@ -8055,7 +8056,7 @@ function editBankLogEntry(idx) {
 
   syncToServer();
   renderBankBalancesPanel();
-  openBankLogModal();
+  openBankLogModal(window._currentBankLogFilter || null);
   showToast('✏️ Riwayat mutasi diperbarui.', 'success');
 }
 
@@ -8069,6 +8070,6 @@ function deleteBankLogEntry(idx) {
   appState.bankLogs.splice(idx, 1);
   syncToServer();
   renderBankBalancesPanel();
-  openBankLogModal();
+  openBankLogModal(window._currentBankLogFilter || null);
   showToast('🗑️ Mutasi dihapus & saldo disesuaikan.', 'info');
 }
