@@ -2609,8 +2609,8 @@ function completeCheckout(andPrint = false) {
     cashReceived: cash,
     changeAmount: Math.max(0, cash - currentCheckoutData.totalAmount)
   };
-  if (record.paymentMethod === 'transfer') {
-    recordBankDeposit(record.bankName || 'BCA', currentCheckoutData.totalAmount, `Walk-in ${currentCheckoutData.customerName}`);
+  if (txRecord.paymentMethod === 'transfer') {
+    recordBankDeposit(txRecord.bankName || 'BCA', currentCheckoutData.totalAmount, `Walk-in ${currentCheckoutData.customerName}`);
   }
 
   appState.history.unshift(txRecord);
