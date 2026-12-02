@@ -5755,7 +5755,13 @@ function sendBookingWhatsApp(id) {
   if (!b || !b.customerPhone) return;
   let phone = b.customerPhone.replace(/\D/g, '');
   if (phone.startsWith('0')) phone = '62' + phone.slice(1);
-  const tipe = b.type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat';
+  const pkgLabel = b.duration_label || b.packageName || (() => {
+    const h = Math.max(1, Math.round((b.endTime - b.startTime) / 3600000));
+    return b.type === 'takehome'
+      ? Math.max(1, Math.round(h / 24)) + ' Hari'
+      : (h === 3 ? 'Paket 3 Jam' : (h === 5 ? 'Paket 5 Jam' : h + ' Jam'));
+  })();
+  const tipe = (b.type === 'takehome' ? 'Sewa Bawa Pulang' : 'Main di Tempat') + ` (${pkgLabel})`;
   const dpInfo = b.dpAmount > 0 ? `DP: ${formatRp(b.dpAmount)}` : 'Belum DP';
   const msg = `Halo Kak *${b.customerName}*,\nKonfirmasi Booking *PlayHouseStation*:\n- Unit: *${b.stationName}*\n- Tipe: ${tipe}\n- Jadwal: ${formatBookingTimeRange(b.startTime, b.endTime)}\n- Pembayaran: ${dpInfo}\n\nTerima kasih!`;
   window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
