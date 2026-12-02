@@ -676,6 +676,50 @@
       </div>
     </div>
 
+    <!-- Modal Tutup Sementara & Jadwal Tutup Terjadwal -->
+    <div class="modal-overlay" id="modalTempClose">
+      <div class="modal-content" style="max-width:480px;">
+        <div class="modal-header">
+          <h3>🚪 Tutup Sementara &amp; Jadwal Libur</h3>
+          <button class="modal-close" onclick="closeModal('modalTempClose')">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div style="background:rgba(249,115,22,0.08); border:1px solid rgba(249,115,22,0.3); border-radius:10px; padding:0.85rem; margin-bottom:1rem;">
+            <div style="font-weight:700; font-size:0.86rem; color:#fb923c; margin-bottom:0.5rem;">1. Tutup Sekarang (Hari Ini)</div>
+            <div id="tempCloseNowStatus" style="font-size:0.8rem; color:#cbd5e1; margin-bottom:0.5rem;"></div>
+            <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+              <input type="time" id="tempCloseUntilInput" class="form-input" style="width:auto; padding:0.35rem 0.6rem;" value="17:00">
+              <button class="btn btn-sm" style="background:#f97316; color:#fff;" onclick="activateTempCloseNow()">🚪 Aktifkan Tutup</button>
+              <button class="btn btn-sm btn-outline" id="btnDeactivateTempClose" style="display:none; color:#4ade80; border-color:rgba(34,197,94,0.5);" onclick="deactivateTempCloseNow()">✅ Buka Kembali Sekarang</button>
+            </div>
+          </div>
+
+          <div style="background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.25); border-radius:10px; padding:0.85rem;">
+            <div style="font-weight:700; font-size:0.86rem; color:#38bdf8; margin-bottom:0.5rem;">2. Jadwal Tutup Terjadwal (Tanggal Mendatang)</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.45rem; margin-bottom:0.5rem;">
+              <div>
+                <label style="font-size:0.72rem; color:#94a3b8;">Tanggal</label>
+                <input type="date" id="schedCloseDate" class="form-input" style="padding:0.35rem; font-size:0.8rem;">
+              </div>
+              <div>
+                <label style="font-size:0.72rem; color:#94a3b8;">Dari Jam</label>
+                <input type="time" id="schedCloseStart" class="form-input" style="padding:0.35rem; font-size:0.8rem;" value="11:00">
+              </div>
+              <div>
+                <label style="font-size:0.72rem; color:#94a3b8;">Sampai Jam</label>
+                <input type="time" id="schedCloseEnd" class="form-input" style="padding:0.35rem; font-size:0.8rem;" value="23:59">
+              </div>
+            </div>
+            <div style="display:flex; gap:0.45rem; margin-bottom:0.75rem;">
+              <input type="text" id="schedCloseNote" class="form-input" style="flex:1; padding:0.35rem 0.6rem; font-size:0.8rem;" placeholder="Catatan (opsional, misal: Ada Acara)">
+              <button class="btn btn-primary btn-sm" onclick="addClosedSchedule()">+ Tambah</button>
+            </div>
+            <div id="closedSchedulesList" style="max-height:160px; overflow-y:auto; display:flex; flex-direction:column; gap:0.35rem;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Modal Log Riwayat Stamp Member -->
     <div class="modal-overlay" id="modalMemberLog">
       <div class="modal-content" style="max-width:500px;">
@@ -1676,6 +1720,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-  <script src="app.js?v=20261202n"></script>
+  <script src="app.js?v=20261202o"></script>
 </body>
 </html>

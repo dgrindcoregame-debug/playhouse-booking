@@ -430,6 +430,7 @@ async function loadBusySlots(dateStr) {
   const appData = (storeRow && storeRow.data) ? storeRow.data : { stations: [], dailyRentals: [] };
   st.isBlackout = !!(appData.blackout && appData.blackout.active);
   st.tempClose = (appData.tempClose && appData.tempClose.active && appData.tempClose.untilMs > now) ? appData.tempClose : null;
+  st.closedSchedules = (appData.closedSchedules || []).filter(s => s.endMs > now);
   st.disabledInplaceUnits = appData.disabledInplaceUnits || [];
   renderUnitGrid();
   const busy = [];
@@ -505,12 +506,16 @@ function renderSlotGrid(dateStr) {
     const earliestTvFreeMs = isUnitDisabledInplace ? Math.min(...overlappingTvs.map(b => b.end)) : 0;
     const earliestTvFreeStr = earliestTvFreeMs ? new Date(earliestTvFreeMs).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
     const isTempClosed = st.bookingType === 'inplace' && st.tempClose && slotStart >= now && slotStart < st.tempClose.untilMs;
-    const disabled = (isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTempClosed || isTaken) ? 'disabled' : '';
+    const matchedClosedSched = (st.closedSchedules || []).find(s => slotStart < s.endMs && slotEnd > s.startMs);
+    const isSchedClosed = !!matchedClosedSched;
+    const disabled = (isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTempClosed || isSchedClosed || isTaken) ? 'disabled' : '';
     const selected = timeStr === st.selectedSlot ? 'selected' : '';
     const label    = isUnitDisabledInplace
       ? `${timeStr} — 📺 TV Penuh (Tersedia lagi jam ${earliestTvFreeStr})`
       : isPast
       ? `${timeStr} — (Sudah lewat)`
+      : isSchedClosed
+        ? `${timeStr} — 🚪 Tutup Terjadwal${matchedClosedSched.note ? ` (${matchedClosedSched.note})` : ''}`
       : isTempClosed
         ? `${timeStr} — 🚪 Tutup Sementara (Buka ${st.tempClose.untilLabel})`
       : isBlackoutBlocked
@@ -849,7 +854,11 @@ function renderBookedScheduleList() {
   const tempCloseBanner = st.tempClose
     ? `<div style="background:rgba(249,115,22,0.16); border:1px solid rgba(249,115,22,0.45); color:#fdba74; border-radius:8px; padding:0.55rem 0.75rem; font-size:0.78rem; font-weight:600; margin-bottom:0.35rem;">🚪 <strong>RENTAL TUTUP SEMENTARA:</strong> Main di Tempat buka kembali pukul <strong>${st.tempClose.untilLabel}</strong>.</div>`
     : '';
-  const topBanners = blackoutBanner + tempCloseBanner;
+  const schedCloseBanners = (st.closedSchedules || []).map(s => {
+    const tgl = new Date(s.date + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    return `<div style="background:rgba(249,115,22,0.12); border:1px solid rgba(249,115,22,0.35); color:#fed7aa; border-radius:8px; padding:0.5rem 0.75rem; font-size:0.76rem; font-weight:600; margin-bottom:0.35rem;">📅 <strong>JADWAL TUTUP:</strong> ${tgl} (${s.startTime} – ${s.endTime})${s.note ? ` • ${s.note}` : ''}</div>`;
+  }).join('');
+  const topBanners = blackoutBanner + tempCloseBanner + schedCloseBanners;
 
   if (filtered.length === 0) {
     wrap.innerHTML = topBanners + `<div style="color:#4ade80; font-size:0.8rem; text-align:center; padding:0.75rem; background:rgba(34,197,94,0.08); border:1px dashed rgba(34,197,94,0.3); border-radius:8px;">✅ Semua jadwal untuk filter ini masih kosong / tersedia!</div>`;
@@ -893,6 +902,7 @@ async function loadBookedScheduleBoard() {
     const appData = (storeRow && storeRow.data) ? storeRow.data : {};
     st.isBlackout = !!(appData.blackout && appData.blackout.active);
     st.tempClose = (appData.tempClose && appData.tempClose.active && appData.tempClose.untilMs > now) ? appData.tempClose : null;
+    st.closedSchedules = (appData.closedSchedules || []).filter(s => s.endMs > now);
     const activeStations = (appData.stations || []).filter(s => s.status === 'active');
     const activeDaily = (appData.dailyRentals || []).filter(r => r.status === 'active');
     const localBookings = appData.bookings || [];

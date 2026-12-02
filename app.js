@@ -979,6 +979,7 @@ async function fetchServerData() {
         appState.loyalty = data.loyalty || appState.loyalty || [];
         appState.blackout = data.blackout || null;
         appState.tempClose = data.tempClose || null;
+        appState.closedSchedules = data.closedSchedules || [];
         appState.disabledInplaceUnits = data.disabledInplaceUnits || [];
         if (typeof migrateLoyaltyMembers === 'function') migrateLoyaltyMembers();
         if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
@@ -1009,6 +1010,7 @@ async function fetchServerData() {
         appState.loyalty = data.loyalty || appState.loyalty || [];
         appState.blackout = data.blackout || null;
         appState.tempClose = data.tempClose || null;
+        appState.closedSchedules = data.closedSchedules || [];
         appState.disabledInplaceUnits = data.disabledInplaceUnits || [];
         if (typeof migrateLoyaltyMembers === 'function') migrateLoyaltyMembers();
         if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
@@ -1068,6 +1070,7 @@ async function syncToServer() {
     loyalty: appState.loyalty || [],
     blackout: appState.blackout || null,
     tempClose: appState.tempClose || null,
+    closedSchedules: appState.closedSchedules || [],
     disabledInplaceUnits: appState.disabledInplaceUnits || []
   };
   const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.hostname.startsWith('192.168.') || window.location.protocol === 'file:';
@@ -2244,26 +2247,105 @@ function toggleInplaceUnitAvailability(unitName) {
 }
 
 function toggleTempCloseMode() {
-  const isActive = appState.tempClose && appState.tempClose.active;
-  if (isActive) {
-    appState.tempClose = null;
-    showToast('🚪 Tutup Sementara: OFF — Main di Tempat buka kembali.', 'success');
-  } else {
-    const input = prompt('Perkiraan jam buka kembali? (Format HH:MM, contoh 17:00 atau 19:30)', '17:00');
-    if (input === null) return;
-    const m = String(input).trim().match(/^(\d{1,2})[:.](\d{2})$/);
-    if (!m) { showToast('Format jam tidak valid. Gunakan contoh 17:00.', 'error'); return; }
-    const hh = Math.min(23, Math.max(0, parseInt(m[1], 10)));
-    const mm = Math.min(59, Math.max(0, parseInt(m[2], 10)));
-    const d = new Date();
-    d.setHours(hh, mm, 0, 0);
-    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
-    const label = `${String(hh).padStart(2, '0')}.${String(mm).padStart(2, '0')}`;
-    appState.tempClose = { active: true, untilMs: d.getTime(), untilLabel: label };
-    showToast(`🚪 Tutup Sementara: ON — Main di Tempat ditutup hingga pukul ${label}.`, 'warning');
+  const modal = document.getElementById('modalTempClose');
+  if (!modal) return;
+  const isActive = appState.tempClose && appState.tempClose.active && appState.tempClose.untilMs > Date.now();
+  const statusEl = document.getElementById('tempCloseNowStatus');
+  const btnDeact = document.getElementById('btnDeactivateTempClose');
+  if (statusEl) {
+    statusEl.innerHTML = isActive
+      ? `<span style="color:#fb923c;font-weight:700;">Sedang Tutup s/d pukul ${appState.tempClose.untilLabel}</span>`
+      : '<span style="color:#4ade80;">Saat ini Buka Normal</span>';
   }
+  if (btnDeact) btnDeact.style.display = isActive ? 'inline-flex' : 'none';
+  const dateEl = document.getElementById('schedCloseDate');
+  if (dateEl && !dateEl.value) {
+    const d = new Date();
+    dateEl.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  renderClosedSchedulesList();
+  modal.classList.add('active');
+}
+
+function activateTempCloseNow() {
+  const val = document.getElementById('tempCloseUntilInput')?.value || '17:00';
+  const m = String(val).trim().match(/^(\d{1,2})[:.](\d{2})$/);
+  if (!m) { showToast('Format jam tidak valid.', 'error'); return; }
+  const hh = Math.min(23, Math.max(0, parseInt(m[1], 10)));
+  const mm = Math.min(59, Math.max(0, parseInt(m[2], 10)));
+  const d = new Date();
+  d.setHours(hh, mm, 0, 0);
+  if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+  const label = `${String(hh).padStart(2, '0')}.${String(mm).padStart(2, '0')}`;
+  appState.tempClose = { active: true, untilMs: d.getTime(), untilLabel: label };
   updateTempCloseButton();
   syncToServer();
+  closeModal('modalTempClose');
+  showToast(`🚪 Tutup Sementara: ON — Main di Tempat ditutup hingga pukul ${label}.`, 'warning');
+}
+
+function deactivateTempCloseNow() {
+  appState.tempClose = null;
+  updateTempCloseButton();
+  syncToServer();
+  closeModal('modalTempClose');
+  showToast('🚪 Tutup Sementara: OFF — Main di Tempat buka kembali.', 'success');
+}
+
+function addClosedSchedule() {
+  const dateStr = document.getElementById('schedCloseDate')?.value;
+  const startTime = document.getElementById('schedCloseStart')?.value || '11:00';
+  const endTime = document.getElementById('schedCloseEnd')?.value || '23:59';
+  const note = (document.getElementById('schedCloseNote')?.value || '').trim();
+  if (!dateStr) { showToast('Pilih tanggal terlebih dahulu.', 'error'); return; }
+  const startMs = new Date(`${dateStr}T${startTime}:00`).getTime();
+  const endMs = new Date(`${dateStr}T${endTime}:00`).getTime();
+  if (isNaN(startMs) || isNaN(endMs) || endMs <= startMs) {
+    showToast('Jam selesai harus lebih besar dari jam mulai.', 'error');
+    return;
+  }
+  if (!appState.closedSchedules) appState.closedSchedules = [];
+  appState.closedSchedules.push({
+    id: 'CLS-' + Date.now().toString(36).toUpperCase(),
+    date: dateStr,
+    startTime,
+    endTime,
+    startMs,
+    endMs,
+    note
+  });
+  document.getElementById('schedCloseNote').value = '';
+  renderClosedSchedulesList();
+  syncToServer();
+  showToast('📅 Jadwal tutup terjadwal ditambahkan.', 'success');
+}
+
+function removeClosedSchedule(id) {
+  appState.closedSchedules = (appState.closedSchedules || []).filter(s => s.id !== id);
+  renderClosedSchedulesList();
+  syncToServer();
+  showToast('✅ Jadwal tutup dihapus / dibuka kembali.', 'success');
+}
+
+function renderClosedSchedulesList() {
+  const wrap = document.getElementById('closedSchedulesList');
+  if (!wrap) return;
+  const now = Date.now();
+  const list = (appState.closedSchedules || []).filter(s => s.endMs >= now).sort((a, b) => a.startMs - b.startMs);
+  if (list.length === 0) {
+    wrap.innerHTML = '<div style="color:#64748b; font-size:0.78rem; text-align:center; padding:0.5rem;">Belum ada jadwal tutup terjadwal.</div>';
+    return;
+  }
+  wrap.innerHTML = list.map(s => {
+    const tgl = new Date(s.date + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    return `<div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15,23,42,0.6); padding:0.45rem 0.65rem; border-radius:6px; border:1px solid var(--border-color); font-size:0.78rem;">
+      <div>
+        <strong style="color:#f8fafc;">${tgl}</strong> <span style="color:#38bdf8;">(${s.startTime} – ${s.endTime})</span>
+        ${s.note ? `<div style="color:#94a3b8; font-size:0.72rem;">📝 ${escapeHtml(s.note)}</div>` : ''}
+      </div>
+      <button class="btn btn-sm btn-outline" style="color:#4ade80; border-color:rgba(34,197,94,0.4); padding:2px 8px; font-size:0.72rem;" onclick="removeClosedSchedule('${s.id}')">🔓 Buka</button>
+    </div>`;
+  }).join('');
 }
 
 function updateTempCloseButton() {
