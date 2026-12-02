@@ -979,6 +979,7 @@ async function fetchServerData() {
         appState.loyalty = data.loyalty || appState.loyalty || [];
         appState.blackout = data.blackout || null;
         appState.disabledInplaceUnits = data.disabledInplaceUnits || [];
+        if (typeof migrateLoyaltyMembers === 'function') migrateLoyaltyMembers();
         if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
         if (typeof renderRollingTvButtons === 'function') renderRollingTvButtons();
         appState.serverConnected = true;
@@ -1006,6 +1007,7 @@ async function fetchServerData() {
         appState.loyalty = data.loyalty || appState.loyalty || [];
         appState.blackout = data.blackout || null;
         appState.disabledInplaceUnits = data.disabledInplaceUnits || [];
+        if (typeof migrateLoyaltyMembers === 'function') migrateLoyaltyMembers();
         if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
         if (typeof renderRollingTvButtons === 'function') renderRollingTvButtons();
         appState.serverConnected = true;
@@ -7082,6 +7084,7 @@ _Dikirim otomatis dari sistem kasir PlayHouseStation Billing ${new Date().toLoca
 window.addEventListener('DOMContentLoaded', () => {
   initSupabaseAdminAuth();
   initLaporanDropdowns();
+  migrateLoyaltyMembers();
   updateBlackoutButton();
   renderRollingTvButtons();
   setInterval(checkUpcomingOnlineBookings, 60000);
@@ -7107,24 +7110,81 @@ function autoStartDueInplaceBookings() {
 // SISTEM LOYALTY STEMPEL OTOMATIS
 // ─────────────────────────────────────────────────────────────────
 function findLoyaltyByName(name) {
+function normalizeWaPhone(p) {
+  let s = String(p || '').replace(/\D/g, '');
+  if (s.startsWith('0')) s = '62' + s.slice(1);
+  return s;
+}
+
+function migrateLoyaltyMembers() {
+  if (!appState.loyalty) appState.loyalty = [];
+  let maxNum = 0;
+  appState.loyalty.forEach(c => {
+    const m = String(c.memberId || '').match(/^MBR-(\d+)$/i);
+    if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+  });
+  let changed = false;
+  appState.loyalty.forEach(c => {
+    if (!c.memberId) {
+      maxNum++;
+      c.memberId = 'MBR-' + String(maxNum).padStart(3, '0');
+      changed = true;
+    }
+    if (c.phone === undefined) c.phone = '';
+    if (c.notes === undefined) c.notes = '';
+    if (!Array.isArray(c.logs)) c.logs = [];
+  });
+  if (changed) saveLocalCopyOnly();
+}
+
+function addMemberStampLog(cust, delta, reason) {
+  if (!cust) return;
+  if (!Array.isArray(cust.logs)) cust.logs = [];
+  cust.logs.unshift({
+    ts: Date.now(),
+    delta: Number(delta || 0),
+    balance: Number(cust.stamps || 0),
+    reason: reason || ''
+  });
+  if (cust.logs.length > 50) cust.logs = cust.logs.slice(0, 50);
+}
+
+function findLoyaltyByName(name, phone = '') {
+  if (!appState.loyalty) appState.loyalty = [];
+  const normPhone = normalizeWaPhone(phone);
+  if (normPhone.length >= 8) {
+    const byPhone = appState.loyalty.find(c => normalizeWaPhone(c.phone) === normPhone);
+    if (byPhone) return byPhone;
+  }
   const key = String(name || '').trim().toLowerCase();
   if (!key) return null;
-  if (!appState.loyalty) appState.loyalty = [];
   return appState.loyalty.find(c => (c.name || '').trim().toLowerCase() === key) || null;
 }
 
-function ensureLoyaltyCustomer(name) {
+function ensureLoyaltyCustomer(name, phone = '') {
   const clean = String(name || '').trim();
   if (!appState.loyalty) appState.loyalty = [];
-  let cust = findLoyaltyByName(clean);
+  migrateLoyaltyMembers();
+  let cust = findLoyaltyByName(clean, phone);
   if (!cust) {
+    let maxNum = 0;
+    appState.loyalty.forEach(c => {
+      const m = String(c.memberId || '').match(/^MBR-(\d+)$/i);
+      if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+    });
     cust = {
       id: 'LOY-' + Date.now().toString(36).toUpperCase(),
+      memberId: 'MBR-' + String(maxNum + 1).padStart(3, '0'),
       name: clean,
+      phone: String(phone || '').trim(),
+      notes: '',
       stamps: 0,
+      logs: [],
       updatedAt: Date.now()
     };
     appState.loyalty.push(cust);
+  } else if (phone && !cust.phone) {
+    cust.phone = String(phone).trim();
   }
   return cust;
 }
@@ -7133,16 +7193,26 @@ function handleStartCustomerNameInput(val) {
   const acList = document.getElementById('loyaltyAutocompleteList');
   const query = String(val || '').trim().toLowerCase();
   if (!appState.loyalty) appState.loyalty = [];
+  migrateLoyaltyMembers();
 
   if (acList) {
     const matches = query
-      ? appState.loyalty.filter(c => (c.name || '').toLowerCase().includes(query))
+      ? appState.loyalty.filter(c =>
+          (c.name || '').toLowerCase().includes(query) ||
+          (c.memberId || '').toLowerCase().includes(query) ||
+          (c.phone || '').toLowerCase().includes(query) ||
+          (c.notes || '').toLowerCase().includes(query)
+        )
       : appState.loyalty.slice(0, 8);
     if (matches.length > 0 && query.length > 0) {
       acList.innerHTML = matches.slice(0, 8).map(c => `
         <div onclick="selectLoyaltyAutocomplete('${escapeHtml(c.name)}')" style="padding:0.5rem 0.75rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.06); font-size:0.85rem;" onmouseover="this.style.background='rgba(56,189,248,0.15)'" onmouseout="this.style.background='transparent'">
-          <span style="color:#f8fafc; font-weight:600;">${escapeHtml(c.name)}</span>
-          <span style="color:#fbbf24; font-size:0.78rem; font-weight:700;">⭐ ${c.stamps || 0} stempel</span>
+          <div>
+            <span style="color:#38bdf8; font-size:0.72rem; font-weight:700; margin-right:4px;">${escapeHtml(c.memberId || '')}</span>
+            <span style="color:#f8fafc; font-weight:600;">${escapeHtml(c.name)}</span>
+            ${c.notes ? `<div style="font-size:0.72rem; color:#94a3b8;">📝 ${escapeHtml(c.notes)}</div>` : ''}
+          </div>
+          <span style="color:#fbbf24; font-size:0.78rem; font-weight:700;">⭐ ${c.stamps || 0} stamp</span>
         </div>
       `).join('');
       acList.style.display = 'block';
@@ -7275,7 +7345,121 @@ function deleteLoyaltyCustomer(id) {
   appState.loyalty = (appState.loyalty || []).filter(c => c.id !== id);
   syncToServer();
   renderLoyaltyModalList();
-  showToast(`Pelanggan "${cust.name}" dihapus dari loyalty.`, 'info');
+  renderMemberTab();
+  showToast(`Pelanggan "${cust.name}" dihapus dari member.`, 'info');
+}
+
+function renderMemberTab() {
+  const tbody = document.getElementById('memberTableBody');
+  if (!tbody) return;
+  migrateLoyaltyMembers();
+  const q = (document.getElementById('memberSearchInput')?.value || '').trim().toLowerCase();
+  const list = [...(appState.loyalty || [])]
+    .filter(c => !q ||
+      (c.name || '').toLowerCase().includes(q) ||
+      (c.memberId || '').toLowerCase().includes(q) ||
+      (c.phone || '').toLowerCase().includes(q) ||
+      (c.notes || '').toLowerCase().includes(q)
+    )
+    .sort((a, b) => (b.stamps || 0) - (a.stamps || 0));
+
+  if (list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:var(--text-muted);">Belum ada data member yang sesuai.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list.map(c => `
+    <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+      <td style="padding:0.55rem 0.65rem;"><span style="color:#38bdf8; font-weight:700;">${escapeHtml(c.memberId || '-')}</span></td>
+      <td style="padding:0.55rem 0.65rem;">
+        <strong style="color:#f8fafc;">${escapeHtml(c.name)}</strong>
+        ${c.notes ? `<div style="font-size:0.74rem; color:#94a3b8;">📝 ${escapeHtml(c.notes)}</div>` : ''}
+      </td>
+      <td style="padding:0.55rem 0.65rem; color:#cbd5e1;">${c.phone ? escapeHtml(c.phone) : '<span style="color:#64748b;">—</span>'}</td>
+      <td style="padding:0.55rem 0.65rem; text-align:center;">
+        <span style="background:rgba(251,191,36,0.16); color:#fbbf24; padding:3px 10px; border-radius:999px; font-weight:800;">⭐ ${c.stamps || 0}</span>
+      </td>
+      <td style="padding:0.55rem 0.65rem; text-align:right;">
+        <div style="display:inline-flex; gap:4px; flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" onclick="adjustLoyaltyStamps('${c.id}', 1); renderMemberTab()">+1</button>
+          <button class="btn btn-outline btn-sm" onclick="adjustLoyaltyStamps('${c.id}', -1); renderMemberTab()">-1</button>
+          <button class="btn btn-outline btn-sm" onclick="openMemberLogModal('${c.id}')" title="Log Riwayat">📜</button>
+          <button class="btn btn-outline btn-sm" onclick="openMemberFormModal('${c.id}')" title="Edit">✏️</button>
+          <button class="btn btn-outline btn-sm" style="color:#f87171;" onclick="deleteLoyaltyCustomer('${c.id}')" title="Hapus">🗑️</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openMemberFormModal(id = null) {
+  const modal = document.getElementById('modalMemberForm');
+  if (!modal) return;
+  const cust = id ? (appState.loyalty || []).find(c => c.id === id) : null;
+  document.getElementById('memberFormTitle').textContent = cust ? `✏️ Edit Member (${cust.memberId || ''})` : '👑 Tambah Member Baru';
+  document.getElementById('memberEditId').value = cust ? cust.id : '';
+  document.getElementById('memberFormName').value = cust ? (cust.name || '') : '';
+  document.getElementById('memberFormPhone').value = cust ? (cust.phone || '') : '';
+  document.getElementById('memberFormNotes').value = cust ? (cust.notes || '') : '';
+  document.getElementById('memberFormStamps').value = cust ? (cust.stamps || 0) : 0;
+  modal.classList.add('active');
+}
+
+function saveMemberFromModal() {
+  const editId = document.getElementById('memberEditId').value;
+  const name = (document.getElementById('memberFormName').value || '').trim();
+  const phone = (document.getElementById('memberFormPhone').value || '').trim();
+  const notes = (document.getElementById('memberFormNotes').value || '').trim();
+  const stamps = Math.max(0, parseInt(document.getElementById('memberFormStamps').value, 10) || 0);
+  if (!name) { showToast('Nama pelanggan wajib diisi.', 'error'); return; }
+
+  if (editId) {
+    const cust = (appState.loyalty || []).find(c => c.id === editId);
+    if (cust) {
+      const diff = stamps - Number(cust.stamps || 0);
+      cust.name = name;
+      cust.phone = phone;
+      cust.notes = notes;
+      cust.stamps = stamps;
+      cust.updatedAt = Date.now();
+      if (diff !== 0) addMemberStampLog(cust, diff, 'Edit manual kasir');
+    }
+    showToast('Data member diperbarui.', 'success');
+  } else {
+    const cust = ensureLoyaltyCustomer(name, phone);
+    cust.notes = notes;
+    cust.stamps = stamps;
+    if (stamps > 0) addMemberStampLog(cust, stamps, 'Saldo awal member');
+    showToast(`Member baru ${cust.memberId} (${cust.name}) ditambahkan!`, 'success');
+  }
+  closeModal('modalMemberForm');
+  syncToServer();
+  renderMemberTab();
+}
+
+function openMemberLogModal(id) {
+  const cust = (appState.loyalty || []).find(c => c.id === id);
+  if (!cust) return;
+  document.getElementById('memberLogTitle').textContent = `📜 Riwayat Stamp — ${cust.name} (${cust.memberId || ''})`;
+  const body = document.getElementById('memberLogBody');
+  const logs = cust.logs || [];
+  if (logs.length === 0) {
+    body.innerHTML = '<p style="color:var(--text-muted); text-align:center; padding:1rem;">Belum ada riwayat perubahan stamp.</p>';
+  } else {
+    body.innerHTML = logs.map(l => {
+      const tgl = new Date(l.ts).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const sign = l.delta >= 0 ? `+${l.delta}` : `${l.delta}`;
+      const col = l.delta >= 0 ? '#4ade80' : '#f87171';
+      return `<div style="display:flex; justify-content:space-between; align-items:center; padding:0.45rem 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:0.82rem;">
+        <div>
+          <div style="color:#e2e8f0; font-weight:600;">${escapeHtml(l.reason || 'Aktivitas')}</div>
+          <div style="color:#64748b; font-size:0.72rem;">${tgl} • Sisa: ⭐ ${l.balance}</div>
+        </div>
+        <span style="color:${col}; font-weight:800;">${sign}</span>
+      </div>`;
+    }).join('');
+  }
+  document.getElementById('modalMemberLog').classList.add('active');
 }
 
 function editLoyaltyStampsPrompt(id) {
