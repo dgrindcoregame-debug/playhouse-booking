@@ -1430,6 +1430,12 @@ function renderStations() {
             <span>Tarif Rental:</span>
             <span class="rate-amount">${formatRp(station.hourlyRate)} / jam</span>
           </div>
+          ${!isAvailable ? `
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.82rem; margin-bottom:0.5rem; padding:0.35rem 0.6rem; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.22); border-radius:8px; cursor:pointer;" onclick="editActiveCustomerName('${station.id}')" title="Klik untuk edit nama pelanggan">
+              <span style="color:#94a3b8;">👤 Pelanggan:</span>
+              <strong style="color:#38bdf8; text-decoration:underline dotted;">${escapeHtml(station.customerName || 'Tamu')} ✏️</strong>
+            </div>
+          ` : ''}
 
           ${isRinging ? `
             <div class="card-alarm-banner">
@@ -2396,6 +2402,18 @@ function updateBlackoutButton() {
     btn.style.color = '#fbbf24';
     btn.style.borderColor = 'rgba(251,191,36,0.5)';
   }
+}
+
+function editActiveCustomerName(stationId) {
+  const station = (appState.stations || []).find(s => s.id === stationId);
+  if (!station || station.status === 'available') return;
+  const newName = prompt(`Edit Nama Pelanggan (${station.name}):`, station.customerName || '');
+  if (newName === null) return;
+  const clean = newName.trim() || 'Tamu';
+  station.customerName = clean;
+  renderStations();
+  syncToServer();
+  showToast(`👤 Nama pelanggan di ${station.name} diubah menjadi "${clean}".`, 'success');
 }
 
 function saveBlackoutRemaining(stationId) {
