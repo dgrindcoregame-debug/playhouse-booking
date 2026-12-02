@@ -272,7 +272,7 @@ function renderUnitGrid() {
     return `
     <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" onclick="selectConsole('${u.id}')">
       <div class="bk-opt-title">${u.emoji} ${u.label}</div>
-      <div class="bk-opt-sub">${isOff ? `<span style="color:#fbbf24;">📺 TV Penuh${nextTvFreeStr ? ` (Tersedia ${nextTvFreeStr})` : ' Saat Ini'}</span>` : `Stok: ${u.stock} unit`}</div>
+      ${isOff ? `<div class="bk-opt-sub"><span style="color:#fbbf24;">📺 TV Penuh${nextTvFreeStr ? ` (Tersedia ${nextTvFreeStr})` : ' Saat Ini'}</span></div>` : ''}
       <div class="bk-opt-price">${st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →'}</div>
     </div>
   `;
