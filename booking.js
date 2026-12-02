@@ -435,6 +435,8 @@ async function loadBusySlots(dateStr) {
   renderUnitGrid();
   const busy = [];
   const allInplaceBusy = [];
+  const ps5DigitalTakehome = [];
+  const ps5DiscTakehome = [];
   // Jeda berdasarkan sesi SEBELUMNYA: Main di Tempat = 10 menit, Sewa Bawa Pulang = 1 jam
   const GAP_INPLACE_MS  = 10 * 60 * 1000;
   const GAP_TAKEHOME_MS = 60 * 60 * 1000;
@@ -451,15 +453,24 @@ async function loadBusySlots(dateStr) {
   // Sewa harian aktif (mundur otomatis jika lewat jadwal tapi belum dikembalikan di kasir) -> jeda 1 jam
   (appData.dailyRentals || []).forEach(r => {
     if (r.status !== 'active') return;
-    if (mapDailyConsole(r) !== st.consoleType) return;
+    const mapped = mapDailyConsole(r);
+    const rStart = new Date(r.startDate).getTime();
     const rEnd = Math.max(new Date(r.dueDate).getTime(), now);
-    busy.push({ start: new Date(r.startDate).getTime(), end: rEnd + GAP_TAKEHOME_MS, src: 'daily' });
+    if (mapped === 'PS5 Slim Digital') ps5DigitalTakehome.push({ start: rStart, end: rEnd });
+    if (mapped === 'PS5 Slim Disc') ps5DiscTakehome.push({ start: rStart, end: rEnd });
+    if (mapped !== st.consoleType) return;
+    busy.push({ start: rStart, end: rEnd + GAP_TAKEHOME_MS, src: 'daily' });
   });
 
   // Booking terjadwal/fix di kasir (appData.bookings)
   (appData.bookings || []).forEach(b => {
     if (b.status !== 'confirmed' && b.status !== 'checked_in') return;
-    if (mapBookingConsole(b) !== st.consoleType) return;
+    const mapped = mapBookingConsole(b);
+    if (b.type === 'takehome') {
+      if (mapped === 'PS5 Slim Digital') ps5DigitalTakehome.push({ start: Number(b.startTime), end: Number(b.endTime) });
+      if (mapped === 'PS5 Slim Disc') ps5DiscTakehome.push({ start: Number(b.startTime), end: Number(b.endTime) });
+    }
+    if (mapped !== st.consoleType) return;
     const gap = b.type === 'takehome' ? GAP_TAKEHOME_MS : GAP_INPLACE_MS;
     busy.push({ start: Number(b.startTime), end: Number(b.endTime) + gap, src: 'kasir_booking' });
   });
@@ -467,6 +478,10 @@ async function loadBusySlots(dateStr) {
   // Booking online (Pending aktif / Confirmed)
   (onlineRows || []).forEach(b => {
     if (b.status === 'Pending' && new Date(b.expires_at).getTime() < now) return;
+    if (b.booking_type === 'takehome') {
+      if (b.console_type === 'PS5 Slim Digital') ps5DigitalTakehome.push({ start: b.start_time, end: b.end_time });
+      if (b.console_type === 'PS5 Slim Disc') ps5DiscTakehome.push({ start: b.start_time, end: b.end_time });
+    }
     if (b.console_type !== st.consoleType) return;
     const gap = b.booking_type === 'takehome' ? GAP_TAKEHOME_MS : GAP_INPLACE_MS;
     busy.push({ start: b.start_time, end: b.end_time + gap, src: 'online' });
@@ -474,6 +489,8 @@ async function loadBusySlots(dateStr) {
 
   st.busySlots = busy;
   st.allInplaceBusy = allInplaceBusy;
+  st.ps5DigitalTakehome = ps5DigitalTakehome;
+  st.ps5DiscTakehome = ps5DiscTakehome;
 }
 
 function renderSlotGrid(dateStr) {
@@ -508,7 +525,11 @@ function renderSlotGrid(dateStr) {
     const isTempClosed = st.bookingType === 'inplace' && st.tempClose && slotStart >= now && slotStart < st.tempClose.untilMs;
     const matchedClosedSched = (st.closedSchedules || []).find(s => slotStart < s.endMs && slotEnd > s.startMs);
     const isSchedClosed = !!matchedClosedSched;
-    const disabled = (isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTempClosed || isSchedClosed || isTaken) ? 'disabled' : '';
+    const isPs4Pro4Locked = st.bookingType === 'inplace' && st.consoleType === 'PS4 Pro 4' && !(
+      (st.ps5DigitalTakehome || []).some(b => slotStart < b.end && slotEnd > b.start) &&
+      (st.ps5DiscTakehome || []).some(b => slotStart < b.end && slotEnd > b.start)
+    );
+    const disabled = (isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTempClosed || isSchedClosed || isPs4Pro4Locked || isTaken) ? 'disabled' : '';
     const selected = timeStr === st.selectedSlot ? 'selected' : '';
     const label    = isUnitDisabledInplace
       ? `${timeStr} — 📺 TV Penuh (Tersedia lagi jam ${earliestTvFreeStr})`
@@ -516,6 +537,8 @@ function renderSlotGrid(dateStr) {
       ? `${timeStr} — (Sudah lewat)`
       : isSchedClosed
         ? `${timeStr} — 🚪 Tutup Terjadwal${matchedClosedSched.note ? ` (${matchedClosedSched.note})` : ''}`
+      : isPs4Pro4Locked
+        ? `${timeStr} — 📺 Khusus Bawa Pulang (2 PS5 Belum Disewa Harian)`
       : isTempClosed
         ? `${timeStr} — 🚪 Tutup Sementara (Buka ${st.tempClose.untilLabel})`
       : isBlackoutBlocked
