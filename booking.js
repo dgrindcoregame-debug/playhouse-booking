@@ -274,17 +274,21 @@ function renderUnitGrid() {
   }
   grid.innerHTML = UNITS.map(u => {
     const isPs4Pro4Blocked = st.bookingType === 'inplace' && u.id === 'PS4 Pro 4' && !isBothPs5TakehomeNow;
-    const isOff = disabledUnits.includes(u.id) || (st.bookingType === 'inplace' && isTvFullNow);
+    const isManualOff = st.bookingType === 'inplace' && disabledUnits.includes(u.id);
+    const isOff = isManualOff || (st.bookingType === 'inplace' && isTvFullNow);
+    const isCardBlocked = isPs4Pro4Blocked || isManualOff;
     const subNote = isPs4Pro4Blocked
       ? `<div class="bk-opt-sub"><span style="color:#f87171;">📺 Khusus Bawa Pulang</span></div>`
+      : isManualOff
+      ? `<div class="bk-opt-sub"><span style="color:#f87171;">🚫 Nonaktif (Rolling TV)</span></div>`
       : isTempClosedNow
       ? `<div class="bk-opt-sub"><span style="color:#fb923c;">🚪 Tutup s/d ${st.tempClose.untilLabel}</span></div>`
       : (isOff ? `<div class="bk-opt-sub"><span style="color:#fbbf24;">📺 TV Penuh${nextTvFreeStr ? ` (Tersedia ${nextTvFreeStr})` : ' Saat Ini'}</span></div>` : '');
     return `
-    <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" ${isPs4Pro4Blocked ? 'style="opacity:0.45;cursor:not-allowed;"' : `onclick="selectConsole('${u.id}')"`}>
+    <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" ${isCardBlocked ? 'style="opacity:0.45;cursor:not-allowed;"' : `onclick="selectConsole('${u.id}')"`}>
       <div class="bk-opt-title">${u.emoji} ${u.label}</div>
       ${subNote}
-      <div class="bk-opt-price">${isPs4Pro4Blocked ? 'Aktif jika 2 PS5 disewa' : (st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →')}</div>
+      <div class="bk-opt-price">${isPs4Pro4Blocked ? 'Aktif jika 2 PS5 disewa' : (isManualOff ? 'Khusus Bawa Pulang' : (st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →'))}</div>
     </div>
   `;
   }).join('');
@@ -527,6 +531,7 @@ function renderSlotGrid(dateStr) {
     const sisa     = Math.max(0, stock - usedCount);
     const overlappingTvs = (st.allInplaceBusy || []).filter(b => slotStart < b.end && slotEnd > b.start);
     const tvUsedAtSlot = overlappingTvs.length;
+    const isManualDisabledInplace = st.bookingType === 'inplace' && (st.disabledInplaceUnits || []).includes(st.consoleType);
     const isUnitDisabledInplace = st.bookingType === 'inplace' && tvUsedAtSlot >= MAX_TV_SLOTS;
     const earliestTvFreeMs = isUnitDisabledInplace ? Math.min(...overlappingTvs.map(b => b.end)) : 0;
     const earliestTvFreeStr = earliestTvFreeMs ? new Date(earliestTvFreeMs).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -537,9 +542,11 @@ function renderSlotGrid(dateStr) {
       (st.ps5DigitalTakehome || []).some(b => slotStart < b.end && slotEnd > b.start) &&
       (st.ps5DiscTakehome || []).some(b => slotStart < b.end && slotEnd > b.start)
     );
-    const disabled = (isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTempClosed || isSchedClosed || isPs4Pro4Locked || isTaken) ? 'disabled' : '';
+    const disabled = (isManualDisabledInplace || isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTempClosed || isSchedClosed || isPs4Pro4Locked || isTaken) ? 'disabled' : '';
     const selected = timeStr === st.selectedSlot ? 'selected' : '';
-    const label    = isUnitDisabledInplace
+    const label    = isManualDisabledInplace
+      ? `${timeStr} — 🚫 Nonaktif (Rolling TV)`
+      : isUnitDisabledInplace
       ? `${timeStr} — 📺 TV Penuh (Tersedia lagi jam ${earliestTvFreeStr})`
       : isPast
       ? `${timeStr} — (Sudah lewat)`
