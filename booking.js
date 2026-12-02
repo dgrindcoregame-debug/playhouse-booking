@@ -1071,7 +1071,7 @@ async function cekMemberStamp() {
   const raw = (qEl.value || '').trim();
   if (!raw) {
     resEl.style.display = 'block';
-    resEl.innerHTML = '<div style="color:#f87171; font-size:0.8rem;">Masukkan No. WA atau ID Member (contoh: 0812... atau MBR-001).</div>';
+    resEl.innerHTML = '<div style="color:#f87171; font-size:0.8rem;">Masukkan No. WA atau Nama Lengkap Anda.</div>';
     return;
   }
   if (typeof supabaseClient === 'undefined' || !supabaseClient) {
@@ -1090,15 +1090,18 @@ async function cekMemberStamp() {
     if (qPhone.startsWith('0')) qPhone = '62' + qPhone.slice(1);
 
     const found = loyalty.find(c => {
-      if ((c.memberId || '').toLowerCase() === qLow) return true;
       let cp = String(c.phone || '').replace(/\D/g, '');
       if (cp.startsWith('0')) cp = '62' + cp.slice(1);
       if (qPhone.length >= 8 && cp === qPhone) return true;
+      const cNameLow = String(c.name || '').trim().toLowerCase();
+      if (cNameLow === qLow) return true;
+      if (qLow.length >= 4 && cNameLow.includes(qLow)) return true;
+      if ((c.memberId || '').toLowerCase() === qLow) return true;
       return false;
     });
 
     if (!found) {
-      resEl.innerHTML = '<div style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:8px; padding:0.65rem 0.85rem; font-size:0.8rem; color:#fca5a5;">❌ Data member tidak ditemukan. Pastikan No. WA atau ID Member benar, atau hubungi admin jika belum terdaftar.</div>';
+      resEl.innerHTML = '<div style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:8px; padding:0.65rem 0.85rem; font-size:0.8rem; color:#fca5a5;">❌ Data member tidak ditemukan. Pastikan No. WA atau Nama Lengkap sudah benar, atau hubungi admin jika belum terdaftar.</div>';
       return;
     }
 
