@@ -262,11 +262,13 @@ function renderUnitGrid() {
   const disabledUnits = st.bookingType === 'inplace' ? (st.disabledInplaceUnits || []) : [];
   const nowMs = Date.now();
   const activeTvEnds = (st.allInplaceBusy || []).filter(b => b.start <= nowMs && b.end > nowMs).map(b => b.end);
-  const nextTvFreeStr = (activeTvEnds.length >= MAX_TV_SLOTS)
+  const isTvFullNow = activeTvEnds.length >= MAX_TV_SLOTS;
+  const nextTvFreeStr = isTvFullNow
     ? new Date(Math.min(...activeTvEnds)).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
     : '';
   grid.innerHTML = UNITS.map(u => {
-    const isOff = disabledUnits.includes(u.id);
+    const isOff = disabledUnits.includes(u.id) || (st.bookingType === 'inplace' && isTvFullNow);
+    const isUnitBusyNow = (st.allInplaceBusy || []).some(b => b.start <= nowMs && b.end > nowMs);
     return `
     <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" onclick="selectConsole('${u.id}')">
       <div class="bk-opt-title">${u.emoji} ${u.label}</div>
@@ -495,7 +497,7 @@ function renderSlotGrid(dateStr) {
     const sisa     = Math.max(0, stock - usedCount);
     const overlappingTvs = (st.allInplaceBusy || []).filter(b => slotStart < b.end && slotEnd > b.start);
     const tvUsedAtSlot = overlappingTvs.length;
-    const isUnitDisabledInplace = st.bookingType === 'inplace' && (st.disabledInplaceUnits || []).includes(st.consoleType) && tvUsedAtSlot >= MAX_TV_SLOTS;
+    const isUnitDisabledInplace = st.bookingType === 'inplace' && tvUsedAtSlot >= MAX_TV_SLOTS;
     const earliestTvFreeMs = isUnitDisabledInplace ? Math.min(...overlappingTvs.map(b => b.end)) : 0;
     const earliestTvFreeStr = earliestTvFreeMs ? new Date(earliestTvFreeMs).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
     const disabled = (isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTaken) ? 'disabled' : '';
