@@ -5663,6 +5663,20 @@ function saveBookingFromModal() {
         startTime, endTime, dpAmount, payStatus, notes,
         totalPrice: calcTotalPrice, total_price: calcTotalPrice
       };
+      if (!appState.bookings[idx].bankRecorded) {
+        const paidNow = payStatus === 'paid' ? (dpAmount > 0 ? dpAmount : calcTotalPrice) : dpAmount;
+        if (paidNow > 0) {
+          const ans = prompt(`Catat pembayaran ${customerName} (${formatRp(paidNow)}) ke rekening bank?\nKetik: BCA / Mandiri / BRI (atau Kosongkan/Batal jika sudah dicatat)`, '');
+          if (ans) {
+            const low = ans.trim().toLowerCase();
+            if (low.includes('bca') || low.includes('mandiri') || low.includes('bri')) {
+              const bank = low.includes('mandiri') ? 'Mandiri' : (low.includes('bri') ? 'BRI' : 'BCA');
+              recordBankDeposit(bank, paidNow, `Booking ${customerName}`);
+              appState.bookings[idx].bankRecorded = true;
+            }
+          }
+        }
+      }
       if (appState.bookings[idx].onlineId && typeof supabaseClient !== 'undefined' && supabaseClient) {
         supabaseClient.from('online_bookings')
           .update({ start_time: startTime, end_time: endTime })
@@ -5690,6 +5704,17 @@ function saveBookingFromModal() {
       createdAt: Date.now()
     });
     showToast('Booking fix berhasil disimpan!', 'success');
+    const paidNow = payStatus === 'paid' ? (dpAmount > 0 ? dpAmount : calcTotalPrice) : dpAmount;
+    if (paidNow > 0) {
+      const ans = prompt(`Pembayaran ${customerName} (${formatRp(paidNow)}) masuk ke mana?\nKetik: BCA / Mandiri / BRI / Tunai`, 'BCA');
+      if (ans) {
+        const low = ans.trim().toLowerCase();
+        if (low.includes('bca') || low.includes('mandiri') || low.includes('bri')) {
+          const bank = low.includes('mandiri') ? 'Mandiri' : (low.includes('bri') ? 'BRI' : 'BCA');
+          recordBankDeposit(bank, paidNow, `Booking Manual ${customerName}`);
+        }
+      }
+    }
   }
 
   closeModal('modalBooking');
@@ -6470,7 +6495,7 @@ async function confirmOnlineBooking(id) {
     .eq('id', id);
   if (error) { showToast('❌ Gagal konfirmasi: ' + error.message, 'error'); return; }
   if (row) {
-    const nom = Number(row.payment_nominal || 0);
+    const nom = Number(row.payment_nominal || (row.payment_status === 'LUNAS' ? row.total_price : 0) || 0);
     if (nom > 0 && String(row.payment_method || '').toLowerCase().includes('transfer')) {
       const bank = pickBankPrompt(`Transfer Booking Online ${row.customer_name || ''} (${formatRp(nom)})`);
       recordBankDeposit(bank, nom, `Booking Online ${row.customer_name || ''}`);
