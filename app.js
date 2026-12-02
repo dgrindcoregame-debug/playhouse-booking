@@ -7890,17 +7890,64 @@ function openBankLogModal() {
   if (logs.length === 0) {
     body.innerHTML = '<p style="color:var(--text-muted); text-align:center; padding:1rem;">Belum ada mutasi rekening.</p>';
   } else {
-    body.innerHTML = logs.map(l => {
+    body.innerHTML = logs.map((l, idx) => {
       const tgl = new Date(l.ts).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
       const isIn = l.type === 'in';
-      return `<div style="display:flex; justify-content:space-between; align-items:center; padding:0.45rem 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:0.82rem;">
-        <div>
+      return `<div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; padding:0.45rem 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:0.82rem;">
+        <div style="flex:1;">
           <div style="color:#e2e8f0; font-weight:600;">[Bank ${l.bank}] ${escapeHtml(l.note || '')}</div>
           <div style="color:#64748b; font-size:0.72rem;">${tgl} • Sisa: ${formatRp(l.balance)}</div>
         </div>
         <span style="color:${isIn ? '#4ade80' : '#f87171'}; font-weight:800;">${isIn ? '+' : '-'}${formatRp(l.amount)}</span>
+        <div style="display:inline-flex; gap:3px;">
+          <button class="btn btn-outline btn-sm" style="padding:2px 6px; font-size:0.7rem;" onclick="editBankLogEntry(${idx})" title="Edit Mutasi">✏️</button>
+          <button class="btn btn-outline btn-sm" style="padding:2px 6px; font-size:0.7rem; color:#f87171;" onclick="deleteBankLogEntry(${idx})" title="Hapus Mutasi">🗑️</button>
+        </div>
       </div>`;
     }).join('');
   }
   document.getElementById('modalMemberLog').classList.add('active');
+}
+
+function editBankLogEntry(idx) {
+  ensureBankBalances();
+  const l = appState.bankLogs[idx];
+  if (!l) return;
+  const newBankRaw = prompt('Nama Bank (BCA / Mandiri / BRI):', l.bank);
+  if (newBankRaw === null) return;
+  const newBank = ['BCA', 'Mandiri', 'BRI'].find(b => b.toLowerCase() === newBankRaw.trim().toLowerCase()) || l.bank;
+  const newAmtRaw = prompt('Nominal (Rp):', String(l.amount));
+  if (newAmtRaw === null) return;
+  const newAmt = parseInt(String(newAmtRaw).replace(/\D/g, ''), 10) || 0;
+  if (newAmt <= 0) { showToast('Nominal tidak valid.', 'error'); return; }
+  const newNote = prompt('Keterangan:', l.note || '') || l.note || '';
+
+  // Kembalikan efek mutasi lama ke saldo, lalu terapkan mutasi baru
+  const oldSign = l.type === 'in' ? 1 : -1;
+  appState.bankBalances[l.bank] = Math.max(0, Number(appState.bankBalances[l.bank] || 0) - oldSign * Number(l.amount || 0));
+  appState.bankBalances[newBank] = Math.max(0, Number(appState.bankBalances[newBank] || 0) + oldSign * newAmt);
+
+  l.bank = newBank;
+  l.amount = newAmt;
+  l.note = newNote;
+  l.balance = appState.bankBalances[newBank];
+
+  syncToServer();
+  renderBankBalancesPanel();
+  openBankLogModal();
+  showToast('✏️ Riwayat mutasi diperbarui.', 'success');
+}
+
+function deleteBankLogEntry(idx) {
+  ensureBankBalances();
+  const l = appState.bankLogs[idx];
+  if (!l) return;
+  if (!confirm(`Hapus mutasi [Bank ${l.bank}] ${formatRp(l.amount)}? Saldo bank akan disesuaikan otomatis.`)) return;
+  const sign = l.type === 'in' ? 1 : -1;
+  appState.bankBalances[l.bank] = Math.max(0, Number(appState.bankBalances[l.bank] || 0) - sign * Number(l.amount || 0));
+  appState.bankLogs.splice(idx, 1);
+  syncToServer();
+  renderBankBalancesPanel();
+  openBankLogModal();
+  showToast('🗑️ Mutasi dihapus & saldo disesuaikan.', 'info');
 }
