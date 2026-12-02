@@ -7369,15 +7369,18 @@ async function backfillMemberPhonesFromSupabase() {
     if (!data || data.length === 0) return;
     let updated = false;
     needPhone.forEach(c => {
-      const cLow = c.name.trim().toLowerCase();
-      const match = data.find(r => (r.customer_name || '').trim().toLowerCase() === cLow && r.customer_phone);
+      const cLow = c.name.trim().toLowerCase().replace(/\s+/g, ' ');
+      let match = data.find(r => (r.customer_name || '').trim().toLowerCase().replace(/\s+/g, ' ') === cLow && r.customer_phone);
+      if (!match && cLow.length >= 5) {
+        match = data.find(r => (r.customer_name || '').trim().toLowerCase().includes(cLow) && r.customer_phone);
+      }
       if (match) {
         c.phone = match.customer_phone;
         updated = true;
       }
     });
     if (updated) {
-      saveLocalCopyOnly();
+      syncToServer();
       renderMemberTab();
     }
   } catch (e) {}
