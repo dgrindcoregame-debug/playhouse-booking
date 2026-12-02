@@ -6413,7 +6413,9 @@ function _renderObTable(statusFilter) {
         <button class="btn btn-sm" style="background:#10b981;color:#fff;padding:0.3rem 0.6rem;font-size:0.75rem;margin-bottom:0.3rem;" onclick="confirmOnlineBooking('${b.id}')">✅ Konfirmasi</button>
         <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:rgba(239,68,68,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="cancelOnlineBooking('${b.id}')">❌ Batalkan</button>`;
     } else if (stLow === 'confirmed' || stLow === 'checkedin') {
+      const inLocal = (appState.bookings || []).some(lb => lb.onlineId === b.id || lb.id === 'ONL-' + b.id);
       actionBtns = `
+        ${(stLow === 'confirmed' && !inLocal) ? `<button class="btn btn-sm" style="background:#3b82f6;color:#fff;padding:0.3rem 0.6rem;font-size:0.75rem;margin-bottom:0.3rem;" onclick="importConfirmedOnlineBooking('${b.id}')">📌 Jadwalkan</button>` : ''}
         <button class="btn btn-sm btn-outline" style="color:#ef4444;border-color:rgba(239,68,68,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;margin-bottom:0.3rem;" onclick="cancelOnlineBooking('${b.id}')">❌ Batalkan</button>
         <button class="btn btn-sm btn-outline" style="color:#94a3b8;border-color:rgba(148,163,184,0.4);padding:0.3rem 0.6rem;font-size:0.75rem;" onclick="deleteOnlineBooking('${b.id}')">🗑️ Hapus</button>`;
     } else if (stLow === 'cancelled') {
@@ -6474,7 +6476,58 @@ async function confirmOnlineBooking(id) {
     }
   }
   showToast('✅ Booking dikonfirmasi!', 'success');
+  importConfirmedOnlineBooking(id, true);
   renderOnlineBookingsTab();
+}
+
+async function importConfirmedOnlineBooking(id, silent = false) {
+  const row = (_allOnlineBookings || []).find(b => b.id === id);
+  if (!row) return;
+  if (!appState.bookings) appState.bookings = [];
+  if (appState.bookings.some(b => b.id === 'ONL-' + id || b.onlineId === id)) {
+    if (!silent) showToast('Booking sudah ada di tab Booking & Jadwal.', 'info');
+    return;
+  }
+  const consoleKey = row.console_type || '';
+  const matchSt = (appState.stations || []).find(s => {
+    if (consoleKey.includes('PS5') && consoleKey.toLowerCase().includes('digital')) return s.id === 'st-1';
+    if (consoleKey.includes('PS5') && consoleKey.toLowerCase().includes('disc')) return s.id === 'st-2';
+    return s.console === 'PS4';
+  });
+  let kasirUnitName = consoleKey || '–';
+  if (consoleKey.toLowerCase().includes('digital')) kasirUnitName = 'PS5 Slim Digital CFI-2018 (E4560110T10533971)';
+  else if (consoleKey.toLowerCase().includes('disc')) kasirUnitName = 'PS5 Slim Disc CFI-2118 (F55801GNH10251046)';
+
+  appState.bookings.unshift({
+    id: 'ONL-' + id,
+    customerName: row.customer_name || '–',
+    customerPhone: row.customer_phone || '',
+    stationId: matchSt ? matchSt.id : '',
+    stationName: kasirUnitName,
+    type: row.booking_type || 'inplace',
+    startTime: row.start_time,
+    endTime: row.end_time,
+    payStatus: row.payment_status === 'LUNAS' ? 'paid' : (row.payment_status === 'DP' ? 'dp' : 'unpaid'),
+    dpAmount: row.payment_nominal || 0,
+    totalPrice: row.total_price || row.total || 0,
+    total_price: row.total_price || row.total || 0,
+    duration_label: row.duration_label || row.package_name || null,
+    packageName: row.package_name || row.duration_label || null,
+    paymentMethod: row.payment_method || 'transfer',
+    notes: row.notes || '',
+    status: 'confirmed',
+    guarantee_2: row.guarantee_2 || '',
+    fromOnline: true,
+    fromOnlineBooking: true,
+    onlineId: id,
+  });
+  syncToServer();
+  renderBookingAvailability();
+  renderBookingsTable();
+  if (!silent) {
+    renderOnlineBookingsTab();
+    showToast(`📌 ${row.customer_name} berhasil dijadwalkan ke Booking & Jadwal!`, 'success');
+  }
 }
 
 async function cancelOnlineBooking(id) {
