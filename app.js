@@ -5634,6 +5634,9 @@ function renderBookingsTable() {
 async function checkInBooking(id) {
   const b = (appState.bookings || []).find(item => item.id === id);
   if (!b) return;
+  if (b.customerName && typeof ensureLoyaltyCustomer === 'function') {
+    ensureLoyaltyCustomer(b.customerName, b.customerPhone || '');
+  }
 
   // Jika booking online tapi totalPrice belum tersimpan lokal, ambil dari Supabase dulu
   if (b.type === 'inplace' && !b.totalPrice && !b.total_price && b.onlineId && typeof supabaseClient !== 'undefined' && supabaseClient) {
