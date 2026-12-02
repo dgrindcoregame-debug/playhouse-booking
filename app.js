@@ -6459,11 +6459,20 @@ function _renderObTable(statusFilter) {
 
 async function confirmOnlineBooking(id) {
   if (!confirm('Konfirmasi booking ini?')) return;
+  const row = (_allOnlineBookings || []).find(b => b.id === id);
   const { error } = await supabaseClient
     .from('online_bookings')
     .update({ status: 'Confirmed' })
     .eq('id', id);
   if (error) { showToast('❌ Gagal konfirmasi: ' + error.message, 'error'); return; }
+  if (row) {
+    const nom = Number(row.payment_nominal || 0);
+    if (nom > 0 && String(row.payment_method || '').toLowerCase().includes('transfer')) {
+      const bank = pickBankPrompt(`Transfer Booking Online ${row.customer_name || ''} (${formatRp(nom)})`);
+      recordBankDeposit(bank, nom, `Booking Online ${row.customer_name || ''}`);
+      syncToServer();
+    }
+  }
   showToast('✅ Booking dikonfirmasi!', 'success');
   renderOnlineBookingsTab();
 }
