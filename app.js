@@ -6811,6 +6811,7 @@ function getLaporanData(year, month0) {
       station: tx.stationName || tx.station || '—',
       customer: tx.customerName || 'Tamu',
       durationMin: Number(tx.durationMinutes || 0),
+      ...(tx.dpAmount != null && tx.remainingAmount != null ? { dpAmount: tx.dpAmount, dpMethod: tx.dpMethod, remainingAmount: tx.remainingAmount, remainingMethod: tx.remainingMethod } : {}),
       rentalFee: Number(tx.rentalFee || tx.rentalTotal || 0),
       fnbFee: Number(tx.fnbFee || tx.fnbTotal || 0),
       total: Number(tx.totalAmount || tx.grandTotal || 0),
