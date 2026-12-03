@@ -2521,6 +2521,8 @@ function openCheckoutModal(stationId) {
   const fnbOrders = station.orders || [];
   const fnbFee = fnbOrders.reduce((sum, item) => sum + (item.price * item.qty), 0);
   const totalAmount = rentalFee + fnbFee;
+  const prepaidAmount = Number(station.prepaidAmount || (station.bankAlreadyRecorded ? rentalFee : 0));
+  const remainingDue = Math.max(0, totalAmount - prepaidAmount);
 
   const paySelect = document.getElementById('checkoutPaymentMethod');
   if (paySelect) {
@@ -2544,7 +2546,9 @@ function openCheckoutModal(stationId) {
     rentalFee,
     orders: fnbOrders,
     fnbFee,
-    totalAmount
+    totalAmount,
+    prepaidAmount,
+    remainingDue
   };
 
   document.getElementById('checkoutTitle').textContent = `Kasir & Pembayaran - ${station.name}`;
@@ -2554,7 +2558,9 @@ function openCheckoutModal(stationId) {
     : `${durationMinutes} Menit (${(durationMinutes / 60).toFixed(1)} Jam)`;
   document.getElementById('checkoutRentalFee').textContent = formatRp(rentalFee);
   document.getElementById('checkoutFnbFee').textContent = formatRp(fnbFee);
-  document.getElementById('checkoutTotal').textContent = formatRp(totalAmount);
+  document.getElementById('checkoutTotal').innerHTML = prepaidAmount > 0
+    ? `${formatRp(totalAmount)} <div style="font-size:0.78rem; font-weight:600; margin-top:4px;"><span style="color:#4ade80;">✅ Sudah Bayar: ${formatRp(prepaidAmount)}</span> • <span style="color:#fbbf24;">⏳ Sisa Tagihan: ${formatRp(remainingDue)}</span></div>`
+    : formatRp(totalAmount);
 
   const cashInput = document.getElementById('checkoutCash');
   cashInput.value = totalAmount;
@@ -2600,17 +2606,24 @@ function completeCheckout(andPrint = false) {
     }
   }
 
+  const prepaidAmt = Number(currentCheckoutData.prepaidAmount || 0);
+  const remDue = Number(currentCheckoutData.remainingDue != null ? currentCheckoutData.remainingDue : currentCheckoutData.totalAmount);
   const txRecord = {
     id: 'TX-' + Date.now().toString(36).toUpperCase(),
     date: new Date().toISOString(),
     ...currentCheckoutData,
     paymentMethod: (document.getElementById('checkoutPaymentMethod')?.value || 'cash'),
     bankName: (document.getElementById('checkoutPaymentMethod')?.value === 'transfer') ? (document.getElementById('checkoutBankSelect')?.value || 'BCA') : '',
+    ...(prepaidAmt > 0 ? { dpAmount: prepaidAmt, dpMethod: station.prepaidMethod || 'transfer', remainingAmount: remDue, remainingMethod: (document.getElementById('checkoutPaymentMethod')?.value || 'cash') } : {}),
     cashReceived: cash,
-    changeAmount: Math.max(0, cash - currentCheckoutData.totalAmount)
+    changeAmount: Math.max(0, cash - remDue)
   };
-  if (txRecord.paymentMethod === 'transfer' && !station.bankAlreadyRecorded) {
-    recordBankDeposit(txRecord.bankName || 'BCA', currentCheckoutData.totalAmount, `Walk-in ${currentCheckoutData.customerName}`);
+  if (txRecord.paymentMethod === 'transfer') {
+    if (station.bankAlreadyRecorded && remDue > 0) {
+      recordBankDeposit(txRecord.bankName || 'BCA', remDue, `Sisa Tambahan ${currentCheckoutData.customerName}`);
+    } else if (!station.bankAlreadyRecorded) {
+      recordBankDeposit(txRecord.bankName || 'BCA', currentCheckoutData.totalAmount, `Walk-in ${currentCheckoutData.customerName}`);
+    }
   }
 
   appState.history.unshift(txRecord);
@@ -5891,6 +5904,8 @@ async function checkInBooking(id) {
       st.tvTurnedOff = false;
       st.paymentMethod = b.paymentMethod || (b.fromOnlineBooking ? 'transfer' : 'cash');
       st.bankAlreadyRecorded = !!(b.fromOnlineBooking || b.fromOnline);
+      st.prepaidAmount = (b.payStatus === 'paid' || b.fromOnlineBooking || b.fromOnline) ? Number(b.totalPrice || b.total_price || b.dpAmount || 0) : Number(b.dpAmount || 0);
+      st.prepaidMethod = st.paymentMethod;
       // Kunci harga paket dari booking online agar checkout tidak hitung ulang per jam
       st.lockedRentalFee = b.totalPrice || b.total_price || null;
       st.packageName = b.duration_label || b.packageName || null;
