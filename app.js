@@ -2606,6 +2606,7 @@ function completeCheckout(andPrint = false) {
     }
   }
 
+  const stObj = (appState.stations || []).find(s => s.id === currentCheckoutData.stationId);
   const prepaidAmt = Number(currentCheckoutData.prepaidAmount || 0);
   const remDue = Number(currentCheckoutData.remainingDue != null ? currentCheckoutData.remainingDue : currentCheckoutData.totalAmount);
   const txRecord = {
@@ -2614,14 +2615,14 @@ function completeCheckout(andPrint = false) {
     ...currentCheckoutData,
     paymentMethod: (document.getElementById('checkoutPaymentMethod')?.value || 'cash'),
     bankName: (document.getElementById('checkoutPaymentMethod')?.value === 'transfer') ? (document.getElementById('checkoutBankSelect')?.value || 'BCA') : '',
-    ...(prepaidAmt > 0 ? { dpAmount: prepaidAmt, dpMethod: station.prepaidMethod || 'transfer', remainingAmount: remDue, remainingMethod: (document.getElementById('checkoutPaymentMethod')?.value || 'cash') } : {}),
+    ...(prepaidAmt > 0 ? { dpAmount: prepaidAmt, dpMethod: (stObj && stObj.prepaidMethod) || 'transfer', remainingAmount: remDue, remainingMethod: (document.getElementById('checkoutPaymentMethod')?.value || 'cash') } : {}),
     cashReceived: cash,
     changeAmount: Math.max(0, cash - remDue)
   };
   if (txRecord.paymentMethod === 'transfer') {
-    if (station.bankAlreadyRecorded && remDue > 0) {
+    if (stObj && stObj.bankAlreadyRecorded && remDue > 0) {
       recordBankDeposit(txRecord.bankName || 'BCA', remDue, `Sisa Tambahan ${currentCheckoutData.customerName}`);
-    } else if (!station.bankAlreadyRecorded) {
+    } else if (!stObj || !stObj.bankAlreadyRecorded) {
       recordBankDeposit(txRecord.bankName || 'BCA', currentCheckoutData.totalAmount, `Walk-in ${currentCheckoutData.customerName}`);
     }
   }
