@@ -2926,6 +2926,14 @@ function toggleHistoryPaymentMethod(txId, isDailyRent) {
   if (!item) return;
   const cur = String(item.paymentMethod || 'cash').toLowerCase();
   item.paymentMethod = cur === 'transfer' ? 'cash' : 'transfer';
+  if (item.remainingAmount != null) item.remainingMethod = item.paymentMethod;
+  if (item.paymentMethod === 'transfer') {
+    const amtToRecord = item.remainingAmount != null ? Number(item.remainingAmount) : Number(item.totalAmount || item.rentalFee || 0);
+    if (amtToRecord > 0) {
+      const bank = pickBankPrompt(`Catat Transfer ${item.customerName || txId} (${formatRp(amtToRecord)})`);
+      recordBankDeposit(bank, amtToRecord, `Transfer ${item.customerName || txId}`);
+    }
+  }
   saveLocalCopyOnly();
   syncToServer();
   renderHistoryTable();
