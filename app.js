@@ -7636,6 +7636,10 @@ function applyStampClaimFromBox() {
     return;
   }
   setRentalMode('package');
+  if (!window.selectedLoyaltyReward && !selectedSpecialPackage && selectedDurationMinutes === 60) {
+    selectedDurationMinutes = 0;
+    document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+  }
   if (ctrl) ctrl.style.display = 'grid';
   const st = (appState.stations || []).find(s => s.id === startModalStationId);
   const isPs5Unit = st && String(st.console || '').toUpperCase().includes('PS5');
