@@ -5937,11 +5937,13 @@ async function checkInBooking(id) {
     const st = (appState.stations || []).find(s => s.id === b.stationId);
     const consoleType = st ? st.console : ((b.stationName || '').toUpperCase().includes('PS5') ? 'PS5' : 'PS4');
     const now = Date.now();
-    const durationMs = Math.max(24 * 60 * 60 * 1000, (b.endTime || now) - (b.startTime || now));
-    const durationDays = Math.max(1, Math.round(durationMs / (24 * 60 * 60 * 1000)));
+    const rawHours = Math.round(((b.endTime || now) - (b.startTime || now)) / 3600000);
+    const is12Hours = rawHours === 12;
+    const durationMs = is12Hours ? (12 * 3600000) : Math.max(24 * 60 * 60 * 1000, (b.endTime || now) - (b.startTime || now));
+    const durationDays = is12Hours ? 0.5 : Math.max(1, Math.round(durationMs / (24 * 60 * 60 * 1000)));
     const tariff = DAILY_TARIFFS[consoleType] || DAILY_TARIFFS.PS4;
-    const pkg = tariff.packages.find(p => p.days === durationDays);
-    const rentalFee = pkg ? pkg.price : durationDays * tariff.dailyRate;
+    const pkg = is12Hours ? null : tariff.packages.find(p => p.days === durationDays);
+    const rentalFee = is12Hours ? (Number(b.totalPrice) || 140000) : (pkg ? pkg.price : durationDays * tariff.dailyRate);
 
     const settleEl = document.getElementById('bkSettleMethod_' + b.id);
     const isDpOrUnpaid = (b.payStatus === 'dp' || b.payStatus === 'unpaid');
