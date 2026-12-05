@@ -906,7 +906,7 @@ function renderBookedScheduleList() {
 
   wrap.innerHTML = topBanners + filtered.map(it => {
     const unitColor = it.unit.includes('PS4') ? '#38bdf8' : (it.unit.includes('Disc') ? '#c084fc' : '#60a5fa');
-    const statusBadge = it.status === 'Sedang Main' || it.status === 'Sedang Disewa'
+    const statusBadge = it.isActual || it.status === 'Sedang Main' || it.status === 'Sedang Disewa'
       ? `<span style="background:rgba(239,68,68,0.18);color:#f87171;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;">🔴 ${it.status}</span>`
       : (it.status === 'Menunggu Konfirmasi'
         ? `<span style="background:rgba(251,191,36,0.18);color:#fbbf24;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;">⏳ Hold</span>`
@@ -951,7 +951,7 @@ async function loadBookedScheduleBoard() {
       if (!s.startTime) return;
       const stT = _toMs(s.startTime);
       const enT = _toMs(s.endTime) || (stT + (s.durationMinutes || 60) * 60000);
-      if (isNaN(stT) || isNaN(enT) || enT < now) return;
+      if (isNaN(stT) || isNaN(enT)) return;
       const unit = _normalizeUnitName(s.name || s.console);
       const totalHrs = Math.round((enT - stT) / 3600000);
       let pkgLabel = s.packageName || '';
@@ -967,7 +967,7 @@ async function loadBookedScheduleBoard() {
         service: 'Main di Tempat' + (pkgLabel ? ` (${pkgLabel})` : ''),
         startTime: stT,
         endTime: enT,
-        status: 'Sedang Main',
+        status: enT < now ? 'Lewat Waktu (Belum Selesai)' : 'Sedang Main',
         isActual: true
       });
     });
@@ -976,7 +976,7 @@ async function loadBookedScheduleBoard() {
     activeDaily.forEach(r => {
       if (!r.dueDate) return;
       const enT = _toMs(r.dueDate);
-      if (isNaN(enT) || enT < now) return;
+      if (isNaN(enT)) return;
       const stT = _toMs(r.startDate) || (enT - (r.durationDays || 1) * 86400000);
       const unit = _normalizeUnitName(r.unitName || r.console);
       items.push({
@@ -984,7 +984,7 @@ async function loadBookedScheduleBoard() {
         service: `Sewa Bawa Pulang (${r.durationDays || 1} Hari)`,
         startTime: stT,
         endTime: enT,
-        status: 'Sedang Disewa',
+        status: enT < now ? 'Telat / Belum Kembali' : 'Sedang Disewa',
         isActual: true
       });
     });
