@@ -37,18 +37,26 @@ const DAILY_TARIFFS = {
     name: 'PlayStation 4',
     dailyRate: 100000,
     packages: [
-      { days: 1, price: 100000, title: '1 Hari', saving: 'Rp 100.000' },
-      { days: 3, price: 270000, title: '3 Hari', saving: 'Rp 270.000 (Hemat 30rb)' },
-      { days: 7, price: 600000, title: '7 Hari (1 Mgg)', saving: 'Rp 600.000 (Hemat 100rb)' }
+      { days: 0.5, price: 140000, title: '12 Jam', saving: 'Rp 140.000 (Langganan)' },
+      { days: 1, price: 100000, title: '1 Hari (24 Jam)', saving: 'Rp 100.000' },
+      { days: 2, price: 195000, title: '2 Hari', saving: 'Rp 195.000' },
+      { days: 3, price: 270000, title: '3 Hari', saving: 'Rp 270.000' },
+      { days: 4, price: 360000, title: '4 Hari', saving: 'Rp 360.000' },
+      { days: 5, price: 450000, title: '5 Hari', saving: 'Rp 450.000' },
+      { days: 7, price: 600000, title: '6 Hari + Bonus 1 Hari (7 Hari)', saving: 'Rp 600.000' }
     ]
   },
   PS5: {
     name: 'PlayStation 5',
     dailyRate: 200000,
     packages: [
-      { days: 1, price: 200000, title: '1 Hari', saving: 'Rp 200.000' },
-      { days: 3, price: 550000, title: '3 Hari', saving: 'Rp 550.000 (Hemat 50rb)' },
-      { days: 7, price: 1000000, title: '7 Hari (1 Mgg)', saving: 'Rp 1.000.000 (Hemat 400rb)' }
+      { days: 0.5, price: 140000, title: '12 Jam', saving: 'Rp 140.000 (Langganan)' },
+      { days: 1, price: 200000, title: '1 Hari (24 Jam)', saving: 'Rp 200.000' },
+      { days: 2, price: 390000, title: '2 Hari', saving: 'Rp 390.000' },
+      { days: 3, price: 550000, title: '3 Hari', saving: 'Rp 550.000' },
+      { days: 4, price: 730000, title: '4 Hari', saving: 'Rp 730.000' },
+      { days: 5, price: 900000, title: '5 Hari', saving: 'Rp 900.000' },
+      { days: 7, price: 1100000, title: '6 Hari + Bonus 1 Hari (7 Hari)', saving: 'Rp 1.100.000' }
     ]
   }
 };
