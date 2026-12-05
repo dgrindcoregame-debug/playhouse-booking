@@ -2946,14 +2946,14 @@ function editHistoryItem(txId, isDailyRent) {
   const newRental = parseInt(String(newRentalRaw).replace(/\D/g, ''), 10) || 0;
 
   const extraLabel = isDailyRent ? 'Denda / Tambahan (Rp):' : 'Biaya F&B (Rp):';
-  const curExtra = isDailyRent ? (item.lateFee || 0) : (item.fnbFee || 0);
+  const curExtra = isDailyRent ? (item.fineAmount || 0) : (item.fnbFee || 0);
   const newExtraRaw = prompt(extraLabel, String(curExtra));
   if (newExtraRaw === null) return;
   const newExtra = parseInt(String(newExtraRaw).replace(/\D/g, ''), 10) || 0;
 
   item.customerName = newName.trim() || item.customerName;
   item.rentalFee = newRental;
-  if (isDailyRent) item.lateFee = newExtra;
+  if (isDailyRent) item.fineAmount = newExtra;
   else item.fnbFee = newExtra;
   item.totalAmount = newRental + newExtra;
 
