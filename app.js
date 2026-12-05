@@ -5849,7 +5849,7 @@ function renderBookingsTable() {
 async function checkInBooking(id) {
   const b = (appState.bookings || []).find(item => item.id === id);
   if (!b) return;
-  if (b.customerName && typeof ensureLoyaltyCustomer === 'function') {
+  if (b.type === 'inplace' && b.customerName && typeof ensureLoyaltyCustomer === 'function') {
     ensureLoyaltyCustomer(b.customerName, b.customerPhone || '');
   }
 
