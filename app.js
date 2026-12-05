@@ -2917,7 +2917,7 @@ function renderHistoryTable() {
       <td><strong style="color:#38bdf8;">${formatRp(item.totalAmount)}</strong>
         <button class="btn btn-sm pay-toggle-btn" data-id="${item.id}" data-daily="${isDailyRent}" style="margin-left:6px;padding:2px 7px;font-size:0.72rem;background:${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? 'rgba(167,139,250,0.2)' : 'rgba(56,189,248,0.15)'};color:${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? '#a78bfa' : '#38bdf8'};border:1px solid currentColor;border-radius:6px;cursor:pointer;" title="Klik untuk ubah Tunai / Transfer">${String(item.paymentMethod || 'cash').toLowerCase() === 'transfer' ? '🏦 Transfer' : '💵 Tunai'}</button>
       </td>
-      <td>${actionBtns}</td>
+      <td>${actionBtns} <button class="btn btn-outline btn-sm hist-edit-btn" data-id="${item.id}" data-daily="${isDailyRent}" style="padding:2px 7px;font-size:0.74rem;margin-left:3px;" title="Edit Nominal / Nama">✏️</button></td>
     </tr>`;
   }).join('');
 
@@ -2927,6 +2927,41 @@ function renderHistoryTable() {
       toggleHistoryPaymentMethod(btn.dataset.id, btn.dataset.daily === 'true');
     });
   });
+  tbody.querySelectorAll('.hist-edit-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      editHistoryItem(btn.dataset.id, btn.dataset.daily === 'true');
+    });
+  });
+}
+
+function editHistoryItem(txId, isDailyRent) {
+  const list = isDailyRent ? (appState.dailyRentalHistory || []) : (appState.history || []);
+  const item = list.find(h => h.id === txId);
+  if (!item) return;
+
+  const newName = prompt('Nama Pelanggan:', item.customerName || '');
+  if (newName === null) return;
+  const newRentalRaw = prompt('Biaya Sewa (Rp):', String(item.rentalFee || 0));
+  if (newRentalRaw === null) return;
+  const newRental = parseInt(String(newRentalRaw).replace(/\D/g, ''), 10) || 0;
+
+  const extraLabel = isDailyRent ? 'Denda / Tambahan (Rp):' : 'Biaya F&B (Rp):';
+  const curExtra = isDailyRent ? (item.lateFee || 0) : (item.fnbFee || 0);
+  const newExtraRaw = prompt(extraLabel, String(curExtra));
+  if (newExtraRaw === null) return;
+  const newExtra = parseInt(String(newExtraRaw).replace(/\D/g, ''), 10) || 0;
+
+  item.customerName = newName.trim() || item.customerName;
+  item.rentalFee = newRental;
+  if (isDailyRent) item.lateFee = newExtra;
+  else item.fnbFee = newExtra;
+  item.totalAmount = newRental + newExtra;
+
+  saveLocalCopyOnly();
+  syncToServer();
+  renderHistoryTable();
+  renderMonthlyFinancialReport();
+  showToast(`✏️ Riwayat ${txId} diperbarui (Total: ${formatRp(item.totalAmount)})`, 'success');
 }
 
 function toggleHistoryPaymentMethod(txId, isDailyRent) {
