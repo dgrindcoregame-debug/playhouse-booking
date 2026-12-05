@@ -2633,7 +2633,7 @@ function completeCheckout(andPrint = false) {
   // Loyalty: tambah stempel otomatis (1 jam penuh = +1 stempel) hanya dari jam berbayar
   const cName = (currentCheckoutData.customerName || '').trim();
   const isPureReward = (currentCheckoutData.packageName || '').startsWith('Loyalty Reward');
-  if (cName && cName.toLowerCase() !== 'tamu' && !isPureReward && Number(currentCheckoutData.rentalFee || 0) > 0) {
+  if (cName && cName.toLowerCase() !== 'tamu' && !isPureReward && Number(currentCheckoutData.rentalFee || 0) > 0 && (!stObj || !stObj.stampAlreadyAwarded)) {
     const bonusMin = Number(currentCheckoutData.loyaltyBonusMinutes || 0);
     const paidMinutes = Math.max(0, (Number(currentCheckoutData.durationMinutes) || 0) - bonusMin);
     const fullHours = Math.floor(paidMinutes / 60);
@@ -5915,6 +5915,10 @@ async function checkInBooking(id) {
       st.bankAlreadyRecorded = !!(b.fromOnlineBooking || b.fromOnline);
       st.prepaidAmount = (b.payStatus === 'paid' || b.fromOnlineBooking || b.fromOnline) ? Number(b.totalPrice || b.total_price || b.dpAmount || 0) : Number(b.dpAmount || 0);
       st.prepaidMethod = st.paymentMethod;
+      if (b.type === 'inplace' && b.payStatus === 'paid' && !b.stampAwarded && typeof awardBookingStamps === 'function') {
+        awardBookingStamps(b);
+      }
+      st.stampAlreadyAwarded = !!b.stampAwarded;
       // Kunci harga paket dari booking online agar checkout tidak hitung ulang per jam
       st.lockedRentalFee = b.totalPrice || b.total_price || null;
       st.packageName = b.duration_label || b.packageName || null;
@@ -6572,6 +6576,9 @@ async function importConfirmedOnlineBooking(id, silent = false) {
     fromOnlineBooking: true,
     onlineId: id,
   });
+  if (appState.bookings[0].type === 'inplace' && appState.bookings[0].payStatus === 'paid' && typeof awardBookingStamps === 'function') {
+    awardBookingStamps(appState.bookings[0]);
+  }
   syncToServer();
   renderBookingAvailability();
   renderBookingsTable();
@@ -8101,4 +8108,68 @@ function deleteBankLogEntry(idx) {
   renderBankBalancesPanel();
   openBankLogModal(window._currentBankLogFilter || null);
   showToast('🗑️ Mutasi dihapus & saldo disesuaikan.', 'info');
+}
+
+
+function awardBookingStamps(b) {
+  if (!b || b.type !== 'inplace' || b.payStatus !== 'paid' || b.stampAwarded || !b.customerName) return;
+  const hrs = Math.floor((Number(b.endTime) - Number(b.startTime)) / 3600000);
+  if (hrs <= 0) return;
+  const cust = ensureLoyaltyCustomer(b.customerName, b.customerPhone || '');
+  const isPs5 = String(b.stationName || '').toUpperCase().includes('PS5');
+  if (isPs5) cust.stampsPs5 = (Number(cust.stampsPs5) || 0) + hrs;
+  else cust.stampsPs4 = (Number(cust.stampsPs4) || 0) + hrs;
+  cust.stamps = (Number(cust.stampsPs4) || 0) + (Number(cust.stampsPs5) || 0);
+  cust.updatedAt = Date.now();
+  b.stampAwarded = true;
+  b.stampAwardedCount = hrs;
+  b.stampAwardedConsole = isPs5 ? 'PS5' : 'PS4';
+  addMemberStampLog(cust, hrs, `Booking Lunas ${isPs5 ? 'PS5' : 'PS4'} (${hrs} jam)`);
+}
+
+function redeemStampOnActiveStation() {
+  const station = (appState.stations || []).find(s => s.id === timeAdjustStationId);
+  if (!station || station.status !== 'active') return;
+  const cust = findLoyaltyByName(station.customerName, station.customerPhone || '');
+  if (!cust) {
+    showToast(`Member "${station.customerName || 'Tamu'}" tidak ditemukan di daftar Member.`, 'error');
+    return;
+  }
+  const isPs5 = String(station.console || station.name || '').toUpperCase().includes('PS5');
+  const p4 = Number(cust.stampsPs4 || 0);
+  const p5 = Number(cust.stampsPs5 || 0);
+  let useType = '';
+  let cost = 0;
+  if (isPs5) {
+    if (p5 >= 10) { useType = 'PS5'; cost = 10; }
+    else if (p4 >= 15) { useType = 'PS4'; cost = 15; }
+  } else {
+    if (p4 >= 10) { useType = 'PS4'; cost = 10; }
+    else if (p5 >= 10) { useType = 'PS5'; cost = 10; }
+  }
+  if (!useType) {
+    showToast(`Stamp ${cust.name} belum cukup (PS4: ${p4}, PS5: ${p5}).`, 'warning');
+    return;
+  }
+  if (!confirm(`Tukar ${cost} Stamp ${useType} milik ${cust.name} untuk +1 Jam Gratis di ${station.name}?`)) return;
+
+  if (useType === 'PS5') cust.stampsPs5 -= cost;
+  else cust.stampsPs4 -= cost;
+  cust.stamps = Number(cust.stampsPs4 || 0) + Number(cust.stampsPs5 || 0);
+  cust.updatedAt = Date.now();
+  addMemberStampLog(cust, -cost, `Klaim +1 Jam Gratis di Meja ${station.name} (pakai Stamp ${useType})`);
+
+  if (station.lockedRentalFee == null) {
+    station.lockedRentalFee = Math.round(((station.durationMinutes || 0) / 60) * station.hourlyRate);
+  }
+  station.durationMinutes = (station.durationMinutes || 0) + 60;
+  if (station.endTime) station.endTime += 3600000;
+  if (station.isPaused && station.pausedRemainingMs != null) station.pausedRemainingMs += 3600000;
+  station.loyaltyBonusMinutes = (station.loyaltyBonusMinutes || 0) + 60;
+
+  closeModal('modalTimeAdjust');
+  renderStations();
+  evaluateStations();
+  syncToServer();
+  showToast(`🎁 +1 Jam Gratis ditambahkan ke ${station.name} (-${cost} Stamp ${useType})!`, 'success');
 }
