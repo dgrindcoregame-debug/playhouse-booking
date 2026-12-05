@@ -1040,10 +1040,11 @@ async function loadBookedScheduleBoard() {
     const deduped = [];
     items.sort((a, b) => a.startTime - b.startTime);
     items.forEach(it => {
-      const dup = deduped.find(d =>
-        d.unit === it.unit &&
-        d.startTime < it.endTime && d.endTime > it.startTime
-      );
+      const dup = deduped.find(d => {
+        if (d.unit !== it.unit) return false;
+        const overlapMs = Math.min(d.endTime, it.endTime) - Math.max(d.startTime, it.startTime);
+        return overlapMs > 15 * 60000;
+      });
       if (!dup) {
         deduped.push(it);
       } else if (it.isActual && !dup.isActual) {
