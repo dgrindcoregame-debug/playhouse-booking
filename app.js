@@ -5541,6 +5541,7 @@ function populateBookingDurationOptions(customHours = null) {
   const bType = typeEl.value || 'inplace';
   const opts = bType === 'takehome'
     ? [
+        { hours: 12,  label: '12 Jam (Khusus Langganan - Rp 140.000)' },
         { hours: 24,  label: '1 Hari (24 Jam)' },
         { hours: 48,  label: '2 Hari' },
         { hours: 72,  label: '3 Hari' },
@@ -5668,10 +5669,14 @@ function saveBookingFromModal() {
     else if (durHours > 5) calcTotalPrice = (isPs5 ? 60000 : 40000) + (durHours - 5) * rate;
     else calcTotalPrice = durHours * rate;
   } else {
-    const days = Math.max(1, Math.round(durHours / 24));
-    const tariff = DAILY_TARIFFS[isPs5 ? 'PS5' : 'PS4'] || DAILY_TARIFFS.PS4;
-    const pkg = tariff.packages.find(p => p.days === days);
-    calcTotalPrice = pkg ? pkg.price : days * tariff.dailyRate;
+    if (durHours === 12) {
+      calcTotalPrice = 140000;
+    } else {
+      const days = Math.max(1, Math.round(durHours / 24));
+      const tariff = DAILY_TARIFFS[isPs5 ? 'PS5' : 'PS4'] || DAILY_TARIFFS.PS4;
+      const pkg = tariff.packages.find(p => p.days === days);
+      calcTotalPrice = pkg ? pkg.price : days * tariff.dailyRate;
+    }
   }
 
   if (!appState.bookings) appState.bookings = [];

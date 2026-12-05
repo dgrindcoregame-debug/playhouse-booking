@@ -979,9 +979,11 @@ async function loadBookedScheduleBoard() {
       if (isNaN(enT)) return;
       const stT = _toMs(r.startDate) || (enT - (r.durationDays || 1) * 86400000);
       const unit = _normalizeUnitName(r.unitName || r.console);
+      const hrs = Math.round((enT - stT) / 3600000);
+      const is12h = r.durationHours === 12 || (hrs > 0 && hrs < 24);
       items.push({
         unit,
-        service: `Sewa Bawa Pulang (${r.durationDays || 1} Hari)`,
+        service: is12h ? 'Sewa Bawa Pulang' : `Sewa Bawa Pulang (${r.durationDays || 1} Hari)`,
         startTime: stT,
         endTime: enT,
         status: enT < now ? 'Telat / Belum Kembali' : 'Sedang Disewa',
