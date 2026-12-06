@@ -172,6 +172,12 @@ async function triggerTvPowerOff(station) {
   if (station.tvTurnedOff) return; // Cegah pemanggilan berulang kali
 
   station.tvTurnedOff = true;
+  station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
   saveStations();
 
   const ip = station.tvIp;
@@ -355,7 +361,13 @@ function toggleStationPause(stationId) {
       station.pausedElapsedMs = null;
     }
 
-    saveStations();
+    station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
+  saveStations();
     renderStations();
     evaluateStations();
     showToast(`▶️ Waktu billing ${station.name} DILANJUTKAN!`, 'success');
@@ -375,7 +387,13 @@ function toggleStationPause(stationId) {
       dismissAlarm(station.id);
     }
 
-    saveStations();
+    station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
+  saveStations();
     renderStations();
     evaluateStations();
     showToast(`⏸️ Waktu billing ${station.name} DIJEDA (Pause)!`, 'warning');
@@ -411,7 +429,13 @@ function togglePauseAllActiveStations() {
         }
       }
     });
-    saveStations();
+    station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
+  saveStations();
     renderStations();
     evaluateStations();
     showToast(`⏸️ Seluruh meja aktif (${activeStations.length} meja) berhasil DIJEDA (Mati Listrik)!`, 'warning');
@@ -436,7 +460,13 @@ function togglePauseAllActiveStations() {
         }
       }
     });
-    saveStations();
+    station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
+  saveStations();
     renderStations();
     evaluateStations();
     showToast(`▶️ Seluruh meja aktif (${activeStations.length} meja) DILANJUTKAN kembali!`, 'success');
@@ -1277,7 +1307,13 @@ function evaluateStations() {
   }
 
   if (stateModified) {
-    saveStations();
+    station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
+  saveStations();
   }
 
   renderActiveTimers();
@@ -1311,7 +1347,13 @@ function dismissAlarm(stationId) {
   if (st) {
     st.alarmDismissed = true;
     appState.ringingStations.delete(stationId);
-    saveStations();
+    station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
+  saveStations();
     renderStations();
     evaluateStations();
     showToast(`Alarm untuk ${st.name} dimatikan.`, 'info');
@@ -1325,6 +1367,12 @@ function dismissAllAlarms() {
   });
   appState.ringingStations.clear();
   soundEngine.stopAlarmLoop();
+  station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
   saveStations();
   renderStations();
   evaluateStations();
@@ -1867,6 +1915,14 @@ function confirmStartRental() {
     } else {
       station.packageName = null;
       station.lockedRentalFee = null;
+    station.bankAlreadyRecorded = false;
+    station.prepaidAmount = 0;
+    station.prepaidMethod = null;
+    station.stampAlreadyAwarded = false;
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
     }
   } else {
     station.durationMinutes = 0;
@@ -1874,7 +1930,21 @@ function confirmStartRental() {
     station.endTime = null;
     station.packageName = null;
     station.lockedRentalFee = null;
+    station.bankAlreadyRecorded = false;
+    station.prepaidAmount = 0;
+    station.prepaidMethod = null;
+    station.stampAlreadyAwarded = false;
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
   }
+
+  station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
 
   saveStations();
   closeModal('modalStartRental');
@@ -1964,6 +2034,12 @@ function addTimeToStation(minutes, skipFeeUpdate) {
     }
   }
 
+  station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
   saveStations();
   closeModal('modalTimeAdjust');
   renderStations();
@@ -2013,6 +2089,12 @@ function reduceTimeFromStation(minutes, skipFeeUpdate) {
     station.durationMinutes = Math.max(1, station.durationMinutes - minutes);
     showToast(`-${minutes} menit untuk ${station.name}${skipFeeUpdate ? ' (biaya tidak berubah)' : ''}.`, 'info');
   }
+
+  station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
 
   saveStations();
   closeModal('modalTimeAdjust');
@@ -2122,6 +2204,12 @@ function addOrderItemToStation(fnbId) {
     });
   }
 
+  station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
   saveStations();
   renderCurrentStationOrders();
   renderStations();
@@ -2137,6 +2225,12 @@ function modifyOrderQty(idx, change) {
     station.orders.splice(idx, 1);
   }
 
+  station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
   saveStations();
   renderCurrentStationOrders();
   renderStations();
@@ -2147,6 +2241,12 @@ function deleteOrderItem(idx) {
   if (!station || !station.orders[idx]) return;
 
   station.orders.splice(idx, 1);
+  station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
   saveStations();
   renderCurrentStationOrders();
   renderStations();
@@ -2209,6 +2309,12 @@ function confirmTransfer() {
   fromStation.alarmDismissed = false;
   fromStation.warned5Min = false;
   appState.ringingStations.delete(fromStation.id);
+
+  station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
 
   saveStations();
   closeModal('modalTransfer');
@@ -2462,6 +2568,10 @@ function saveBlackoutRemaining(stationId) {
   station.mode = null;
   station.packageName = null;
   station.lockedRentalFee = null;
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
   station.startTime = null;
   station.endTime = null;
   station.durationMinutes = 0;
@@ -2668,6 +2778,14 @@ function completeCheckout(andPrint = false) {
     station.mode = null;
     station.packageName = null;
     station.lockedRentalFee = null;
+    station.bankAlreadyRecorded = false;
+    station.prepaidAmount = 0;
+    station.prepaidMethod = null;
+    station.stampAlreadyAwarded = false;
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
     station.startTime = null;
     station.endTime = null;
     station.durationMinutes = 0;
@@ -2681,7 +2799,13 @@ function completeCheckout(andPrint = false) {
     station.pausedElapsedMs = null;
     station.tvTurnedOff = false;
     appState.ringingStations.delete(station.id);
-    saveStations();
+    station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
+  saveStations();
   }
 
   closeModal('modalCheckout');
@@ -3451,6 +3575,12 @@ function saveStationFromModal() {
     appState.stations.push(newStation);
   }
 
+  station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
   saveStations();
   closeModal('modalEditStation');
   renderStations();
@@ -3468,7 +3598,13 @@ function deleteStation(id) {
 
   if (confirm(`Yakin ingin menghapus ${st.name}?`)) {
     appState.stations = appState.stations.filter(s => s.id !== id);
-    saveStations();
+    station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
+  saveStations();
     renderStations();
     renderManageStationsTable();
     showToast(`${st.name} dihapus.`, 'info');
@@ -3694,7 +3830,13 @@ function importBackupJSON(fileInput) {
           appState.history = data.history || [];
           appState.settings = data.settings || DEFAULT_SETTINGS;
 
-          saveStations();
+          station.customerPhone = '';
+  station.bankAlreadyRecorded = false;
+  station.prepaidAmount = 0;
+  station.prepaidMethod = null;
+  station.stampAlreadyAwarded = false;
+
+  saveStations();
           saveFnb();
           saveHistory();
           saveSettings();
