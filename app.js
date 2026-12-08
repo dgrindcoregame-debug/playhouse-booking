@@ -2555,8 +2555,7 @@ function openCheckoutModal(stationId) {
   const paySelect = document.getElementById('checkoutPaymentMethod');
   if (paySelect) {
     paySelect.value = station.paymentMethod || 'cash';
-    const bankGrp = document.getElementById('checkoutBankGroup');
-    if (bankGrp) bankGrp.style.display = paySelect.value === 'transfer' ? 'block' : 'none';
+    onCheckoutPaymentMethodChange();
   }
 
   currentCheckoutData = {
@@ -2637,21 +2636,50 @@ function completeCheckout(andPrint = false) {
   const stObj = (appState.stations || []).find(s => s.id === currentCheckoutData.stationId);
   const prepaidAmt = Number(currentCheckoutData.prepaidAmount || 0);
   const remDue = Number(currentCheckoutData.remainingDue != null ? currentCheckoutData.remainingDue : currentCheckoutData.totalAmount);
+  const payMethod = document.getElementById('checkoutPaymentMethod')?.value || 'cash';
+  const rSplitMethod = document.getElementById('checkoutSplitRentalMethod')?.value || 'cash';
+  const fSplitMethod = document.getElementById('checkoutSplitFnbMethod')?.value || 'transfer';
+  const hasTransferInSplit = payMethod === 'split' && (rSplitMethod === 'transfer' || fSplitMethod === 'transfer');
+  const bankChoice = (payMethod === 'transfer' || hasTransferInSplit) ? (document.getElementById('checkoutBankSelect')?.value || 'BCA') : '';
+
+  let splitObj = {};
+  if (payMethod === 'split' && prepaidAmt === 0) {
+    splitObj = {
+      dpAmount: currentCheckoutData.rentalFee,
+      dpMethod: rSplitMethod,
+      remainingAmount: currentCheckoutData.fnbFee,
+      remainingMethod: fSplitMethod
+    };
+  } else if (prepaidAmt > 0) {
+    splitObj = {
+      dpAmount: prepaidAmt,
+      dpMethod: (stObj && stObj.prepaidMethod) || 'transfer',
+      remainingAmount: remDue,
+      remainingMethod: payMethod
+    };
+  }
+
   const txRecord = {
     id: 'TX-' + Date.now().toString(36).toUpperCase(),
     date: new Date().toISOString(),
     ...currentCheckoutData,
-    paymentMethod: (document.getElementById('checkoutPaymentMethod')?.value || 'cash'),
-    bankName: (document.getElementById('checkoutPaymentMethod')?.value === 'transfer') ? (document.getElementById('checkoutBankSelect')?.value || 'BCA') : '',
-    ...(prepaidAmt > 0 ? { dpAmount: prepaidAmt, dpMethod: (stObj && stObj.prepaidMethod) || 'transfer', remainingAmount: remDue, remainingMethod: (document.getElementById('checkoutPaymentMethod')?.value || 'cash') } : {}),
+    paymentMethod: payMethod,
+    bankName: bankChoice,
+    ...splitObj,
     cashReceived: cash,
     changeAmount: Math.max(0, cash - remDue)
   };
-  if (txRecord.paymentMethod === 'transfer') {
+  if (payMethod === 'transfer') {
     if (stObj && stObj.bankAlreadyRecorded && remDue > 0) {
-      recordBankDeposit(txRecord.bankName || 'BCA', remDue, `Sisa Tambahan ${currentCheckoutData.customerName}`);
+      recordBankDeposit(bankChoice || 'BCA', remDue, `Sisa Tambahan ${currentCheckoutData.customerName}`);
     } else if (!stObj || !stObj.bankAlreadyRecorded) {
-      recordBankDeposit(txRecord.bankName || 'BCA', currentCheckoutData.totalAmount, `Walk-in ${currentCheckoutData.customerName}`);
+      recordBankDeposit(bankChoice || 'BCA', currentCheckoutData.totalAmount, `Walk-in ${currentCheckoutData.customerName}`);
+    }
+  } else if (hasTransferInSplit) {
+    const splitTransferAmt = (rSplitMethod === 'transfer' ? Number(currentCheckoutData.rentalFee || 0) : 0) +
+                             (fSplitMethod === 'transfer' ? Number(currentCheckoutData.fnbFee || 0) : 0);
+    if (splitTransferAmt > 0) {
+      recordBankDeposit(bankChoice || 'BCA', splitTransferAmt, `Split ${currentCheckoutData.customerName}`);
     }
   }
 
@@ -8250,4 +8278,15 @@ function redeemStampOnActiveStation() {
   evaluateStations();
   syncToServer();
   showToast(`🎁 +1 Jam Gratis ditambahkan ke ${station.name} (-${cost} Stamp ${useType})!`, 'success');
+}
+
+function onCheckoutPaymentMethodChange() {
+  const val = document.getElementById('checkoutPaymentMethod')?.value || 'cash';
+  const splitGrp = document.getElementById('checkoutSplitGroup');
+  const bankGrp = document.getElementById('checkoutBankGroup');
+  if (splitGrp) splitGrp.style.display = val === 'split' ? 'grid' : 'none';
+  const rM = document.getElementById('checkoutSplitRentalMethod')?.value || 'cash';
+  const fM = document.getElementById('checkoutSplitFnbMethod')?.value || 'transfer';
+  const needBank = val === 'transfer' || (val === 'split' && (rM === 'transfer' || fM === 'transfer'));
+  if (bankGrp) bankGrp.style.display = needBank ? 'block' : 'none';
 }

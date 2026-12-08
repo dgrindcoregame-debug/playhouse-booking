@@ -1222,10 +1222,27 @@
 
         <div class="form-group" style="margin-top: 0.5rem;">
           <label class="form-label">Metode Pembayaran</label>
-          <select id="checkoutPaymentMethod" class="form-input" style="font-size: 0.95rem;" onchange="document.getElementById('checkoutBankGroup').style.display = this.value === 'transfer' ? 'block' : 'none'">
+          <select id="checkoutPaymentMethod" class="form-input" style="font-size: 0.95rem;" onchange="onCheckoutPaymentMethodChange()">
             <option value="cash">💵 Tunai (Cash)</option>
             <option value="transfer">🏦 Transfer Bank</option>
+            <option value="split">🔀 Split (Billing &amp; F&amp;B Terpisah)</option>
           </select>
+          <div id="checkoutSplitGroup" style="display:none; margin-top:0.5rem; grid-template-columns:1fr 1fr; gap:0.5rem;">
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">Bayar Billing</label>
+              <select id="checkoutSplitRentalMethod" class="form-input" style="font-size:0.85rem;" onchange="onCheckoutPaymentMethodChange()">
+                <option value="cash">💵 Tunai</option>
+                <option value="transfer">🏦 Transfer</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">Bayar F&amp;B</label>
+              <select id="checkoutSplitFnbMethod" class="form-input" style="font-size:0.85rem;" onchange="onCheckoutPaymentMethodChange()">
+                <option value="transfer">🏦 Transfer</option>
+                <option value="cash">💵 Tunai</option>
+              </select>
+            </div>
+          </div>
           <div id="checkoutBankGroup" style="display:none; margin-top:0.5rem;">
             <label class="form-label" style="font-size:0.8rem;">Rekening Tujuan</label>
             <select id="checkoutBankSelect" class="form-input" style="font-size:0.9rem;">
@@ -1744,6 +1761,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-  <script src="app.js?v=20261207b"></script>
+  <script src="app.js?v=20261208a"></script>
 </body>
 </html>
