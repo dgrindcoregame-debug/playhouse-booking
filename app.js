@@ -6375,8 +6375,8 @@ async function confirmAndImportBooking(id) {
       type        : row.booking_type || 'inplace',
       startTime   : row.start_time,
       endTime     : row.end_time,
-      payStatus   : row.payment_status === 'LUNAS' ? 'paid' : (row.payment_status === 'DP' ? 'dp' : 'unpaid'),
-      dpAmount    : row.payment_nominal || 0,
+      payStatus   : row._overrideCash ? 'unpaid' : (row.payment_status === 'LUNAS' ? 'paid' : (row.payment_status === 'DP' ? 'dp' : 'unpaid')),
+      dpAmount    : row._overrideCash ? 0 : (row.payment_nominal || 0),
       notes       : row.notes || '',
       status      : 'confirmed',
       guarantee_2 : row.guarantee_2 || '',
@@ -6386,7 +6386,7 @@ async function confirmAndImportBooking(id) {
       total_price : row.total_price || row.total || 0,
       duration_label: row.duration_label || row.package_name || null,
       packageName : row.package_name || row.duration_label || null,
-      paymentMethod: row.payment_method || 'transfer',
+      paymentMethod: row._overrideCash ? 'cash' : (row.payment_method || 'transfer'),
       fromOnlineBooking: true,
     });
     syncToServer();
