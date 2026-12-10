@@ -6344,7 +6344,11 @@ async function confirmAndImportBooking(id) {
   const nom = Number(row.payment_nominal || 0);
   if (nom > 0 && String(row.payment_method || '').toLowerCase().includes('transfer')) {
     const bank = pickBankPrompt(`Transfer Booking Online ${row.customer_name || ''} (${formatRp(nom)})`);
-    recordBankDeposit(bank, nom, `Booking Online ${row.customer_name || ''}`);
+    if (bank) {
+      recordBankDeposit(bank, nom, `Booking Online ${row.customer_name || ''}`);
+    } else {
+      row._overrideCash = true;
+    }
   }
 
   if (!appState.bookings) appState.bookings = [];
@@ -6632,8 +6636,12 @@ async function confirmOnlineBooking(id) {
     const nom = Number(row.payment_nominal || (row.payment_status === 'LUNAS' ? row.total_price : 0) || 0);
     if (nom > 0 && String(row.payment_method || '').toLowerCase().includes('transfer')) {
       const bank = pickBankPrompt(`Transfer Booking Online ${row.customer_name || ''} (${formatRp(nom)})`);
-      recordBankDeposit(bank, nom, `Booking Online ${row.customer_name || ''}`);
-      syncToServer();
+      if (bank) {
+        recordBankDeposit(bank, nom, `Booking Online ${row.customer_name || ''}`);
+        syncToServer();
+      } else {
+        row._overrideCash = true;
+      }
     }
   }
   showToast('✅ Booking dikonfirmasi!', 'success');
@@ -8052,9 +8060,10 @@ function addManualLoyaltyPrompt() {
 // SALDO REKENING TRANSFER (BCA, MANDIRI, BRI)
 // ─────────────────────────────────────────────────────────────────
 function pickBankPrompt(label) {
-  const ans = prompt(`${label}\nMasuk ke rekening bank mana?\nKetik: BCA / Mandiri / BRI`, 'BCA');
-  if (!ans) return 'BCA';
+  const ans = prompt(`${label}\nMasuk ke rekening bank mana?\nKetik: BCA / Mandiri / BRI (atau ketik Tunai / klik Batal jika bayar tunai di tempat)`, 'BCA');
+  if (!ans) return null;
   const low = ans.trim().toLowerCase();
+  if (low.includes('tunai') || low.includes('cash')) return null;
   if (low.includes('mandiri')) return 'Mandiri';
   if (low.includes('bri')) return 'BRI';
   return 'BCA';
