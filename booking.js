@@ -953,14 +953,19 @@ async function loadBookedScheduleBoard() {
       const enT = _toMs(s.endTime) || (stT + (s.durationMinutes || 60) * 60000);
       if (isNaN(stT) || isNaN(enT)) return;
       const unit = _normalizeUnitName(s.name || s.console);
-      const totalHrs = Math.round((enT - stT) / 3600000);
+      const totalHrs = s.durationMinutes ? Math.round(Number(s.durationMinutes) / 60) : Math.round((enT - stT) / 3600000);
+      const bonusHrs = Math.round(Number(s.loyaltyBonusMinutes || 0) / 60);
+      const paidHrs = Math.max(0, totalHrs - bonusHrs);
       let pkgLabel = s.packageName || '';
       if (s.mode === 'package' && totalHrs >= 1) {
-        if (totalHrs > 5) pkgLabel = `5 Jam + Extend ${totalHrs - 5} Jam (${totalHrs} Jam)`;
-        else if (totalHrs === 5) pkgLabel = 'Paket 5 Jam';
-        else if (totalHrs === 4) pkgLabel = '3 Jam + Extend 1 Jam (4 Jam)';
-        else if (totalHrs === 3) pkgLabel = 'Paket 3 Jam';
-        else pkgLabel = `${totalHrs} Jam`;
+        if (paidHrs > 5) pkgLabel = `5 Jam + Extend ${paidHrs - 5} Jam`;
+        else if (paidHrs === 5) pkgLabel = 'Paket 5 Jam';
+        else if (paidHrs === 4) pkgLabel = '3 Jam + Extend 1 Jam';
+        else if (paidHrs === 3) pkgLabel = 'Paket 3 Jam';
+        else if (paidHrs > 0) pkgLabel = `${paidHrs} Jam`;
+        else pkgLabel = 'Klaim Gratis';
+        if (bonusHrs > 0) pkgLabel += ` + ${bonusHrs} Jam Gratis`;
+        pkgLabel += ` (${totalHrs} Jam)`;
       }
       items.push({
         unit,
