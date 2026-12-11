@@ -963,8 +963,8 @@ async function loadBookedScheduleBoard() {
         else if (paidHrs === 4) pkgLabel = '3 Jam + Extend 1 Jam';
         else if (paidHrs === 3) pkgLabel = 'Paket 3 Jam';
         else if (paidHrs > 0) pkgLabel = `${paidHrs} Jam`;
-        else pkgLabel = 'Klaim Gratis';
-        if (bonusHrs > 0) pkgLabel += ` + ${bonusHrs} Jam Gratis`;
+        else pkgLabel = 'Klaim Loyalty';
+        if (bonusHrs > 0) pkgLabel += ` + ${bonusHrs} Jam Loyalty`;
         pkgLabel += ` (${totalHrs} Jam)`;
       }
       items.push({
