@@ -324,7 +324,10 @@ function getSelectedPkgInfo() {
   if (!pkg) return { baseLabel: '', label: '', hours: 0, price: 0, extendHours: 0, extendPrice: 0 };
   const extHours = st.bookingType === 'inplace' ? (st.extendHours || 0) : 0;
   const unitRate = UNITS.find(u => u.id === st.consoleType)?.rate || 0;
-  const extPrice = extHours * unitRate;
+  const isPs5Ext = String(st.consoleType || '').toUpperCase().includes('PS5');
+  const extPrice = extHours === 3
+    ? (isPs5Ext ? 37000 : 25000)
+    : (extHours === 5 ? (isPs5Ext ? 60000 : 40000) : (extHours * unitRate));
   const totalHours = pkg.hours + extHours;
   const totalPrice = pkg.price + extPrice;
   const label = extHours > 0 ? `${pkg.label} + Extend ${extHours} Jam` : pkg.label;
