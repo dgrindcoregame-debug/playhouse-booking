@@ -6337,8 +6337,11 @@ async function confirmAndImportBooking(id) {
     .from('online_bookings').select('*').eq('id', id).single();
   if (fetchErr || !row) { showToast('❌ Gagal ambil data booking: ' + (fetchErr?.message || 'tidak ditemukan'), 'error'); return; }
 
+  const updatePayload = row._overrideCash
+    ? { status: 'Confirmed', payment_method: 'CASH', payment_status: 'BELUM BAYAR', payment_nominal: 0 }
+    : { status: 'Confirmed' };
   const { error: upErr } = await supabaseClient
-    .from('online_bookings').update({ status: 'Confirmed' }).eq('id', id);
+    .from('online_bookings').update(updatePayload).eq('id', id);
   if (upErr) { showToast('❌ Gagal konfirmasi: ' + upErr.message, 'error'); return; }
 
   const nom = Number(row.payment_nominal || 0);
@@ -6627,11 +6630,7 @@ function _renderObTable(statusFilter) {
 async function confirmOnlineBooking(id) {
   if (!confirm('Konfirmasi booking ini?')) return;
   const row = (_allOnlineBookings || []).find(b => b.id === id);
-  const { error } = await supabaseClient
-    .from('online_bookings')
-    .update({ status: 'Confirmed' })
-    .eq('id', id);
-  if (error) { showToast('❌ Gagal konfirmasi: ' + error.message, 'error'); return; }
+  const updateObj = { status: 'Confirmed' };
   if (row) {
     const nom = Number(row.payment_nominal || (row.payment_status === 'LUNAS' ? row.total_price : 0) || 0);
     if (nom > 0 && String(row.payment_method || '').toLowerCase().includes('transfer')) {
@@ -6641,9 +6640,17 @@ async function confirmOnlineBooking(id) {
         syncToServer();
       } else {
         row._overrideCash = true;
+        updateObj.payment_method = 'CASH';
+        updateObj.payment_status = 'BELUM BAYAR';
+        updateObj.payment_nominal = 0;
       }
     }
   }
+  const { error } = await supabaseClient
+    .from('online_bookings')
+    .update(updateObj)
+    .eq('id', id);
+  if (error) { showToast('❌ Gagal konfirmasi: ' + error.message, 'error'); return; }
   showToast('✅ Booking dikonfirmasi!', 'success');
   importConfirmedOnlineBooking(id, true);
   renderOnlineBookingsTab();
