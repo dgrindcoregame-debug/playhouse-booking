@@ -6337,14 +6337,7 @@ async function confirmAndImportBooking(id) {
     .from('online_bookings').select('*').eq('id', id).single();
   if (fetchErr || !row) { showToast('❌ Gagal ambil data booking: ' + (fetchErr?.message || 'tidak ditemukan'), 'error'); return; }
 
-  const updatePayload = row._overrideCash
-    ? { status: 'Confirmed', payment_method: 'CASH', payment_status: 'BELUM BAYAR', payment_nominal: 0 }
-    : { status: 'Confirmed' };
-  const { error: upErr } = await supabaseClient
-    .from('online_bookings').update(updatePayload).eq('id', id);
-  if (upErr) { showToast('❌ Gagal konfirmasi: ' + upErr.message, 'error'); return; }
-
-  const nom = Number(row.payment_nominal || 0);
+  const nom = Number(row.payment_nominal || (row.payment_status === 'LUNAS' ? row.total_price : 0) || 0);
   if (nom > 0 && String(row.payment_method || '').toLowerCase().includes('transfer')) {
     const bank = pickBankPrompt(`Transfer Booking Online ${row.customer_name || ''} (${formatRp(nom)})`);
     if (bank) {
@@ -6353,6 +6346,13 @@ async function confirmAndImportBooking(id) {
       row._overrideCash = true;
     }
   }
+
+  const updatePayload = row._overrideCash
+    ? { status: 'Confirmed', payment_method: 'CASH', payment_status: 'BELUM BAYAR', payment_nominal: 0 }
+    : { status: 'Confirmed' };
+  const { error: upErr } = await supabaseClient
+    .from('online_bookings').update(updatePayload).eq('id', id);
+  if (upErr) { showToast('❌ Gagal konfirmasi: ' + upErr.message, 'error'); return; }
 
   if (!appState.bookings) appState.bookings = [];
   const existing = appState.bookings.find(b => b.id === 'ONL-' + id);
