@@ -362,10 +362,12 @@ function renderPackages() {
         <div style="display:flex;gap:0.5rem;overflow-x:auto;padding-bottom:0.45rem;-webkit-overflow-scrolling:touch;">
           ${extendOpts.map(h => {
             const isAct = (st.extendHours || 0) === h;
+            const isPs5Ext = String(st.consoleType || '').toUpperCase().includes('PS5');
+            const hPrice = h === 3 ? (isPs5Ext ? 37000 : 25000) : (h === 5 ? (isPs5Ext ? 60000 : 40000) : (h * unitRate));
             return `
               <div class="bk-opt ${isAct ? 'active' : ''}" onclick="selectExtend(${h})" style="flex:0 0 auto;min-width:105px;padding:0.55rem 0.7rem;">
                 <div class="bk-opt-title" style="font-size:0.82rem;">+${h} Jam</div>
-                <div class="bk-opt-price" style="font-size:0.72rem;">+${formatRp(h * unitRate)}</div>
+                <div class="bk-opt-price" style="font-size:0.72rem;">+${formatRp(hPrice)}</div>
               </div>
             `;
           }).join('')}
