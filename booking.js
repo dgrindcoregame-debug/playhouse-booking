@@ -267,19 +267,11 @@ function renderUnitGrid() {
     ? new Date(Math.min(...activeTvEnds)).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
     : '';
   const isTempClosedNow = st.bookingType === 'inplace' && st.tempClose && st.tempClose.untilMs > nowMs;
-  const isBothPs5TakehomeNow = (st.ps5DigitalTakehome || []).some(b => b.start <= nowMs && b.end > nowMs) &&
-                               (st.ps5DiscTakehome || []).some(b => b.start <= nowMs && b.end > nowMs);
-  if (st.bookingType === 'inplace' && st.consoleType === 'PS4 Pro 4' && !isBothPs5TakehomeNow) {
-    st.consoleType = 'PS4 Pro 1';
-  }
   grid.innerHTML = UNITS.map(u => {
-    const isPs4Pro4Blocked = st.bookingType === 'inplace' && u.id === 'PS4 Pro 4' && !isBothPs5TakehomeNow;
     const isManualOff = st.bookingType === 'inplace' && disabledUnits.includes(u.id);
     const isOff = isManualOff || (st.bookingType === 'inplace' && isTvFullNow);
-    const isCardBlocked = isPs4Pro4Blocked || isManualOff;
-    const subNote = isPs4Pro4Blocked
-      ? `<div class="bk-opt-sub"><span style="color:#f87171;">📺 Khusus Bawa Pulang</span></div>`
-      : isManualOff
+    const isCardBlocked = isManualOff;
+    const subNote = isManualOff
       ? `<div class="bk-opt-sub"><span style="color:#f87171;">🚫 Nonaktif (Rolling TV)</span></div>`
       : isTempClosedNow
       ? `<div class="bk-opt-sub"><span style="color:#fb923c;">🚪 Tutup s/d ${st.tempClose.untilLabel}</span></div>`
@@ -288,7 +280,7 @@ function renderUnitGrid() {
     <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" ${isCardBlocked ? 'style="opacity:0.45;cursor:not-allowed;"' : `onclick="selectConsole('${u.id}')"`}>
       <div class="bk-opt-title">${u.emoji} ${u.label}</div>
       ${subNote}
-      <div class="bk-opt-price">${isPs4Pro4Blocked ? 'Aktif jika 2 PS5 disewa' : (isManualOff ? 'Khusus Bawa Pulang' : (st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →'))}</div>
+      <div class="bk-opt-price">${isManualOff ? 'Khusus Bawa Pulang' : (st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →')}</div>
     </div>
   `;
   }).join('');
@@ -544,11 +536,7 @@ function renderSlotGrid(dateStr) {
     const isTempClosed = st.bookingType === 'inplace' && st.tempClose && slotStart >= now && slotStart < st.tempClose.untilMs;
     const matchedClosedSched = (st.closedSchedules || []).find(s => slotStart < s.endMs && slotEnd > s.startMs);
     const isSchedClosed = !!matchedClosedSched;
-    const isPs4Pro4Locked = st.bookingType === 'inplace' && st.consoleType === 'PS4 Pro 4' && !(
-      (st.ps5DigitalTakehome || []).some(b => slotStart < b.end && slotEnd > b.start) &&
-      (st.ps5DiscTakehome || []).some(b => slotStart < b.end && slotEnd > b.start)
-    );
-    const disabled = (isManualDisabledInplace || isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTempClosed || isSchedClosed || isPs4Pro4Locked || isTaken) ? 'disabled' : '';
+    const disabled = (isManualDisabledInplace || isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTempClosed || isSchedClosed || isTaken) ? 'disabled' : '';
     const selected = timeStr === st.selectedSlot ? 'selected' : '';
     const label    = isManualDisabledInplace
       ? `${dispTime} — 🚫 Nonaktif (Rolling TV)`
@@ -558,8 +546,6 @@ function renderSlotGrid(dateStr) {
       ? `${dispTime} — (Sudah lewat)`
       : isSchedClosed
         ? `${dispTime} — 🚪 Tutup Terjadwal${matchedClosedSched.note ? ` (${matchedClosedSched.note})` : ''}`
-      : isPs4Pro4Locked
-        ? `${dispTime} — 📺 Khusus Bawa Pulang (2 PS5 Belum Disewa Harian)`
       : isTempClosed
         ? `${dispTime} — 🚪 Tutup Sementara (Buka ${st.tempClose.untilLabel})`
       : isBlackoutBlocked
