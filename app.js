@@ -8523,7 +8523,10 @@ function backfillDailyLoyaltyFromHistory() {
   if (hist.length === 0) return;
   let changed = false;
   [...hist].reverse().forEach(item => {
-    if (!item.stampAwarded && item.customerName && Math.floor(Number(item.durationDays || 0)) >= 1) {
+    if (!item.customerName || Math.floor(Number(item.durationDays || 0)) < 1) return;
+    const existingCust = findDailyLoyalty(item.customerName, item.customerPhone || '');
+    if (!item.stampAwarded || !existingCust) {
+      item.stampAwarded = false;
       awardDailyRentalStamps(item);
       changed = true;
     }
