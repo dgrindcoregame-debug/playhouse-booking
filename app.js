@@ -4191,6 +4191,35 @@ function saveDailyRental() {
       createdAt: Date.now(),
       status: 'active'
     };
+    const chkDaily = document.getElementById('useDailyStampClaimCheck');
+    if (chkDaily && chkDaily.checked) {
+      const custLoy = findDailyLoyalty(customerName, customerPhone);
+      if (custLoy) {
+        const isPs5Unit = String(newRent.console || newRent.unitName || '').toUpperCase().includes('PS5');
+        const sType = document.getElementById('dailyClaimStampType')?.value || (isPs5Unit ? 'PS5' : 'PS4');
+        const cost = (sType === 'PS4' && isPs5Unit) ? 15 : 10;
+        const avail = sType === 'PS5' ? Number(custLoy.stampsPs5 || 0) : Number(custLoy.stampsPs4 || 0);
+        if (avail >= cost) {
+          if (sType === 'PS5') custLoy.stampsPs5 -= cost;
+          else custLoy.stampsPs4 -= cost;
+          custLoy.stamps = Number(custLoy.stampsPs4 || 0) + Number(custLoy.stampsPs5 || 0);
+          custLoy.updatedAt = Date.now();
+          addMemberStampLog(custLoy, -cost, `Klaim Gratis 1 Hari ${isPs5Unit ? 'PS5' : 'PS4'} (pakai Stamp Harian ${sType})`);
+          const claimMode = document.getElementById('dailyClaimModeSelect')?.value || 'free_only';
+          if (claimMode === 'free_only') {
+            newRent.durationDays = 1;
+            newRent.rentalFee = 0;
+            newRent.paymentStatus = 'Lunas';
+            newRent.stampAwarded = true;
+            newRent.dueDate = new Date(new Date(newRent.startDate).getTime() + 86400000).toISOString();
+          } else {
+            newRent.durationDays = (Number(newRent.durationDays) || 1) + 1;
+            newRent.dueDate = new Date(new Date(newRent.dueDate).getTime() + 86400000).toISOString();
+          }
+          showToast(`🎁 Klaim Gratis 1 Hari (-${cost} Stamp Harian ${sType}) diterapkan!`, 'success');
+        }
+      }
+    }
     appState.dailyRentals.unshift(newRent);
     showToast(`Sewa harian baru untuk ${customerName} berhasil disimpan!`, 'success');
   }
@@ -8550,4 +8579,47 @@ function deleteDailyLoyaltyCustomer(id) {
   syncToServer();
   renderDailyMemberTab();
   showToast(`Member harian "${cust.name}" dihapus.`, 'info');
+}
+
+function onDailyCustNameInput(val) {
+  const box = document.getElementById('dailyLoyaltyClaimBox');
+  if (!box) return;
+  const cust = findDailyLoyalty(val);
+  if (!cust) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  const p4 = Number(cust.stampsPs4 || 0);
+  const p5 = Number(cust.stampsPs5 || 0);
+  const consEl = document.getElementById('dailyConsoleSelect');
+  const isPs5Unit = consEl && String(consEl.value || '').toUpperCase().includes('PS5');
+  const canPs4 = isPs5Unit ? (p4 >= 15) : (p4 >= 10);
+  const canPs5 = p5 >= 10;
+  if (!canPs4 && !canPs5) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  const defaultType = isPs5Unit ? (canPs5 ? 'PS5' : 'PS4') : (canPs4 ? 'PS4' : 'PS5');
+  box.innerHTML = `
+    <div style="font-size:0.76rem; color:#fde68a; font-weight:700; margin-bottom:0.35rem;">
+      ⭐ ${escapeHtml(cust.name)} • Stamp Harian PS4: <span style="color:#38bdf8;">${p4}</span> | PS5: <span style="color:#c084fc;">${p5}</span>
+    </div>
+    <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.8rem; color:#f8fafc; cursor:pointer; margin-bottom:0.4rem;">
+      <input type="checkbox" id="useDailyStampClaimCheck" onchange="document.getElementById('dailyClaimControls').style.display = this.checked ? 'grid' : 'none'">
+      <span>🎁 <strong>Gunakan Klaim Stamp Harian (Gratis 1 Hari)</strong></span>
+    </label>
+    <div id="dailyClaimControls" style="display:none; grid-template-columns:1fr 1fr; gap:0.45rem;">
+      <select id="dailyClaimStampType" class="form-select" style="font-size:0.78rem; padding:0.3rem;">
+        ${canPs4 ? `<option value="PS4" ${defaultType === 'PS4' ? 'selected' : ''}>Stamp PS4 (${isPs5Unit ? 15 : 10} stamp)</option>` : ''}
+        ${canPs5 ? `<option value="PS5" ${defaultType === 'PS5' ? 'selected' : ''}>Stamp PS5 (10 stamp)</option>` : ''}
+      </select>
+      <select id="dailyClaimModeSelect" class="form-select" style="font-size:0.78rem; padding:0.3rem;">
+        <option value="free_only">Gratis 1 Hari Saja (Rp 0)</option>
+        <option value="combine">Gabung Sewa + 1 Hari Gratis</option>
+      </select>
+    </div>
+  `;
+  box.style.display = 'block';
 }
