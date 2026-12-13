@@ -2540,9 +2540,13 @@ function openCheckoutModal(stationId) {
         if (station.hourlyRate >= 13000) {
           if (durationMinutes === 300) lockedFee = 60000;
           else if (durationMinutes === 180) lockedFee = 37000;
+          else if (durationMinutes === 480) lockedFee = 97000;
+          else if (durationMinutes === 600) lockedFee = 120000;
         } else if (station.hourlyRate <= 9000) {
           if (durationMinutes === 300) lockedFee = 40000;
           else if (durationMinutes === 180) lockedFee = 25000;
+          else if (durationMinutes === 480) lockedFee = 65000;
+          else if (durationMinutes === 600) lockedFee = 80000;
         }
       }
     }
@@ -5798,6 +5802,8 @@ function saveBookingFromModal() {
     if (durHours === 3) calcTotalPrice = isPs5 ? 37000 : 25000;
     else if (durHours === 4) calcTotalPrice = (isPs5 ? 37000 : 25000) + rate;
     else if (durHours === 5) calcTotalPrice = isPs5 ? 60000 : 40000;
+    else if (durHours === 8) calcTotalPrice = (isPs5 ? 60000 : 40000) + (isPs5 ? 37000 : 25000);
+    else if (durHours === 10) calcTotalPrice = (isPs5 ? 60000 : 40000) + (isPs5 ? 60000 : 40000);
     else if (durHours > 5) calcTotalPrice = (isPs5 ? 60000 : 40000) + (durHours - 5) * rate;
     else calcTotalPrice = durHours * rate;
   } else {
