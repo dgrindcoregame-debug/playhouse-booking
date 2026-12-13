@@ -5989,9 +5989,77 @@ function renderBookingsTable() {
   `; }).join('');
 }
 
-async function checkInBooking(id) {
+function openCheckInStationModal(b) {
+  const avail = (appState.stations || []).filter(s => s.status === 'available');
+  if (avail.length === 0) {
+    if (typeof showToast === 'function') showToast('Semua meja sedang terpakai! Tidak ada unit yang ready.', 'error');
+    else alert('Semua meja sedang terpakai!');
+    return;
+  }
+
+  let modal = document.getElementById('checkInStationModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'checkInStationModal';
+    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    document.body.appendChild(modal);
+  }
+
+  const targetLow = String(b.stationName || '').toLowerCase();
+  const wantPs5 = targetLow.includes('ps5');
+  const wantPs4 = targetLow.includes('ps4');
+
+  // Urutkan: meja asli dulu (jika ready), lalu konsol sejenis, lalu lainnya
+  const sorted = [...avail].sort((a, c) => {
+    if (a.id === b.stationId) return -1;
+    if (c.id === b.stationId) return 1;
+    const aMatch = (wantPs5 && (a.console || a.name || '').toUpperCase().includes('PS5')) || (wantPs4 && (a.console || a.name || '').toUpperCase().includes('PS4'));
+    const cMatch = (wantPs5 && (c.console || c.name || '').toUpperCase().includes('PS5')) || (wantPs4 && (c.console || c.name || '').toUpperCase().includes('PS4'));
+    if (aMatch && !cMatch) return -1;
+    if (!aMatch && cMatch) return 1;
+    return 0;
+  });
+
+  const optionsHtml = sorted.map((s, idx) => {
+    const isOrig = s.id === b.stationId;
+    const label = `${s.name}${isOrig ? ' (Meja Awal)' : ''}`;
+    return `<option value="${s.id}" ${idx === 0 ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+  }).join('');
+
+  modal.innerHTML = `
+    <div style="background:#1e293b;border:1px solid #334155;border-radius:14px;max-width:400px;width:100%;padding:20px;color:#f8fafc;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
+      <h3 style="margin:0 0 8px 0;font-size:1.05rem;">🎮 Pilih Meja / Unit Ready</h3>
+      <p style="margin:0 0 14px 0;font-size:0.88rem;color:#94a3b8;">
+        Pelanggan: <strong style="color:#f8fafc;">${escapeHtml(b.customerName || '-')}</strong>
+      </p>
+      <label style="display:block;font-size:0.82rem;color:#cbd5e1;margin-bottom:6px;">Pilih Unit yang Tersedia:</label>
+      <select id="checkInStationSelect" style="width:100%;padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.92rem;margin-bottom:16px;">
+        ${optionsHtml}
+      </select>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" onclick="document.getElementById('checkInStationModal').style.display='none'" style="padding:8px 14px;border-radius:8px;border:1px solid #475569;background:transparent;color:#cbd5e1;cursor:pointer;">Batal</button>
+        <button type="button" onclick="confirmCheckInStation('${b.id}')" style="padding:8px 16px;border-radius:8px;border:none;background:#10b981;color:#fff;font-weight:600;cursor:pointer;">✅ Check-In Sekarang</button>
+      </div>
+    </div>
+  `;
+  modal.style.display = 'flex';
+}
+
+function confirmCheckInStation(bookingId) {
+  const sel = document.getElementById('checkInStationSelect');
+  const chosenId = sel ? sel.value : null;
+  const modal = document.getElementById('checkInStationModal');
+  if (modal) modal.style.display = 'none';
+  if (chosenId) checkInBooking(bookingId, chosenId);
+}
+
+async function checkInBooking(id, selectedStationId) {
   const b = (appState.bookings || []).find(item => item.id === id);
   if (!b) return;
+  if (b.type === 'inplace' && !selectedStationId) {
+    openCheckInStationModal(b);
+    return;
+  }
   if (b.type === 'inplace' && b.customerName && typeof ensureLoyaltyCustomer === 'function') {
     ensureLoyaltyCustomer(b.customerName, b.customerPhone || '');
   }
@@ -6017,7 +6085,9 @@ async function checkInBooking(id) {
   }
 
   if (b.type === 'inplace') {
-    let st = (appState.stations || []).find(s => s.id === b.stationId && s.status === 'available');
+    let st = selectedStationId
+      ? (appState.stations || []).find(s => s.id === selectedStationId && s.status === 'available')
+      : (appState.stations || []).find(s => s.id === b.stationId && s.status === 'available');
     if (!st && b.stationName) {
       const targetLow = b.stationName.toLowerCase();
       st = (appState.stations || []).find(s => s.status === 'available' && (s.name || '').toLowerCase() === targetLow);
