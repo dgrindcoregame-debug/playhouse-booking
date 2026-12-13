@@ -985,6 +985,7 @@ async function fetchServerData() {
         appState.bookings = data.bookings || appState.bookings || [];
         appState.expenses = data.expenses || appState.expenses || [];
         appState.loyalty = data.loyalty || appState.loyalty || [];
+        appState.dailyLoyalty = data.dailyLoyalty || appState.dailyLoyalty || [];
         appState.blackout = data.blackout || null;
         appState.tempClose = data.tempClose || null;
         appState.closedSchedules = data.closedSchedules || [];
@@ -1018,6 +1019,7 @@ async function fetchServerData() {
         appState.bookings = data.bookings || appState.bookings || [];
         appState.expenses = data.expenses || appState.expenses || [];
         appState.loyalty = data.loyalty || appState.loyalty || [];
+        appState.dailyLoyalty = data.dailyLoyalty || appState.dailyLoyalty || [];
         appState.blackout = data.blackout || null;
         appState.tempClose = data.tempClose || null;
         appState.closedSchedules = data.closedSchedules || [];
@@ -1080,6 +1082,7 @@ async function syncToServer() {
     bookings: appState.bookings || [],
     expenses: appState.expenses || [],
     loyalty: appState.loyalty || [],
+    dailyLoyalty: appState.dailyLoyalty || [],
     blackout: appState.blackout || null,
     tempClose: appState.tempClose || null,
     closedSchedules: appState.closedSchedules || [],
@@ -4704,6 +4707,7 @@ function confirmReturnDailyRental() {
 
   if (!appState.dailyRentalHistory) appState.dailyRentalHistory = [];
   appState.dailyRentalHistory.unshift(completedRecord);
+  if (typeof awardDailyRentalStamps === 'function') awardDailyRentalStamps(completedRecord);
 
   appState.dailyRentals = appState.dailyRentals.filter(r => r.id !== id);
 
@@ -7949,6 +7953,7 @@ function renderMemberTab() {
 }
 
 function openMemberFormModal(id = null) {
+  window._memberFormTarget = 'inplace';
   const modal = document.getElementById('modalMemberForm');
   if (!modal) return;
   const cust = id ? (appState.loyalty || []).find(c => c.id === id) : null;
@@ -7963,6 +7968,10 @@ function openMemberFormModal(id = null) {
 }
 
 function saveMemberFromModal() {
+  if (window._memberFormTarget === 'daily') {
+    saveDailyMemberFromModal();
+    return;
+  }
   const editId = document.getElementById('memberEditId').value;
   const name = (document.getElementById('memberFormName').value || '').trim();
   const phone = (document.getElementById('memberFormPhone').value || '').trim();
@@ -8305,4 +8314,226 @@ function onCheckoutPaymentMethodChange() {
   const fM = document.getElementById('checkoutSplitFnbMethod')?.value || 'transfer';
   const needBank = val === 'transfer' || (val === 'split' && (rM === 'transfer' || fM === 'transfer'));
   if (bankGrp) bankGrp.style.display = needBank ? 'block' : 'none';
+}
+
+
+// ─────────────────────────────────────────────────────────────────
+// MEMBER & STAMP SEWA HARIAN (BAWA PULANG)
+// ─────────────────────────────────────────────────────────────────
+function switchMemberSubTab(mode) {
+  const inpSec = document.getElementById('memberInplaceSection');
+  const daySec = document.getElementById('memberDailySection');
+  const btnInp = document.getElementById('btnSubMemberInplace');
+  const btnDay = document.getElementById('btnSubMemberDaily');
+  if (mode === 'daily') {
+    if (inpSec) inpSec.style.display = 'none';
+    if (daySec) daySec.style.display = 'block';
+    if (btnInp) btnInp.className = 'btn btn-outline btn-sm';
+    if (btnDay) btnDay.className = 'btn btn-primary btn-sm';
+    renderDailyMemberTab();
+  } else {
+    if (inpSec) inpSec.style.display = 'block';
+    if (daySec) daySec.style.display = 'none';
+    if (btnInp) btnInp.className = 'btn btn-primary btn-sm';
+    if (btnDay) btnDay.className = 'btn btn-outline btn-sm';
+    renderMemberTab();
+  }
+}
+
+function findDailyLoyalty(name, phone = '') {
+  if (!appState.dailyLoyalty) appState.dailyLoyalty = [];
+  const normPhone = normalizeWaPhone(phone);
+  if (normPhone.length >= 8) {
+    const byPhone = appState.dailyLoyalty.find(c => normalizeWaPhone(c.phone) === normPhone);
+    if (byPhone) return byPhone;
+  }
+  const key = String(name || '').trim().toLowerCase();
+  if (!key) return null;
+  return appState.dailyLoyalty.find(c => (c.name || '').trim().toLowerCase() === key) || null;
+}
+
+function ensureDailyLoyaltyCustomer(name, phone = '') {
+  const clean = String(name || '').trim();
+  if (!appState.dailyLoyalty) appState.dailyLoyalty = [];
+  let cust = findDailyLoyalty(clean, phone);
+  if (!cust) {
+    let maxNum = 0;
+    appState.dailyLoyalty.forEach(c => {
+      const m = String(c.memberId || '').match(/^PHS-H(\d+)$/i);
+      if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+    });
+    cust = {
+      id: 'DLOY-' + Date.now().toString(36).toUpperCase(),
+      memberId: 'PHS-H' + String(maxNum + 1).padStart(3, '0'),
+      name: clean,
+      phone: String(phone || '').trim(),
+      notes: '',
+      stampsPs4: 0,
+      stampsPs5: 0,
+      stamps: 0,
+      logs: [],
+      updatedAt: Date.now()
+    };
+    appState.dailyLoyalty.push(cust);
+  } else if (phone && !cust.phone) {
+    cust.phone = String(phone).trim();
+  }
+  return cust;
+}
+
+function awardDailyRentalStamps(item) {
+  if (!item || !item.customerName || item.stampAwarded) return;
+  const days = Math.floor(Number(item.durationDays || 0));
+  if (days <= 0) return;
+  const cust = ensureDailyLoyaltyCustomer(item.customerName, item.customerPhone || '');
+  const isPs5 = String(item.console || item.unitName || '').toUpperCase().includes('PS5');
+  if (isPs5) cust.stampsPs5 = (Number(cust.stampsPs5) || 0) + days;
+  else cust.stampsPs4 = (Number(cust.stampsPs4) || 0) + days;
+  cust.stamps = Number(cust.stampsPs4 || 0) + Number(cust.stampsPs5 || 0);
+  cust.updatedAt = Date.now();
+  item.stampAwarded = true;
+  addMemberStampLog(cust, days, `Sewa Harian ${isPs5 ? 'PS5' : 'PS4'} (${days} hari)`);
+}
+
+function renderDailyMemberTab() {
+  const tbody = document.getElementById('dailyMemberTableBody');
+  if (!tbody) return;
+  if (!appState.dailyLoyalty) appState.dailyLoyalty = [];
+  const q = (document.getElementById('dailyMemberSearchInput')?.value || '').trim().toLowerCase();
+  const list = [...appState.dailyLoyalty]
+    .filter(c => !q ||
+      (c.name || '').toLowerCase().includes(q) ||
+      (c.memberId || '').toLowerCase().includes(q) ||
+      (c.phone || '').toLowerCase().includes(q) ||
+      (c.notes || '').toLowerCase().includes(q)
+    )
+    .sort((a, b) => (b.stamps || 0) - (a.stamps || 0));
+
+  if (list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:1.5rem; color:var(--text-muted);">Belum ada data member sewa harian.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list.map(c => {
+    const p4 = Number(c.stampsPs4 || 0);
+    const p5 = Number(c.stampsPs5 || 0);
+    const readyPs4 = (p4 >= 10 || p5 >= 10);
+    const readyPs5 = (p5 >= 10 || p4 >= 15);
+    return `
+    <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+      <td style="padding:0.55rem 0.65rem;"><span style="color:#38bdf8; font-weight:700;">${escapeHtml(c.memberId || '-')}</span></td>
+      <td style="padding:0.55rem 0.65rem;">
+        <strong style="color:#f8fafc;">${escapeHtml(c.name)}</strong>
+        ${c.notes ? `<div style="font-size:0.74rem; color:#94a3b8;">📝 ${escapeHtml(c.notes)}</div>` : ''}
+        <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:3px;">
+          ${readyPs4 ? '<span style="background:rgba(56,189,248,0.16);color:#38bdf8;padding:1px 6px;border-radius:999px;font-size:0.68rem;font-weight:700;">✅ Gratis 1 Hari PS4</span>' : ''}
+          ${readyPs5 ? '<span style="background:rgba(168,85,247,0.18);color:#c084fc;padding:1px 6px;border-radius:999px;font-size:0.68rem;font-weight:700;">✅ Gratis 1 Hari PS5</span>' : ''}
+        </div>
+      </td>
+      <td style="padding:0.55rem 0.65rem; color:#cbd5e1;">${c.phone ? escapeHtml(c.phone) : '<span style="color:#64748b;">—</span>'}</td>
+      <td style="padding:0.55rem 0.65rem; text-align:center;">
+        <div style="display:inline-flex; gap:6px; align-items:center;">
+          <span style="background:rgba(56,189,248,0.14); color:#38bdf8; padding:3px 8px; border-radius:999px; font-weight:800; font-size:0.78rem;">PS4: ${p4}</span>
+          <span style="background:rgba(168,85,247,0.16); color:#c084fc; padding:3px 8px; border-radius:999px; font-weight:800; font-size:0.78rem;">PS5: ${p5}</span>
+        </div>
+      </td>
+      <td style="padding:0.55rem 0.65rem; text-align:right;">
+        <div style="display:inline-flex; gap:4px; flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" onclick="openDailyMemberLogModal('${c.id}')" title="Log Riwayat">📜 Log</button>
+          <button class="btn btn-outline btn-sm" onclick="openDailyMemberFormModal('${c.id}')" title="Edit / Sesuaikan Stamp">✏️ Edit Stamp</button>
+          <button class="btn btn-outline btn-sm" style="color:#f87171;" onclick="deleteDailyLoyaltyCustomer('${c.id}')" title="Hapus">🗑️</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function openDailyMemberFormModal(id = null) {
+  window._memberFormTarget = 'daily';
+  const modal = document.getElementById('modalMemberForm');
+  if (!modal) return;
+  const cust = id ? (appState.dailyLoyalty || []).find(c => c.id === id) : null;
+  document.getElementById('memberFormTitle').textContent = cust ? `✏️ Edit Member Harian (${cust.memberId || ''})` : '🛵 Tambah Member Sewa Harian';
+  document.getElementById('memberEditId').value = cust ? cust.id : '';
+  document.getElementById('memberFormName').value = cust ? (cust.name || '') : '';
+  document.getElementById('memberFormPhone').value = cust ? (cust.phone || '') : '';
+  document.getElementById('memberFormNotes').value = cust ? (cust.notes || '') : '';
+  document.getElementById('memberFormStampsPs4').value = cust ? (cust.stampsPs4 || 0) : 0;
+  document.getElementById('memberFormStampsPs5').value = cust ? (cust.stampsPs5 || 0) : 0;
+  modal.classList.add('active');
+}
+
+function saveDailyMemberFromModal() {
+  const editId = document.getElementById('memberEditId').value;
+  const name = (document.getElementById('memberFormName').value || '').trim();
+  const phone = (document.getElementById('memberFormPhone').value || '').trim();
+  const notes = (document.getElementById('memberFormNotes').value || '').trim();
+  const p4 = Math.max(0, parseInt(document.getElementById('memberFormStampsPs4').value, 10) || 0);
+  const p5 = Math.max(0, parseInt(document.getElementById('memberFormStampsPs5').value, 10) || 0);
+  if (!name) { showToast('Nama pelanggan wajib diisi.', 'error'); return; }
+
+  if (editId) {
+    const cust = (appState.dailyLoyalty || []).find(c => c.id === editId);
+    if (cust) {
+      const diff4 = p4 - Number(cust.stampsPs4 || 0);
+      const diff5 = p5 - Number(cust.stampsPs5 || 0);
+      cust.name = name;
+      cust.phone = phone;
+      cust.notes = notes;
+      cust.stampsPs4 = p4;
+      cust.stampsPs5 = p5;
+      cust.stamps = p4 + p5;
+      cust.updatedAt = Date.now();
+      if (diff4 !== 0) addMemberStampLog(cust, diff4, 'Edit manual kasir [Stamp Harian PS4]');
+      if (diff5 !== 0) addMemberStampLog(cust, diff5, 'Edit manual kasir [Stamp Harian PS5]');
+    }
+    showToast('Data member harian diperbarui.', 'success');
+  } else {
+    const cust = ensureDailyLoyaltyCustomer(name, phone);
+    cust.notes = notes;
+    cust.stampsPs4 = p4;
+    cust.stampsPs5 = p5;
+    cust.stamps = p4 + p5;
+    if (p4 > 0) addMemberStampLog(cust, p4, 'Saldo awal [Stamp Harian PS4]');
+    if (p5 > 0) addMemberStampLog(cust, p5, 'Saldo awal [Stamp Harian PS5]');
+    showToast(`Member harian ${cust.memberId} (${cust.name}) ditambahkan!`, 'success');
+  }
+  closeModal('modalMemberForm');
+  syncToServer();
+  renderDailyMemberTab();
+}
+
+function openDailyMemberLogModal(id) {
+  const cust = (appState.dailyLoyalty || []).find(c => c.id === id);
+  if (!cust) return;
+  document.getElementById('memberLogTitle').textContent = `📜 Riwayat Stamp Harian — ${cust.name} (${cust.memberId || ''})`;
+  const body = document.getElementById('memberLogBody');
+  const logs = cust.logs || [];
+  if (logs.length === 0) {
+    body.innerHTML = '<p style="color:var(--text-muted); text-align:center; padding:1rem;">Belum ada riwayat stamp harian.</p>';
+  } else {
+    body.innerHTML = logs.map(l => {
+      const tgl = new Date(l.ts).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const sign = l.delta >= 0 ? `+${l.delta}` : `${l.delta}`;
+      const col = l.delta >= 0 ? '#4ade80' : '#f87171';
+      return `<div style="display:flex; justify-content:space-between; align-items:center; padding:0.45rem 0; border-bottom:1px solid rgba(255,255,255,0.06); font-size:0.82rem;">
+        <div>
+          <div style="color:#e2e8f0; font-weight:600;">${escapeHtml(l.reason || 'Aktivitas')}</div>
+          <div style="color:#64748b; font-size:0.72rem;">${tgl} • Sisa: ⭐ ${l.balance}</div>
+        </div>
+        <span style="color:${col}; font-weight:800;">${sign}</span>
+      </div>`;
+    }).join('');
+  }
+  document.getElementById('modalMemberLog').classList.add('active');
+}
+
+function deleteDailyLoyaltyCustomer(id) {
+  const cust = (appState.dailyLoyalty || []).find(c => c.id === id);
+  if (!cust) return;
+  if (!confirm(`Hapus member harian "${cust.name}"?`)) return;
+  appState.dailyLoyalty = (appState.dailyLoyalty || []).filter(c => c.id !== id);
+  syncToServer();
+  renderDailyMemberTab();
+  showToast(`Member harian "${cust.name}" dihapus.`, 'info');
 }
