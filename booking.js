@@ -319,7 +319,9 @@ function getSelectedPkgInfo() {
   const isPs5Ext = String(st.consoleType || '').toUpperCase().includes('PS5');
   const extPrice = extHours === 3
     ? (isPs5Ext ? 37000 : 25000)
-    : (extHours === 5 ? (isPs5Ext ? 60000 : 40000) : (extHours * unitRate));
+    : (extHours === 4
+      ? (isPs5Ext ? 37000 : 25000) + unitRate
+      : (extHours === 5 ? (isPs5Ext ? 60000 : 40000) : (extHours * unitRate)));
   const totalHours = pkg.hours + extHours;
   const totalPrice = pkg.price + extPrice;
   const label = extHours > 0 ? `${pkg.label} + Extend ${extHours} Jam` : pkg.label;
@@ -355,7 +357,7 @@ function renderPackages() {
           ${extendOpts.map(h => {
             const isAct = (st.extendHours || 0) === h;
             const isPs5Ext = String(st.consoleType || '').toUpperCase().includes('PS5');
-            const hPrice = h === 3 ? (isPs5Ext ? 37000 : 25000) : (h === 5 ? (isPs5Ext ? 60000 : 40000) : (h * unitRate));
+            const hPrice = h === 3 ? (isPs5Ext ? 37000 : 25000) : (h === 4 ? (isPs5Ext ? 37000 : 25000) + unitRate : (h === 5 ? (isPs5Ext ? 60000 : 40000) : (h * unitRate)));
             return `
               <div class="bk-opt ${isAct ? 'active' : ''}" onclick="selectExtend(${h})" style="flex:0 0 auto;min-width:105px;padding:0.55rem 0.7rem;">
                 <div class="bk-opt-title" style="font-size:0.82rem;">+${h} Jam</div>
