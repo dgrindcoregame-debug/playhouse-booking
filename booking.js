@@ -280,7 +280,7 @@ function renderUnitGrid() {
     <div class="bk-opt ${u.id === st.consoleType ? 'active' : ''}" ${isCardBlocked ? 'style="opacity:0.45;cursor:not-allowed;"' : `onclick="selectConsole('${u.id}')"`}>
       <div class="bk-opt-title">${u.emoji} ${u.label}</div>
       ${subNote}
-      <div class="bk-opt-price">${isManualOff ? 'Khusus Bawa Pulang' : (st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →')}</div>
+      <div class="bk-opt-price">${isManualOff ? 'Tersedia utk Sewa Harian' : (st.bookingType === 'inplace' ? formatRp(u.rate) + '/jam' : 'Lihat paket →')}</div>
     </div>
   `;
   }).join('');
