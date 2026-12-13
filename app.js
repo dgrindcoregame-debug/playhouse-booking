@@ -8395,9 +8395,23 @@ function awardDailyRentalStamps(item) {
   addMemberStampLog(cust, days, `Sewa Harian ${isPs5 ? 'PS5' : 'PS4'} (${days} hari)`);
 }
 
+function backfillDailyLoyaltyFromHistory() {
+  const hist = appState.dailyRentalHistory || [];
+  if (hist.length === 0) return;
+  let changed = false;
+  [...hist].reverse().forEach(item => {
+    if (!item.stampAwarded && item.customerName && Math.floor(Number(item.durationDays || 0)) >= 1) {
+      awardDailyRentalStamps(item);
+      changed = true;
+    }
+  });
+  if (changed) syncToServer();
+}
+
 function renderDailyMemberTab() {
   const tbody = document.getElementById('dailyMemberTableBody');
   if (!tbody) return;
+  backfillDailyLoyaltyFromHistory();
   if (!appState.dailyLoyalty) appState.dailyLoyalty = [];
   const q = (document.getElementById('dailyMemberSearchInput')?.value || '').trim().toLowerCase();
   const list = [...appState.dailyLoyalty]
