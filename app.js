@@ -2668,9 +2668,14 @@ function completeCheckout(andPrint = false) {
     };
   }
 
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const sessionRefTime = (stObj && stObj.endTime) ? stObj.endTime : ((stObj && stObj.startTime) ? stObj.startTime : Date.now());
+  const txDateIso = (sessionRefTime < startOfToday.getTime()) ? new Date(sessionRefTime).toISOString() : new Date().toISOString();
+
   const txRecord = {
     id: 'TX-' + Date.now().toString(36).toUpperCase(),
-    date: new Date().toISOString(),
+    date: txDateIso,
     ...currentCheckoutData,
     paymentMethod: payMethod,
     bankName: bankChoice,
@@ -3015,6 +3020,16 @@ function editHistoryItem(txId, isDailyRent) {
   const newExtraRaw = prompt(extraLabel, String(curExtra));
   if (newExtraRaw === null) return;
   const newExtra = parseInt(String(newExtraRaw).replace(/\D/g, ''), 10) || 0;
+
+  const curD = item.date ? new Date(item.date) : new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const curDateStr = `${curD.getFullYear()}-${pad(curD.getMonth() + 1)}-${pad(curD.getDate())} ${pad(curD.getHours())}:${pad(curD.getMinutes())}`;
+  const newDateRaw = prompt('Tanggal & Jam (YYYY-MM-DD HH:mm):', curDateStr);
+  if (newDateRaw === null) return;
+  const parsedDate = new Date(newDateRaw.trim().replace(' ', 'T'));
+  if (!isNaN(parsedDate.getTime())) {
+    item.date = parsedDate.toISOString();
+  }
 
   item.customerName = newName.trim() || item.customerName;
   item.rentalFee = newRental;
