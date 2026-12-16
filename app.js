@@ -6868,7 +6868,7 @@ async function restoreOnlineBooking(id) {
   if (!confirm('Pulihkan booking ini kembali ke status Pending (tanpa batas waktu)?')) return;
   const { error } = await supabaseClient
     .from('online_bookings')
-    .update({ status: 'Pending', expires_at: null })
+    .update({ status: 'Pending', expires_at: Date.now() + 24 * 60 * 60 * 1000 })
     .eq('id', id);
   if (error) { showToast('❌ Gagal memulihkan: ' + error.message, 'error'); return; }
   showToast('↩️ Booking dipulihkan ke Pending!', 'success');
