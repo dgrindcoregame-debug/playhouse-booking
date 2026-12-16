@@ -2250,6 +2250,8 @@ function isStationDisabledInplace(station) {
     const uLow = u.toLowerCase();
     if (sName === uLow || sName.includes(uLow)) return true;
     if (uLow.startsWith('ps4 pro ') && sName.includes(uLow.replace('ps4 ', ''))) return true;
+    if (uLow.includes('ps5') && uLow.includes('disc') && sName.includes('ps5') && sName.includes('disc')) return true;
+    if (uLow.includes('ps5') && uLow.includes('digital') && sName.includes('ps5') && (sName.includes('digital') || (sName.includes('slim') && !sName.includes('disc')))) return true;
     return false;
   });
 }
