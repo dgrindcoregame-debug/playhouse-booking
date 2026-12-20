@@ -8968,3 +8968,51 @@ if (typeof renderLaporanKeuangan === 'function') {
     renderDailyRevenueChart();
   };
 }
+
+
+// ============================================================
+// TV BRIDGE HEARTBEAT INDICATOR (READ-ONLY)
+// ============================================================
+
+async function refreshTvBridgeStatus() {
+  const badge = document.getElementById('tvBridgeStatusBadge');
+  if (!badge || typeof supabaseClient === 'undefined' || !supabaseClient) return;
+  try {
+    const { data, error } = await supabaseClient
+      .from('tv_bridge_heartbeat')
+      .select('last_seen_at')
+      .eq('id', 1)
+      .maybeSingle();
+    if (error || !data || !data.last_seen_at) {
+      badge.style.background = 'rgba(239,68,68,0.14)';
+      badge.style.borderColor = 'rgba(239,68,68,0.35)';
+      badge.style.color = '#f87171';
+      badge.textContent = '🔴 TV Bridge Offline';
+      badge.title = 'Belum ada data heartbeat TV Bridge';
+      return;
+    }
+    const lastMs = new Date(data.last_seen_at).getTime();
+    const ageSec = (Date.now() - lastMs) / 1000;
+    const witaStr = new Date(lastMs).toLocaleString('id-ID', { timeZone: 'Asia/Makassar', hour12: false });
+    if (ageSec <= 90) {
+      badge.style.background = 'rgba(34,197,94,0.14)';
+      badge.style.borderColor = 'rgba(34,197,94,0.35)';
+      badge.style.color = '#4ade80';
+      badge.textContent = '🟢 TV Bridge Aktif';
+      badge.title = `Terakhir aktif: ${witaStr} WITA`;
+    } else {
+      badge.style.background = 'rgba(239,68,68,0.14)';
+      badge.style.borderColor = 'rgba(239,68,68,0.35)';
+      badge.style.color = '#f87171';
+      badge.textContent = '🔴 TV Bridge Offline';
+      badge.title = `Terakhir aktif: ${witaStr} WITA`;
+    }
+  } catch (e) {
+    // Abaikan jika tabel belum tersedia
+  }
+}
+
+setTimeout(() => {
+  refreshTvBridgeStatus();
+  setInterval(refreshTvBridgeStatus, 30000);
+}, 2000);
