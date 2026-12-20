@@ -8805,26 +8805,34 @@ function renderDailyRevenueChart() {
   };
 
   const bucketMap = {};
-  const addTx = (iso, amount) => {
-    const p = toWitaParts(iso);
-    if (!p) return;
-    if (dailyRevenueChartMode === 'daily') {
-      if (p.y !== selYear || p.m !== selMonth) return;
-      bucketMap[p.day] = (bucketMap[p.day] || 0) + amount;
-    } else if (dailyRevenueChartMode === 'monthly') {
-      if (p.y !== selYear) return;
-      bucketMap[p.m] = (bucketMap[p.m] || 0) + amount;
-    } else {
-      bucketMap[p.y] = (bucketMap[p.y] || 0) + amount;
-    }
+  const addFromLaporan = (y, m1) => {
+    if (typeof getLaporanData !== 'function') return;
+    const { walkin, harian } = getLaporanData(y, m1 - 1);
+    [...walkin, ...harian].forEach(t => {
+      if (!isLunas(t)) return;
+      const amt = Number(t.total != null ? t.total : ((t.rentalFee || 0) + (t.fnbFee || 0)));
+      const p = toWitaParts(t.date || t.returnedAt);
+      if (dailyRevenueChartMode === 'daily') {
+        const day = p ? p.day : 1;
+        bucketMap[day] = (bucketMap[day] || 0) + amt;
+      } else if (dailyRevenueChartMode === 'monthly') {
+        bucketMap[m1] = (bucketMap[m1] || 0) + amt;
+      } else {
+        bucketMap[y] = (bucketMap[y] || 0) + amt;
+      }
+    });
   };
 
-  (appState.history || []).forEach(h => {
-    if (isLunas(h)) addTx(h.date, Number(h.totalAmount || 0));
-  });
-  (appState.dailyRentalHistory || []).forEach(h => {
-    if (isLunas(h)) addTx(h.returnedAt || h.date, Number(h.totalAmount || 0));
-  });
+  if (dailyRevenueChartMode === 'daily') {
+    addFromLaporan(selYear, selMonth);
+  } else if (dailyRevenueChartMode === 'monthly') {
+    for (let m = 1; m <= 12; m++) addFromLaporan(selYear, m);
+  } else {
+    const yearsSet = new Set([selYear]);
+    (appState.history || []).forEach(h => { const p = toWitaParts(h.date); if (p) yearsSet.add(p.y); });
+    (appState.dailyRentalHistory || []).forEach(h => { const p = toWitaParts(h.returnedAt || h.date); if (p) yearsSet.add(p.y); });
+    yearsSet.forEach(y => { for (let m = 1; m <= 12; m++) addFromLaporan(y, m); });
+  }
 
   const keys = Object.keys(bucketMap).map(Number).sort((a, b) => a - b);
   const totalPeriod = keys.reduce((s, k) => s + bucketMap[k], 0);
