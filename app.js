@@ -1234,6 +1234,13 @@ function evaluateStations() {
           const elapsedAlarm = now - station.alarmStartTime;
 
           if (!station.alarmDismissed) {
+            if (!station.tvOffQueued && station.mode !== 'open') {
+              station.tvOffQueued = true;
+              if (typeof queueTvPowerOff === 'function') {
+                const slotId = getTvSlotIdForStation(station);
+                if (slotId) queueTvPowerOff(slotId, station.id);
+              }
+            }
             if (elapsedAlarm < alarmDurationMs) {
               // Alarm berbunyi terus selama 30 detik
               appState.ringingStations.add(station.id);
@@ -1548,6 +1555,7 @@ function renderStations() {
                 💵 Selesai
               </button>
               ${station.mode !== 'open' ? `<button class="btn btn-outline btn-sm" style="color:#fbbf24; border-color:rgba(251,191,36,0.4);" onclick="saveBlackoutRemaining('${station.id}')" title="Simpan sisa waktu ke Booking & Jadwal (Mati Lampu)">⚡ Sisa</button>` : ''}
+              ${(() => { const _tvSlot = typeof getTvSlotIdForStation === 'function' ? getTvSlotIdForStation(station) : null; return _tvSlot ? `<button class="btn btn-outline btn-sm" style="color:#38bdf8; border-color:rgba(56,189,248,0.4);" onclick="manualTurnOffTv('${station.id}')" title="Matikan TV Slot ${_tvSlot}">📺 TV ${_tvSlot}</button>` : ''; })()}
             `)}
           </div>
         </div>
@@ -8723,4 +8731,129 @@ function onDailyCustNameInput(val) {
     </div>
   `;
   box.style.display = 'block';
+}
+
+
+// ============================================================
+// TV BRIDGE (AUTO POWER-OFF) & DAILY REVENUE CHART (APPEND-ONLY)
+// ============================================================
+
+function getTvSlotIdForStation(station) {
+  if (!station) return null;
+  const name = String(station.name || '').toLowerCase();
+  if (name.includes('slim digital') || name.includes('pro 4')) return 1;
+  if (name.includes('pro 1')) return 2;
+  if (name.includes('slim disc') || name.includes('pro 2')) return 3;
+  if (name.includes('pro 3')) return 4;
+  return null;
+}
+
+async function queueTvPowerOff(slotId, stationId) {
+  if (!slotId || typeof supabaseClient === 'undefined' || !supabaseClient) return;
+  try {
+    const { error } = await supabaseClient
+      .from('tv_commands')
+      .insert([{ slot_id: Number(slotId), action: 'power_off', status: 'pending' }]);
+    if (error) {
+      console.warn('[TV Bridge] Gagal kirim perintah matikan TV:', error.message);
+    } else if (typeof showToast === 'function') {
+      showToast(`📺 Perintah matikan TV ${slotId} dikirim ke antrean.`, 'info');
+    }
+  } catch (e) {
+    console.warn('[TV Bridge] Error:', e);
+  }
+}
+
+function manualTurnOffTv(stationId) {
+  const station = (appState.stations || []).find(s => s.id === stationId);
+  const slotId = getTvSlotIdForStation(station);
+  if (!slotId) return;
+  if (!confirm(`Matikan TV ${slotId} (${station.name}) sekarang?`)) return;
+  queueTvPowerOff(slotId, stationId);
+}
+
+function renderDailyRevenueChart() {
+  const wrap = document.getElementById('dailyRevenueChartSection');
+  if (!wrap) return;
+
+  const selMonth = parseInt(document.getElementById('laporanBulan')?.value || (new Date().getMonth() + 1), 10);
+  const selYear = parseInt(document.getElementById('laporanTahun')?.value || new Date().getFullYear(), 10);
+
+  const dailyMap = {};
+  const toWitaDateKey = (iso) => {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return null;
+    const wita = new Date(d.getTime() + 8 * 3600000);
+    const y = wita.getUTCFullYear();
+    const m = wita.getUTCMonth() + 1;
+    const day = wita.getUTCDate();
+    if (y !== selYear || m !== selMonth) return null;
+    return day;
+  };
+
+  const isLunas = (item) => {
+    const st = String(item.payStatus || item.status || 'paid').toLowerCase();
+    return st !== 'unpaid' && st !== 'belum bayar';
+  };
+
+  (appState.history || []).forEach(h => {
+    if (!isLunas(h)) return;
+    const day = toWitaDateKey(h.date);
+    if (!day) return;
+    dailyMap[day] = (dailyMap[day] || 0) + Number(h.totalAmount || 0);
+  });
+
+  (appState.dailyRentalHistory || []).forEach(h => {
+    if (!isLunas(h)) return;
+    const day = toWitaDateKey(h.returnedAt || h.date);
+    if (!day) return;
+    dailyMap[day] = (dailyMap[day] || 0) + Number(h.totalAmount || 0);
+  });
+
+  const days = Object.keys(dailyMap).map(Number).sort((a, b) => a - b);
+  if (days.length === 0) {
+    wrap.innerHTML = `
+      <div style="background:rgba(15,23,42,0.5); border:1px dashed var(--border-color); border-radius:12px; padding:1.25rem; text-align:center; color:var(--text-muted); font-size:0.86rem;">
+        📈 Belum ada transaksi lunas pada periode ini untuk ditampilkan di grafik harian (WITA).
+      </div>
+    `;
+    return;
+  }
+
+  const maxVal = Math.max(...days.map(d => dailyMap[d]), 1);
+  const barsHtml = days.map(d => {
+    const val = dailyMap[d];
+    const pct = Math.max(6, Math.round((val / maxVal) * 100));
+    const labelRp = val >= 1000000 ? (val / 1000000).toFixed(1) + 'jt' : Math.round(val / 1000) + 'rb';
+    return `
+      <div style="flex:1; min-width:26px; display:flex; flex-direction:column; align-items:center; gap:4px;" title="Tgl ${d}: ${formatRp(val)}">
+        <span style="font-size:0.66rem; color:#94a3b8; white-space:nowrap;">${labelRp}</span>
+        <div style="width:100%; max-width:28px; height:110px; display:flex; align-items:flex-end; justify-content:center; background:rgba(30,41,59,0.5); border-radius:6px; overflow:hidden;">
+          <div style="width:100%; height:${pct}%; background:linear-gradient(180deg, #38bdf8, #0284c7); border-radius:6px 6px 0 0;"></div>
+        </div>
+        <span style="font-size:0.72rem; color:#cbd5e1; font-weight:600;">${d}</span>
+      </div>
+    `;
+  }).join('');
+
+  wrap.innerHTML = `
+    <div style="background:rgba(15,23,42,0.55); border:1px solid var(--border-color); border-radius:12px; padding:1rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+        <h4 style="margin:0; font-size:0.95rem; color:#f8fafc;">📈 Grafik Pendapatan Harian (Lunas — WITA)</h4>
+        <span style="font-size:0.75rem; color:#94a3b8;">Total ${days.length} hari aktif</span>
+      </div>
+      <div style="display:flex; gap:6px; align-items:flex-end; overflow-x:auto; padding-bottom:4px;">
+        ${barsHtml}
+      </div>
+    </div>
+  `;
+}
+
+if (typeof renderLaporanKeuangan === 'function') {
+  const _origRenderLaporanKeuangan = renderLaporanKeuangan;
+  renderLaporanKeuangan = function() {
+    _origRenderLaporanKeuangan.apply(this, arguments);
+    renderDailyRevenueChart();
+  };
 }
