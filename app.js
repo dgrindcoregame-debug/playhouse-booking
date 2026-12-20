@@ -8872,7 +8872,7 @@ function renderDailyRevenueChart() {
   const barsHtml = keys.map(k => {
     const val = bucketMap[k];
     const pct = Math.max(6, Math.round((val / maxVal) * 100));
-    const labelRp = val >= 1000000 ? (val / 1000000).toFixed(1) + 'jt' : Math.round(val / 1000) + 'rb';
+    const labelRp = val.toLocaleString('id-ID');
     const xLabel = dailyRevenueChartMode === 'monthly' ? (monthNames[k - 1] || k) : String(k);
     const tipPrefix = dailyRevenueChartMode === 'daily' ? `Tgl ${k}` : (dailyRevenueChartMode === 'monthly' ? `${monthNames[k - 1]} ${selYear}` : `Tahun ${k}`);
     return `
