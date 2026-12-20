@@ -1234,8 +1234,9 @@ function evaluateStations() {
           const elapsedAlarm = now - station.alarmStartTime;
 
           if (!station.alarmDismissed) {
-            if (!station.tvOffQueued && station.mode !== 'open') {
-              station.tvOffQueued = true;
+            const tvSessionKey = `${station.id}_${station.endTime || 0}`;
+            if (station.mode !== 'open' && typeof queuedTvOffSessions !== 'undefined' && !queuedTvOffSessions.has(tvSessionKey)) {
+              queuedTvOffSessions.add(tvSessionKey);
               if (typeof queueTvPowerOff === 'function') {
                 const slotId = getTvSlotIdForStation(station);
                 if (slotId) queueTvPowerOff(slotId, station.id);
@@ -8737,6 +8738,8 @@ function onDailyCustNameInput(val) {
 // ============================================================
 // TV BRIDGE (AUTO POWER-OFF) & DAILY REVENUE CHART (APPEND-ONLY)
 // ============================================================
+
+const queuedTvOffSessions = new Set();
 
 function getTvSlotIdForStation(station) {
   if (!station) return null;
