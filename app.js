@@ -1237,9 +1237,10 @@ function evaluateStations() {
             const tvSessionKey = `${station.id}_${station.endTime || 0}`;
             if (station.mode !== 'open' && typeof queuedTvOffSessions !== 'undefined' && !queuedTvOffSessions.has(tvSessionKey)) {
               queuedTvOffSessions.add(tvSessionKey);
-              if (typeof queueTvPowerOff === 'function') {
-                const slotId = getTvSlotIdForStation(station);
-                if (slotId) queueTvPowerOff(slotId, station.id);
+              const slotId = typeof getTvSlotIdForStation === 'function' ? getTvSlotIdForStation(station) : null;
+              console.log('[TV-AUTO-OFF]', station.id, station.name, { slotId, remaining: 0, skippedReason: slotId ? null : 'no_slot_match' });
+              if (slotId && typeof queueTvPowerOff === 'function') {
+                queueTvPowerOff(slotId, station.id);
               }
             }
             if (elapsedAlarm < alarmDurationMs) {
@@ -8775,77 +8776,111 @@ function manualTurnOffTv(stationId) {
   queueTvPowerOff(slotId, stationId);
 }
 
+let dailyRevenueChartMode = 'daily';
+
+function setDailyRevenueChartMode(mode) {
+  dailyRevenueChartMode = mode || 'daily';
+  renderDailyRevenueChart();
+}
+
 function renderDailyRevenueChart() {
   const wrap = document.getElementById('dailyRevenueChartSection');
   if (!wrap) return;
 
   const selMonth = parseInt(document.getElementById('laporanBulan')?.value || (new Date().getMonth() + 1), 10);
   const selYear = parseInt(document.getElementById('laporanTahun')?.value || new Date().getFullYear(), 10);
-
-  const dailyMap = {};
-  const toWitaDateKey = (iso) => {
-    if (!iso) return null;
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return null;
-    const wita = new Date(d.getTime() + 8 * 3600000);
-    const y = wita.getUTCFullYear();
-    const m = wita.getUTCMonth() + 1;
-    const day = wita.getUTCDate();
-    if (y !== selYear || m !== selMonth) return null;
-    return day;
-  };
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
   const isLunas = (item) => {
     const st = String(item.payStatus || item.status || 'paid').toLowerCase();
     return st !== 'unpaid' && st !== 'belum bayar';
   };
 
+  const toWitaParts = (iso) => {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return null;
+    const wita = new Date(d.getTime() + 8 * 3600000);
+    return { y: wita.getUTCFullYear(), m: wita.getUTCMonth() + 1, day: wita.getUTCDate() };
+  };
+
+  const bucketMap = {};
+  const addTx = (iso, amount) => {
+    const p = toWitaParts(iso);
+    if (!p) return;
+    if (dailyRevenueChartMode === 'daily') {
+      if (p.y !== selYear || p.m !== selMonth) return;
+      bucketMap[p.day] = (bucketMap[p.day] || 0) + amount;
+    } else if (dailyRevenueChartMode === 'monthly') {
+      if (p.y !== selYear) return;
+      bucketMap[p.m] = (bucketMap[p.m] || 0) + amount;
+    } else {
+      bucketMap[p.y] = (bucketMap[p.y] || 0) + amount;
+    }
+  };
+
   (appState.history || []).forEach(h => {
-    if (!isLunas(h)) return;
-    const day = toWitaDateKey(h.date);
-    if (!day) return;
-    dailyMap[day] = (dailyMap[day] || 0) + Number(h.totalAmount || 0);
+    if (isLunas(h)) addTx(h.date, Number(h.totalAmount || 0));
   });
-
   (appState.dailyRentalHistory || []).forEach(h => {
-    if (!isLunas(h)) return;
-    const day = toWitaDateKey(h.returnedAt || h.date);
-    if (!day) return;
-    dailyMap[day] = (dailyMap[day] || 0) + Number(h.totalAmount || 0);
+    if (isLunas(h)) addTx(h.returnedAt || h.date, Number(h.totalAmount || 0));
   });
 
-  const days = Object.keys(dailyMap).map(Number).sort((a, b) => a - b);
-  if (days.length === 0) {
+  const keys = Object.keys(bucketMap).map(Number).sort((a, b) => a - b);
+  const totalPeriod = keys.reduce((s, k) => s + bucketMap[k], 0);
+
+  const btnStyle = (m) => {
+    const active = dailyRevenueChartMode === m;
+    return `padding:4px 10px; font-size:0.74rem; border-radius:6px; cursor:pointer; font-weight:600; border:1px solid ${active ? '#38bdf8' : 'rgba(148,163,184,0.35)'}; background:${active ? 'rgba(56,189,248,0.2)' : 'transparent'}; color:${active ? '#38bdf8' : '#94a3b8'};`;
+  };
+
+  const headerHtml = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:0.85rem;">
+      <div>
+        <h4 style="margin:0; font-size:0.95rem; color:#f8fafc;">📈 Grafik Pendapatan ${dailyRevenueChartMode === 'daily' ? 'Harian' : (dailyRevenueChartMode === 'monthly' ? 'Bulanan' : 'Tahunan')} (Lunas — WITA)</h4>
+        <span style="font-size:0.75rem; color:#94a3b8;">Total: <strong style="color:#38bdf8;">${formatRp(totalPeriod)}</strong></span>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button type="button" style="${btnStyle('daily')}" onclick="setDailyRevenueChartMode('daily')">Harian</button>
+        <button type="button" style="${btnStyle('monthly')}" onclick="setDailyRevenueChartMode('monthly')">Bulanan</button>
+        <button type="button" style="${btnStyle('yearly')}" onclick="setDailyRevenueChartMode('yearly')">Tahunan</button>
+      </div>
+    </div>
+  `;
+
+  if (keys.length === 0) {
     wrap.innerHTML = `
-      <div style="background:rgba(15,23,42,0.5); border:1px dashed var(--border-color); border-radius:12px; padding:1.25rem; text-align:center; color:var(--text-muted); font-size:0.86rem;">
-        📈 Belum ada transaksi lunas pada periode ini untuk ditampilkan di grafik harian (WITA).
+      <div style="background:rgba(15,23,42,0.55); border:1px solid var(--border-color); border-radius:12px; padding:1rem;">
+        ${headerHtml}
+        <div style="border:1px dashed var(--border-color); border-radius:10px; padding:1.25rem; text-align:center; color:var(--text-muted); font-size:0.85rem;">
+          Belum ada transaksi lunas pada periode/mode ini untuk ditampilkan di grafik (WITA).
+        </div>
       </div>
     `;
     return;
   }
 
-  const maxVal = Math.max(...days.map(d => dailyMap[d]), 1);
-  const barsHtml = days.map(d => {
-    const val = dailyMap[d];
+  const maxVal = Math.max(...keys.map(k => bucketMap[k]), 1);
+  const barsHtml = keys.map(k => {
+    const val = bucketMap[k];
     const pct = Math.max(6, Math.round((val / maxVal) * 100));
     const labelRp = val >= 1000000 ? (val / 1000000).toFixed(1) + 'jt' : Math.round(val / 1000) + 'rb';
+    const xLabel = dailyRevenueChartMode === 'monthly' ? (monthNames[k - 1] || k) : String(k);
+    const tipPrefix = dailyRevenueChartMode === 'daily' ? `Tgl ${k}` : (dailyRevenueChartMode === 'monthly' ? `${monthNames[k - 1]} ${selYear}` : `Tahun ${k}`);
     return `
-      <div style="flex:1; min-width:26px; display:flex; flex-direction:column; align-items:center; gap:4px;" title="Tgl ${d}: ${formatRp(val)}">
+      <div style="flex:1; min-width:30px; display:flex; flex-direction:column; align-items:center; gap:4px;" title="${tipPrefix}: ${formatRp(val)}">
         <span style="font-size:0.66rem; color:#94a3b8; white-space:nowrap;">${labelRp}</span>
-        <div style="width:100%; max-width:28px; height:110px; display:flex; align-items:flex-end; justify-content:center; background:rgba(30,41,59,0.5); border-radius:6px; overflow:hidden;">
+        <div style="width:100%; max-width:30px; height:110px; display:flex; align-items:flex-end; justify-content:center; background:rgba(30,41,59,0.5); border-radius:6px; overflow:hidden;">
           <div style="width:100%; height:${pct}%; background:linear-gradient(180deg, #38bdf8, #0284c7); border-radius:6px 6px 0 0;"></div>
         </div>
-        <span style="font-size:0.72rem; color:#cbd5e1; font-weight:600;">${d}</span>
+        <span style="font-size:0.72rem; color:#cbd5e1; font-weight:600;">${xLabel}</span>
       </div>
     `;
   }).join('');
 
   wrap.innerHTML = `
     <div style="background:rgba(15,23,42,0.55); border:1px solid var(--border-color); border-radius:12px; padding:1rem;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
-        <h4 style="margin:0; font-size:0.95rem; color:#f8fafc;">📈 Grafik Pendapatan Harian (Lunas — WITA)</h4>
-        <span style="font-size:0.75rem; color:#94a3b8;">Total ${days.length} hari aktif</span>
-      </div>
+      ${headerHtml}
       <div style="display:flex; gap:6px; align-items:flex-end; overflow-x:auto; padding-bottom:4px;">
         ${barsHtml}
       </div>
