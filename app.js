@@ -8869,29 +8869,94 @@ function renderDailyRevenueChart() {
   }
 
   const maxVal = Math.max(...keys.map(k => bucketMap[k]), 1);
-  const barsHtml = keys.map(k => {
-    const val = bucketMap[k];
-    const pct = Math.max(6, Math.round((val / maxVal) * 100));
-    const labelRp = val.toLocaleString('id-ID');
-    const xLabel = dailyRevenueChartMode === 'monthly' ? (monthNames[k - 1] || k) : String(k);
-    const tipPrefix = dailyRevenueChartMode === 'daily' ? `Tgl ${k}` : (dailyRevenueChartMode === 'monthly' ? `${monthNames[k - 1]} ${selYear}` : `Tahun ${k}`);
-    return `
-      <div style="flex:1; min-width:30px; display:flex; flex-direction:column; align-items:center; gap:4px;" title="${tipPrefix}: ${formatRp(val)}">
-        <span style="font-size:0.66rem; color:#94a3b8; white-space:nowrap;">${labelRp}</span>
-        <div style="width:100%; max-width:30px; height:110px; display:flex; align-items:flex-end; justify-content:center; background:rgba(30,41,59,0.5); border-radius:6px; overflow:hidden;">
-          <div style="width:100%; height:${pct}%; background:linear-gradient(180deg, #38bdf8, #0284c7); border-radius:6px 6px 0 0;"></div>
-        </div>
-        <span style="font-size:0.72rem; color:#cbd5e1; font-weight:600;">${xLabel}</span>
+  const fmtYAxis = (v) => {
+    if (v === 0) return 'Rp 0';
+    if (v >= 1000000) return 'Rp ' + (v / 1000000).toFixed(1).replace('.', ',') + 'jt';
+    return 'Rp ' + Math.round(v / 1000) + 'rb';
+  };
+
+  let chartBodyHtml = '';
+  if (dailyRevenueChartMode === 'daily') {
+    const W = Math.max(520, keys.length * 36);
+    const H = 160;
+    const padL = 56, padR = 16, padT = 16, padB = 26;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const pts = keys.map((k, idx) => {
+      const x = keys.length === 1 ? padL + plotW / 2 : padL + (idx / (keys.length - 1)) * plotW;
+      const y = padT + plotH - (bucketMap[k] / maxVal) * plotH;
+      return { x, y, k, val: bucketMap[k] };
+    });
+
+    let linePath = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i], p1 = pts[i + 1];
+      const cx = ((p0.x + p1.x) / 2).toFixed(1);
+      linePath += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+    }
+    const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+
+    const gridLines = [0, 0.5, 1].map(frac => {
+      const gy = (padT + plotH - frac * plotH).toFixed(1);
+      const gVal = Math.round(maxVal * frac);
+      return `
+        <line x1="${padL}" y1="${gy}" x2="${W - padR}" y2="${gy}" stroke="rgba(148,163,184,0.2)" stroke-dasharray="4 4" stroke-width="1" />
+        <text x="${padL - 6}" y="${Number(gy) + 3}" text-anchor="end" fill="#94a3b8" font-size="10">${fmtYAxis(gVal)}</text>
+      `;
+    }).join('');
+
+    const dots = pts.map(p => `
+      <g class="chart-pt" style="cursor:pointer;">
+        <title>Tgl ${p.k}: ${formatRp(p.val)}</title>
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5" style="transition:r 0.15s;" onmouseover="this.setAttribute('r','6.5')" onmouseout="this.setAttribute('r','4')" ontouchstart="this.setAttribute('r','6.5')" ontouchend="this.setAttribute('r','4')" />
+        <text x="${p.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#cbd5e1" font-size="10">${p.k}</text>
+      </g>
+    `).join('');
+
+    chartBodyHtml = `
+      <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%; min-width:${Math.min(W, 480)}px; height:170px; display:block;">
+          <defs>
+            <linearGradient id="dailyAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35" />
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          ${gridLines}
+          <path d="${areaPath}" fill="url(#dailyAreaGrad)" />
+          <path d="${linePath}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" />
+          ${dots}
+        </svg>
       </div>
     `;
-  }).join('');
+  } else {
+    const barsHtml = keys.map(k => {
+      const val = bucketMap[k];
+      const pct = Math.max(6, Math.round((val / maxVal) * 100));
+      const labelRp = val.toLocaleString('id-ID');
+      const xLabel = dailyRevenueChartMode === 'monthly' ? (monthNames[k - 1] || k) : String(k);
+      const tipPrefix = dailyRevenueChartMode === 'monthly' ? `${monthNames[k - 1]} ${selYear}` : `Tahun ${k}`;
+      return `
+        <div style="flex:1; min-width:34px; display:flex; flex-direction:column; align-items:center; gap:5px;" title="${tipPrefix}: ${formatRp(val)}">
+          <span style="font-size:0.65rem; color:#94a3b8; white-space:nowrap;">${labelRp}</span>
+          <div style="width:18px; height:115px; display:flex; align-items:flex-end; justify-content:center; background:rgba(30,41,59,0.45); border-radius:6px; overflow:hidden;">
+            <div style="width:100%; height:${pct}%; background:linear-gradient(180deg, #38bdf8, #0284c7); border-radius:6px 6px 0 0;"></div>
+          </div>
+          <span style="font-size:0.72rem; color:#cbd5e1; font-weight:600;">${xLabel}</span>
+        </div>
+      `;
+    }).join('');
+    chartBodyHtml = `
+      <div style="display:flex; gap:12px; align-items:flex-end; overflow-x:auto; padding-bottom:4px;">
+        ${barsHtml}
+      </div>
+    `;
+  }
 
   wrap.innerHTML = `
     <div style="background:rgba(15,23,42,0.55); border:1px solid var(--border-color); border-radius:12px; padding:1rem;">
       ${headerHtml}
-      <div style="display:flex; gap:6px; align-items:flex-end; overflow-x:auto; padding-bottom:4px;">
-        ${barsHtml}
-      </div>
+      ${chartBodyHtml}
     </div>
   `;
 }
