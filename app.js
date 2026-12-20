@@ -9056,13 +9056,8 @@ function appendPeakHoursEvalPoint() {
 
   if (totalWalkin === 0) return;
 
-  const allSlots = [...baseSlots];
-  Object.keys(counts).map(Number).forEach(h => {
-    if (!allSlots.includes(h)) allSlots.push(h);
-  });
-
-  let peakHr = allSlots[0], quietHr = allSlots[0];
-  allSlots.forEach(h => {
+  let peakHr = baseSlots[0], quietHr = baseSlots[0];
+  baseSlots.forEach(h => {
     if (counts[h] > counts[peakHr]) peakHr = h;
     if (counts[h] < counts[quietHr]) quietHr = h;
   });
