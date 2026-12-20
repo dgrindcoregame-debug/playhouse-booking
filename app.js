@@ -9016,3 +9016,65 @@ setTimeout(() => {
   refreshTvBridgeStatus();
   setInterval(refreshTvBridgeStatus, 30000);
 }, 2000);
+
+
+// ============================================================
+// EVALUASI JAM RAMAI & SEPI (APPEND-ONLY, READ-ONLY)
+// ============================================================
+
+function appendPeakHoursEvalPoint() {
+  const ul = document.querySelector('#laporanAnalisisWrap ul');
+  if (!ul || typeof getLaporanData !== 'function') return;
+
+  const selMonth = parseInt(document.getElementById('laporanBulan')?.value || (new Date().getMonth() + 1), 10);
+  const selYear = parseInt(document.getElementById('laporanTahun')?.value || new Date().getFullYear(), 10);
+  const { walkin } = getLaporanData(selYear, selMonth - 1);
+
+  const isLunas = (item) => {
+    const st = String(item.payStatus || item.status || 'paid').toLowerCase();
+    return st !== 'unpaid' && st !== 'belum bayar';
+  };
+
+  const baseSlots = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0];
+  const counts = {};
+  baseSlots.forEach(h => { counts[h] = 0; });
+
+  let totalWalkin = 0;
+  walkin.forEach(t => {
+    if (!isLunas(t)) return;
+    const rawIso = t.startTime || t.date;
+    if (!rawIso) return;
+    const d = new Date(rawIso);
+    if (isNaN(d.getTime())) return;
+    const wita = new Date(d.getTime() + 8 * 3600000);
+    const hr = wita.getUTCHours();
+    counts[hr] = (counts[hr] || 0) + 1;
+    totalWalkin++;
+  });
+
+  if (totalWalkin === 0) return;
+
+  const allSlots = [...baseSlots];
+  Object.keys(counts).map(Number).forEach(h => {
+    if (!allSlots.includes(h)) allSlots.push(h);
+  });
+
+  let peakHr = allSlots[0], quietHr = allSlots[0];
+  allSlots.forEach(h => {
+    if (counts[h] > counts[peakHr]) peakHr = h;
+    if (counts[h] < counts[quietHr]) quietHr = h;
+  });
+
+  const pad2 = h => String(h).padStart(2, '0');
+  const li = document.createElement('li');
+  li.textContent = `Jam paling ramai mulai pukul ${pad2(peakHr)}:00 WITA (${counts[peakHr]} sesi); jam paling sepi pukul ${pad2(quietHr)}:00 WITA (${counts[quietHr]} sesi) — cocok untuk lempar promo dadakan.`;
+  ul.appendChild(li);
+}
+
+if (typeof renderLaporanKeuangan === 'function') {
+  const _origRenderLapForPeak = renderLaporanKeuangan;
+  renderLaporanKeuangan = function() {
+    _origRenderLapForPeak.apply(this, arguments);
+    appendPeakHoursEvalPoint();
+  };
+}
