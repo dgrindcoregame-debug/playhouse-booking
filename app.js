@@ -9042,11 +9042,13 @@ function appendPeakHoursEvalPoint() {
   let totalWalkin = 0;
   walkin.forEach(t => {
     if (!isLunas(t)) return;
-    const rawIso = t.startTime || t.date;
-    if (!rawIso) return;
-    const d = new Date(rawIso);
-    if (isNaN(d.getTime())) return;
-    const wita = new Date(d.getTime() + 8 * 3600000);
+    let startMs = t.startTime ? new Date(t.startTime).getTime() : NaN;
+    if (isNaN(startMs) && t.date) {
+      const endMs = new Date(t.date).getTime();
+      if (!isNaN(endMs)) startMs = endMs - (Number(t.durationMinutes || 0) * 60000);
+    }
+    if (isNaN(startMs)) return;
+    const wita = new Date(startMs + 8 * 3600000);
     const hr = wita.getUTCHours();
     counts[hr] = (counts[hr] || 0) + 1;
     totalWalkin++;
