@@ -1236,6 +1236,7 @@ function evaluateStations() {
           const tvSessionKey = `${station.id}_${station.endTime || 0}`;
           if (station.mode !== 'open' && typeof queuedTvOffSessions !== 'undefined' && !queuedTvOffSessions.has(tvSessionKey)) {
             queuedTvOffSessions.add(tvSessionKey);
+            try { localStorage.setItem('phs_queued_tv_off_sessions', JSON.stringify(Array.from(queuedTvOffSessions).slice(-100))); } catch (e) {}
             const slotId = typeof getTvSlotIdForStation === 'function' ? getTvSlotIdForStation(station) : null;
             console.log('[TV-AUTO-OFF]', station.id, station.name, { slotId, remaining: 0, skippedReason: slotId ? null : 'no_slot_match' });
             if (slotId && typeof queueTvPowerOff === 'function') {
@@ -8741,7 +8742,9 @@ function onDailyCustNameInput(val) {
 // TV BRIDGE (AUTO POWER-OFF) & DAILY REVENUE CHART (APPEND-ONLY)
 // ============================================================
 
-const queuedTvOffSessions = new Set();
+const queuedTvOffSessions = new Set((() => {
+  try { return JSON.parse(localStorage.getItem('phs_queued_tv_off_sessions') || '[]'); } catch (e) { return []; }
+})());
 
 function getTvSlotIdForStation(station) {
   if (!station) return null;
