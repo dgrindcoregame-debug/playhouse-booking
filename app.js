@@ -1233,16 +1233,17 @@ function evaluateStations() {
           const alarmDurationMs = (appState.settings.alarmDurationSeconds || 30) * 1000;
           const elapsedAlarm = now - station.alarmStartTime;
 
-          if (!station.alarmDismissed) {
-            const tvSessionKey = `${station.id}_${station.endTime || 0}`;
-            if (station.mode !== 'open' && typeof queuedTvOffSessions !== 'undefined' && !queuedTvOffSessions.has(tvSessionKey)) {
-              queuedTvOffSessions.add(tvSessionKey);
-              const slotId = typeof getTvSlotIdForStation === 'function' ? getTvSlotIdForStation(station) : null;
-              console.log('[TV-AUTO-OFF]', station.id, station.name, { slotId, remaining: 0, skippedReason: slotId ? null : 'no_slot_match' });
-              if (slotId && typeof queueTvPowerOff === 'function') {
-                queueTvPowerOff(slotId, station.id);
-              }
+          const tvSessionKey = `${station.id}_${station.endTime || 0}`;
+          if (station.mode !== 'open' && typeof queuedTvOffSessions !== 'undefined' && !queuedTvOffSessions.has(tvSessionKey)) {
+            queuedTvOffSessions.add(tvSessionKey);
+            const slotId = typeof getTvSlotIdForStation === 'function' ? getTvSlotIdForStation(station) : null;
+            console.log('[TV-AUTO-OFF]', station.id, station.name, { slotId, remaining: 0, skippedReason: slotId ? null : 'no_slot_match' });
+            if (slotId && typeof queueTvPowerOff === 'function') {
+              queueTvPowerOff(slotId, station.id);
             }
+          }
+
+          if (!station.alarmDismissed) {
             if (elapsedAlarm < alarmDurationMs) {
               // Alarm berbunyi terus selama 30 detik
               appState.ringingStations.add(station.id);
