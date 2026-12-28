@@ -992,6 +992,7 @@ async function fetchServerData() {
         appState.bankBalances = data.bankBalances || { BCA: 0, Mandiri: 0, BRI: 0 };
         appState.bankLogs = data.bankLogs || [];
         appState.disabledInplaceUnits = data.disabledInplaceUnits || [];
+        if (data.gamesByUnit) appState.gamesByUnit = data.gamesByUnit;
         if (typeof migrateLoyaltyMembers === 'function') migrateLoyaltyMembers();
         if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
         if (typeof updateTempCloseButton === 'function') updateTempCloseButton();
@@ -1026,6 +1027,7 @@ async function fetchServerData() {
         appState.bankBalances = data.bankBalances || { BCA: 0, Mandiri: 0, BRI: 0 };
         appState.bankLogs = data.bankLogs || [];
         appState.disabledInplaceUnits = data.disabledInplaceUnits || [];
+        if (data.gamesByUnit) appState.gamesByUnit = data.gamesByUnit;
         if (typeof migrateLoyaltyMembers === 'function') migrateLoyaltyMembers();
         if (typeof updateBlackoutButton === 'function') updateBlackoutButton();
         if (typeof updateTempCloseButton === 'function') updateTempCloseButton();
@@ -1088,7 +1090,8 @@ async function syncToServer() {
     closedSchedules: appState.closedSchedules || [],
     bankBalances: appState.bankBalances || { BCA: 0, Mandiri: 0, BRI: 0 },
     bankLogs: appState.bankLogs || [],
-    disabledInplaceUnits: appState.disabledInplaceUnits || []
+    disabledInplaceUnits: appState.disabledInplaceUnits || [],
+    gamesByUnit: appState.gamesByUnit || null
   };
   const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.hostname.startsWith('192.168.') || window.location.protocol === 'file:';
   if (!isLocal && typeof supabaseClient !== 'undefined' && supabaseClient) {
@@ -9079,3 +9082,68 @@ if (typeof renderLaporanKeuangan === 'function') {
     appendPeakHoursEvalPoint();
   };
 }
+
+
+// ============================================================
+// MANAJEMEN DAFTAR GAME PER UNIT (SINKRON KE WEB BOOKING)
+// ============================================================
+
+const DEFAULT_GAMES_BY_UNIT = {
+  'PS4 Pro 1': [
+    'EA FC 26 (PS4)', 'eFootball 2026', 'PES 2021 Update', 'GTA V',
+    'Naruto X Boruto Storm Connections', 'Mortal Kombat 11', 'Tekken 7', 'It Takes Two',
+    'Call of Duty: Modern Warfare', 'God of War Ragnarok', 'Spider-Man: Miles Morales', 'Red Dead Redemption 2'
+  ],
+  'PS4 Pro 2': [
+    'EA FC 26 (PS4)', 'eFootball 2026', 'PES 2021 Update', 'GTA V',
+    'Naruto X Boruto Storm Connections', 'Mortal Kombat 11', 'Tekken 7', 'It Takes Two',
+    'Call of Duty: Modern Warfare', 'God of War Ragnarok', 'Spider-Man: Miles Morales', 'Red Dead Redemption 2'
+  ],
+  'PS4 Pro 3': [
+    'EA FC 26 (PS4)', 'eFootball 2026', 'PES 2021 Update', 'GTA V',
+    'Naruto X Boruto Storm Connections', 'Mortal Kombat 11', 'Tekken 7', 'It Takes Two',
+    'Call of Duty: Modern Warfare', 'God of War Ragnarok', 'Spider-Man: Miles Morales', 'Red Dead Redemption 2'
+  ],
+  'PS4 Pro 4': [
+    'EA FC 26 (PS4)', 'eFootball 2026', 'PES 2021 Update', 'GTA V',
+    'Naruto X Boruto Storm Connections', 'Mortal Kombat 11', 'Tekken 7', 'It Takes Two',
+    'Call of Duty: Modern Warfare', 'God of War Ragnarok', 'Spider-Man: Miles Morales', 'Red Dead Redemption 2'
+  ],
+  'PS5 Slim Digital': [
+    'EA FC 26 (PS5)', 'eFootball 2026', 'GTA V (PS5)', 'Tekken 8', 'Mortal Kombat 1',
+    'Marvel Spider-Man 2', 'God of War Ragnarok', 'Astro Bot', 'It Takes Two', 'NBA 2K25'
+  ],
+  'PS5 Slim Disc': [
+    'EA FC 26 (PS5)', 'eFootball 2026', 'GTA V (PS5)', 'Tekken 8', 'Mortal Kombat 1',
+    'Marvel Spider-Man 2', 'God of War Ragnarok', 'Astro Bot', 'It Takes Two', 'NBA 2K25'
+  ]
+};
+
+function loadUnitGamesToEditor() {
+  const sel = document.getElementById('gamesUnitSelect');
+  const ta = document.getElementById('gamesUnitTextarea');
+  if (!sel || !ta) return;
+  const unit = sel.value;
+  const map = (appState.gamesByUnit && typeof appState.gamesByUnit === 'object') ? appState.gamesByUnit : {};
+  const list = Array.isArray(map[unit]) ? map[unit] : (DEFAULT_GAMES_BY_UNIT[unit] || []);
+  ta.value = list.join('\n');
+}
+
+function saveUnitGamesFromEditor() {
+  const sel = document.getElementById('gamesUnitSelect');
+  const ta = document.getElementById('gamesUnitTextarea');
+  if (!sel || !ta) return;
+  const unit = sel.value;
+  const lines = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (!appState.gamesByUnit || typeof appState.gamesByUnit !== 'object') {
+    appState.gamesByUnit = { ...DEFAULT_GAMES_BY_UNIT };
+  }
+  appState.gamesByUnit[unit] = lines;
+  saveLocalCopyOnly();
+  syncToServer();
+  if (typeof showToast === 'function') {
+    showToast(`🎮 Daftar game ${unit} (${lines.length} game) disimpan & disinkronkan ke Web Booking!`, 'success');
+  }
+}
+
+setTimeout(loadUnitGamesToEditor, 1200);
