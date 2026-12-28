@@ -293,7 +293,7 @@ function renderUnitGames() {
   if (!listEl) return;
   if (titleEl) titleEl.textContent = st.consoleType;
   const map = (st.gamesByUnit && Array.isArray(st.gamesByUnit[st.consoleType])) ? st.gamesByUnit[st.consoleType] : (GAMES_BY_UNIT[st.consoleType] || []);
-  const games = map;
+  const games = [...map].sort((a, b) => String(a).localeCompare(String(b), 'id', { sensitivity: 'base' }));
   if (games.length === 0) {
     listEl.innerHTML = '<div style="color:#64748b;">Daftar game belum tersedia.</div>';
     return;
