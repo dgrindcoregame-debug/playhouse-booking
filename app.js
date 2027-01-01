@@ -92,8 +92,8 @@ const DEFAULT_STATIONS = [
   { id: 'st-1', name: 'Meja 01 - PS3 Regular', console: 'PS3', hourlyRate: 5000, status: 'available' },
   { id: 'st-2', name: 'Meja 02 - PS3 Regular', console: 'PS3', hourlyRate: 5000, status: 'available' },
   { id: 'st-3', name: 'Meja 03 - PS4 Slim', console: 'PS4', hourlyRate: 8000, status: 'available' },
-  { id: 'st-4', name: 'Meja 04 - PS4 Pro', console: 'PS4', hourlyRate: 9000, status: 'available' },
-  { id: 'st-5', name: 'Meja 05 - PS5 Digital', console: 'PS5', hourlyRate: 12000, status: 'available' },
+  { id: 'st-4', name: 'Meja 04 - PS4 Pro', console: 'PS4', hourlyRate: 10000, status: 'available' },
+  { id: 'st-5', name: 'Meja 05 - PS5 Digital', console: 'PS5', hourlyRate: 15000, status: 'available' },
   { id: 'st-6', name: 'Meja 06 - PS5 Disc VIP', console: 'VIP', hourlyRate: 15000, status: 'available' }
 ];
 
