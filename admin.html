@@ -48,20 +48,24 @@
     </div>
 
     <!-- Right info & actions -->
-    <div class="nav-actions">
-      <button class="btn btn-outline btn-sm" style="color:#f87171; border-color:rgba(248,113,113,0.4);" onclick="logoutAdminSupabase()" title="Keluar dari Kasir">
-        🚪 Logout
-      </button>
-      <div class="clock-display" id="liveClock">
-        Loading...
+    <div class="nav-actions" style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
+        <span id="tvBridgeStatusBadge" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:0.75rem;font-weight:600;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:#f87171;" title="Belum ada data heartbeat TV Bridge">🔴 TV Bridge Offline</span>
+        <div class="clock-display" id="liveClock">
+          Loading...
+        </div>
+        <button class="btn btn-outline btn-sm" style="color:#f87171; border-color:rgba(248,113,113,0.4);" onclick="logoutAdminSupabase()" title="Keluar dari Kasir">
+          🚪 Logout
+        </button>
       </div>
-      <span id="tvBridgeStatusBadge" style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:0.74rem;font-weight:600;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:#f87171;" title="Belum ada data heartbeat TV Bridge">🔴 TV Bridge Offline</span>
-      <button class="btn btn-outline btn-sm" id="btnBlackoutToggle" style="border-color: rgba(251,191,36,0.5); color: #fbbf24;" onclick="toggleBlackoutMode()" title="Aktifkan/Nonaktifkan mode mati lampu">
-        ⚡ Mati Lampu: OFF
-      </button>
-      <button class="btn btn-outline btn-sm" id="btnTempCloseToggle" style="border-color: rgba(148,163,184,0.5); color: #cbd5e1;" onclick="toggleTempCloseMode()" title="Tutup sementara Main di Tempat saat keluar">
-        🚪 Tutup Sementara: OFF
-      </button>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+        <button class="btn btn-outline btn-sm" id="btnBlackoutToggle" style="border-color: rgba(251,191,36,0.5); color: #fbbf24;" onclick="toggleBlackoutMode()" title="Aktifkan/Nonaktifkan mode mati lampu">
+          ⚡ Mati Lampu: OFF
+        </button>
+        <button class="btn btn-outline btn-sm" id="btnTempCloseToggle" style="border-color: rgba(148,163,184,0.5); color: #cbd5e1;" onclick="toggleTempCloseMode()" title="Tutup sementara Main di Tempat saat keluar">
+          🚪 Tutup Sementara: OFF
+        </button>
+      </div>
     </div>
   </header>
 
