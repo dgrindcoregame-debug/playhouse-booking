@@ -22,12 +22,16 @@ const STORAGE_KEYS = {
 // Paket Billing Khusus (Main di Tempat)
 const SPECIAL_PACKAGES = {
   PS4: [
-    { name: 'Paket 3 Jam PS4', hours: 3, minutes: 180, price: 25000, badge: '🌟 Hemat 3 Jam', saving: 'Rp 25.000 (Hemat)' },
-    { name: 'Paket 5 Jam PS4', hours: 5, minutes: 300, price: 40000, badge: '🔥 Hemat 5 Jam', saving: 'Rp 40.000 (Hemat)' }
+    { name: 'Paket 3 Jam PS4', hours: 3, minutes: 180, price: 27000, badge: '🌟 Hemat 3 Jam', saving: 'Rp 27.000 (Hemat)' },
+    { name: 'Paket 5 Jam PS4', hours: 5, minutes: 300, price: 45000, badge: '🔥 Hemat 5 Jam', saving: 'Rp 45.000 (Hemat)' },
+    { name: 'Main Kenyang PS4 Pro 2 Jam', hours: 2, minutes: 120, price: 20000, fnbBundling: 8000, totalBundle: 28000, badge: '🍜 Main Kenyang 2 Jam', saving: 'Rp 28.000 (Hemat Rp 3.000)' },
+    { name: 'Happy Hour PS4 Pro (11:00–15:00 WITA)', hours: 4, minutes: 240, price: 30000, isHappyHour: true, badge: '☀️ Happy Hour', saving: 'Rp 30.000 (s/d 15:00 WITA)' }
   ],
   PS5: [
-    { name: 'Paket 3 Jam PS5', hours: 3, minutes: 180, price: 37000, badge: '🌟 Hemat 3 Jam', saving: 'Rp 37.000 (Hemat)' },
-    { name: 'Paket 5 Jam PS5', hours: 5, minutes: 300, price: 60000, badge: '🔥 Hemat 5 Jam', saving: 'Rp 60.000 (Hemat)' }
+    { name: 'Paket 3 Jam PS5', hours: 3, minutes: 180, price: 42000, badge: '🌟 Hemat 3 Jam', saving: 'Rp 42.000 (Hemat)' },
+    { name: 'Paket 5 Jam PS5', hours: 5, minutes: 300, price: 70000, badge: '🔥 Hemat 5 Jam', saving: 'Rp 70.000 (Hemat)' },
+    { name: 'Main Kenyang PS5 Slim 2 Jam', hours: 2, minutes: 120, price: 30000, fnbBundling: 8000, totalBundle: 38000, badge: '🍜 Main Kenyang 2 Jam', saving: 'Rp 38.000 (Hemat Rp 3.000)' },
+    { name: 'Happy Hour PS5 Slim (11:00–15:00 WITA)', hours: 4, minutes: 240, price: 45000, isHappyHour: true, badge: '☀️ Happy Hour', saving: 'Rp 45.000 (s/d 15:00 WITA)' }
   ]
 };
 
@@ -2557,17 +2561,17 @@ function openCheckoutModal(stationId) {
       }
       if (lockedFee == null) {
         if (station.hourlyRate >= 13000) {
-          if (durationMinutes === 300) lockedFee = 60000;
-          else if (durationMinutes === 180) lockedFee = 37000;
-          else if (durationMinutes === 480) lockedFee = 97000;
-          else if (durationMinutes === 540) lockedFee = 110000;
-          else if (durationMinutes === 600) lockedFee = 120000;
-        } else if (station.hourlyRate <= 9000) {
-          if (durationMinutes === 300) lockedFee = 40000;
-          else if (durationMinutes === 180) lockedFee = 25000;
-          else if (durationMinutes === 480) lockedFee = 65000;
-          else if (durationMinutes === 540) lockedFee = 74000;
-          else if (durationMinutes === 600) lockedFee = 80000;
+          if (durationMinutes === 300) lockedFee = 70000;
+          else if (durationMinutes === 180) lockedFee = 42000;
+          else if (durationMinutes === 480) lockedFee = 112000;
+          else if (durationMinutes === 540) lockedFee = 127000;
+          else if (durationMinutes === 600) lockedFee = 140000;
+        } else if (station.hourlyRate <= 10000) {
+          if (durationMinutes === 300) lockedFee = 45000;
+          else if (durationMinutes === 180) lockedFee = 27000;
+          else if (durationMinutes === 480) lockedFee = 72000;
+          else if (durationMinutes === 540) lockedFee = 82000;
+          else if (durationMinutes === 600) lockedFee = 90000;
         }
       }
     }

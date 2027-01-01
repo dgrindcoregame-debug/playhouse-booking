@@ -59,8 +59,16 @@ const GAMES_BY_UNIT = {
 };
 
 const PS4_INPLACE_PKGS = [
-  { label:'3 Jam (Hemat Rp 2.000)', hours:3, price:25000 },
-  { label:'5 Jam (Hemat Rp 5.000)', hours:5, price:40000 }
+  { label:'3 Jam (Hemat Rp 3.000)', hours:3, price:27000, group:'main' },
+  { label:'5 Jam (Hemat Rp 5.000)', hours:5, price:45000, group:'main' },
+  { label:'Main Kenyang 2 Jam (1 Indomie + 1 Minum) — Rp 28.000', hours:2, price:28000, group:'bundle', isBundle:true, desc:'Isi: 2 jam main + 1 Indomie + 1 Nutrisari/Teh Sisri (hemat Rp 3.000)' },
+  { label:'Happy Hour (11:00–15:00 WITA) — Rp 30.000', hours:4, price:30000, group:'happy', isHappyHour:true }
+];
+const PS5_INPLACE_PKGS = [
+  { label:'3 Jam (Hemat Rp 3.000)', hours:3, price:42000, group:'main' },
+  { label:'5 Jam (Hemat Rp 5.000)', hours:5, price:70000, group:'main' },
+  { label:'Main Kenyang 2 Jam (1 Indomie + 1 Minum) — Rp 38.000', hours:2, price:38000, group:'bundle', isBundle:true, desc:'Isi: 2 jam main + 1 Indomie + 1 Nutrisari/Teh Sisri (hemat Rp 3.000)' },
+  { label:'Happy Hour (11:00–15:00 WITA) — Rp 45.000', hours:4, price:45000, group:'happy', isHappyHour:true }
 ];
 const PS4_TAKEHOME_PKGS = [
   { label:'1 Hari (24 Jam)', hours:24, price:100000 },
@@ -78,8 +86,8 @@ const PACKAGES = {
     'PS4 Pro 2':        PS4_INPLACE_PKGS,
     'PS4 Pro 3':        PS4_INPLACE_PKGS,
     'PS4 Pro 4':        PS4_INPLACE_PKGS,
-    'PS5 Slim Digital': [{ label:'3 Jam (Hemat Rp 2.000)', hours:3,  price:37000 },{ label:'5 Jam (Hemat Rp 5.000)', hours:5,  price:60000 }],
-    'PS5 Slim Disc':    [{ label:'3 Jam (Hemat Rp 2.000)', hours:3,  price:37000 },{ label:'5 Jam (Hemat Rp 5.000)', hours:5,  price:60000 }],
+    'PS5 Slim Digital': PS5_INPLACE_PKGS,
+    'PS5 Slim Disc':    PS5_INPLACE_PKGS,
   },
   takehome: {
     'PS4 Pro 1':        PS4_TAKEHOME_PKGS,
@@ -319,10 +327,10 @@ function getSelectedPkgInfo() {
   const unitRate = UNITS.find(u => u.id === st.consoleType)?.rate || 0;
   const isPs5Ext = String(st.consoleType || '').toUpperCase().includes('PS5');
   const extPrice = extHours === 3
-    ? (isPs5Ext ? 37000 : 25000)
+    ? (isPs5Ext ? 42000 : 27000)
     : (extHours === 4
-      ? (isPs5Ext ? 37000 : 25000) + unitRate
-      : (extHours === 5 ? (isPs5Ext ? 60000 : 40000) : (extHours * unitRate)));
+      ? (isPs5Ext ? 42000 : 27000) + unitRate
+      : (extHours === 5 ? (isPs5Ext ? 70000 : 45000) : (extHours * unitRate)));
   const totalHours = pkg.hours + extHours;
   const totalPrice = pkg.price + extPrice;
   const label = extHours > 0 ? `${pkg.label} + Extend ${extHours} Jam` : pkg.label;
@@ -358,7 +366,7 @@ function renderPackages() {
           ${extendOpts.map(h => {
             const isAct = (st.extendHours || 0) === h;
             const isPs5Ext = String(st.consoleType || '').toUpperCase().includes('PS5');
-            const hPrice = h === 3 ? (isPs5Ext ? 37000 : 25000) : (h === 4 ? (isPs5Ext ? 37000 : 25000) + unitRate : (h === 5 ? (isPs5Ext ? 60000 : 40000) : (h * unitRate)));
+            const hPrice = h === 3 ? (isPs5Ext ? 42000 : 27000) : (h === 4 ? (isPs5Ext ? 42000 : 27000) + unitRate : (h === 5 ? (isPs5Ext ? 70000 : 45000) : (h * unitRate)));
             return `
               <div class="bk-opt ${isAct ? 'active' : ''}" onclick="selectExtend(${h})" style="flex:0 0 auto;min-width:105px;padding:0.55rem 0.7rem;">
                 <div class="bk-opt-title" style="font-size:0.82rem;">+${h} Jam</div>
