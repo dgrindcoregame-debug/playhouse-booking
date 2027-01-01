@@ -205,6 +205,14 @@ body {
   border: 1px solid var(--border-color);
 }
 
+.nav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  max-width: 100%;
+}
+
 .tab-btn {
   background: transparent;
   border: none;
