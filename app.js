@@ -2259,7 +2259,7 @@ function confirmTransfer() {
 // MODAL: CHECKOUT & PAYMENT
 // ------------------------------------------
 let checkoutStationId = null;
-const ROLLING_TV_UNITS = ['PS4 Pro 2', 'PS4 Pro 3', 'PS4 Pro 4', 'PS5 Slim 1', 'PS5 Slim 2'];
+const ROLLING_TV_UNITS = ['PS4 Pro 2', 'PS4 Pro 3', 'PS4 Pro 4', 'PS5 Slim Digital', 'PS5 Slim Disc'];
 
 function isStationDisabledInplace(station) {
   const disabled = appState.disabledInplaceUnits || [];
@@ -7331,8 +7331,8 @@ function renderLaporanKeuangan() {
     const isDisc = low.includes('cfi-2118') || low.includes('f55801gnh10251046') || low.includes('slim disc');
     const isDigital = low.includes('cfi-2018') || low.includes('e4560110t10533971') || low.includes('slim digital') || (low.includes('ps5') && low.includes('slim') && !low.includes('disc')) || low === 'slim';
     if (mode === 'walkin') {
-      if (isDisc) return 'PS5 Slim 2';
-      if (isDigital) return 'PS5 Slim 1';
+      if (isDisc) return 'PS5 Slim Disc';
+      if (isDigital) return 'PS5 Slim Digital';
       return clean;
     }
     if (isDisc) return 'PS5 Slim Disc CFI-2118 (F55801GNH10251046)';

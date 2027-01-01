@@ -11,8 +11,8 @@ const UNITS = [
   { id: 'PS4 Pro 2',        label: 'PS4 Pro 2',        emoji: '🎮', stock: 1, rate: 10000 },
   { id: 'PS4 Pro 3',        label: 'PS4 Pro 3',        emoji: '🎮', stock: 1, rate: 10000 },
   { id: 'PS4 Pro 4',        label: 'PS4 Pro 4',        emoji: '🎮', stock: 1, rate: 10000 },
-  { id: 'PS5 Slim Digital', label: 'PS5 Slim 1',       emoji: '🎮', stock: 1, rate: 15000 },
-  { id: 'PS5 Slim Disc',    label: 'PS5 Slim 2',       emoji: '💿', stock: 1, rate: 15000 },
+  { id: 'PS5 Slim Digital', label: 'PS5 Slim Digital', emoji: '🎮', stock: 1, rate: 15000 },
+  { id: 'PS5 Slim Disc',    label: 'PS5 Slim Disc',    emoji: '💿', stock: 1, rate: 15000 },
 ];
 
 const PS5_DISC_GAMES = [
