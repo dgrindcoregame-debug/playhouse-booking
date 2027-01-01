@@ -2259,7 +2259,7 @@ function confirmTransfer() {
 // MODAL: CHECKOUT & PAYMENT
 // ------------------------------------------
 let checkoutStationId = null;
-const ROLLING_TV_UNITS = ['PS4 Pro 2', 'PS4 Pro 3', 'PS4 Pro 4', 'PS5 Slim Digital', 'PS5 Slim Disc'];
+const ROLLING_TV_UNITS = ['PS4 Pro 2', 'PS4 Pro 3', 'PS4 Pro 4', 'PS5 Slim 1', 'PS5 Slim 2'];
 
 function isStationDisabledInplace(station) {
   const disabled = appState.disabledInplaceUnits || [];
@@ -2269,8 +2269,12 @@ function isStationDisabledInplace(station) {
     const uLow = u.toLowerCase();
     if (sName === uLow || sName.includes(uLow)) return true;
     if (uLow.startsWith('ps4 pro ') && sName.includes(uLow.replace('ps4 ', ''))) return true;
-    if (uLow.includes('slim disc') && sName.includes('slim disc')) return true;
-    if (uLow.includes('slim digital') && sName.includes('slim digital')) return true;
+  if (uLow.includes('slim disc') || uLow.includes('ps5 slim 2')) {
+    if (sName.includes('slim disc') || sName.includes('ps5 slim 2')) return true;
+  }
+  if (uLow.includes('slim digital') || uLow.includes('ps5 slim 1')) {
+    if (sName.includes('slim digital') || sName.includes('ps5 slim 1')) return true;
+  }
     if (uLow.includes('ps5') && uLow.includes('disc') && sName.includes('ps5') && sName.includes('disc')) return true;
     if (uLow.includes('ps5') && uLow.includes('digital') && sName.includes('ps5') && (sName.includes('digital') || (sName.includes('slim') && !sName.includes('disc')))) return true;
     return false;
@@ -7327,8 +7331,8 @@ function renderLaporanKeuangan() {
     const isDisc = low.includes('cfi-2118') || low.includes('f55801gnh10251046') || low.includes('slim disc');
     const isDigital = low.includes('cfi-2018') || low.includes('e4560110t10533971') || low.includes('slim digital') || (low.includes('ps5') && low.includes('slim') && !low.includes('disc')) || low === 'slim';
     if (mode === 'walkin') {
-      if (isDisc) return 'PS5 Slim Disc';
-      if (isDigital) return 'PS5 Slim Digital';
+      if (isDisc) return 'PS5 Slim 2';
+      if (isDigital) return 'PS5 Slim 1';
       return clean;
     }
     if (isDisc) return 'PS5 Slim Disc CFI-2118 (F55801GNH10251046)';
