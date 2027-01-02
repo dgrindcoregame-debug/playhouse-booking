@@ -275,12 +275,22 @@ function renderUnitGrid() {
     ? new Date(Math.min(...activeTvEnds)).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
     : '';
   const isTempClosedNow = st.bookingType === 'inplace' && st.tempClose && st.tempClose.untilMs > nowMs;
+  const selStart = getSelectedStartMs ? getSelectedStartMs() : null;
+  const selPkg = getSelectedPackage ? getSelectedPackage() : null;
+  const selEnd = (selStart && selPkg) ? (selStart + selPkg.hours * 3600000) : null;
   grid.innerHTML = UNITS.map(u => {
     const isManualOff = st.bookingType === 'inplace' && disabledUnits.includes(u.id);
-    const isOff = isManualOff || (st.bookingType === 'inplace' && isTvFullNow);
-    const isCardBlocked = isManualOff;
+    const isSlotBusy = !!(selStart && selEnd && (st.allInplaceBusy || []).some(b => {
+      const uName = String(b.unit || '').toLowerCase();
+      const matchUnit = uName.includes(u.id.toLowerCase()) || (u.id === 'PS5 Slim Digital' && uName.includes('digital')) || (u.id === 'PS5 Slim Disc' && uName.includes('disc'));
+      return matchUnit && selStart < b.end && selEnd > b.start;
+    }));
+    const isOff = isManualOff || isSlotBusy || (st.bookingType === 'inplace' && isTvFullNow);
+    const isCardBlocked = isManualOff || isSlotBusy;
     const subNote = isManualOff
       ? `<div class="bk-opt-sub"><span style="color:#f87171;">🚫 Nonaktif (Rolling TV)</span></div>`
+      : isSlotBusy
+      ? `<div class="bk-opt-sub"><span style="color:#f87171;">⛔ Tersewa di Jam Ini</span></div>`
       : isTempClosedNow
       ? `<div class="bk-opt-sub"><span style="color:#fb923c;">🚪 Tutup s/d ${st.tempClose.untilLabel}</span></div>`
       : (isOff ? `<div class="bk-opt-sub"><span style="color:#fbbf24;">📺 TV Penuh${nextTvFreeStr ? ` (Tersedia ${nextTvFreeStr})` : ' Saat Ini'}</span></div>` : '');
@@ -888,8 +898,7 @@ function renderBookedScheduleList() {
   const filtered = _bookedScheduleCache.filter(item => {
     if (_bookedScheduleUnitFilter === 'ALL') return true;
     if (_bookedScheduleUnitFilter === 'PS4') return item.unit.includes('PS4');
-    if (_bookedScheduleUnitFilter === 'PS5 Digital') return item.unit.includes('Digital');
-    if (_bookedScheduleUnitFilter === 'PS5 Disc') return item.unit.includes('Disc');
+    if (_bookedScheduleUnitFilter === 'PS5') return item.unit.includes('PS5');
     return true;
   });
 
