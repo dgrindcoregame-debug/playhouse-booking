@@ -276,8 +276,9 @@ function renderUnitGrid() {
     : '';
   const isTempClosedNow = st.bookingType === 'inplace' && st.tempClose && st.tempClose.untilMs > nowMs;
   const dEl = document.getElementById('bkDate');
-  const tEl = document.getElementById('bkTime');
-  const selStart = (dEl && tEl && dEl.value && tEl.value) ? new Date(`${dEl.value}T${tEl.value}:00`).getTime() : null;
+  const tEl = document.getElementById('bkTimeSelect');
+  const tVal = (tEl && tEl.value) ? tEl.value : st.selectedSlot;
+  const selStart = (dEl && dEl.value && tVal) ? new Date(`${dEl.value}T${tVal}:00`).getTime() : null;
   const selPkg = typeof getSelectedPackage === 'function' ? getSelectedPackage() : null;
   const selEnd = (selStart && !isNaN(selStart) && selPkg) ? (selStart + selPkg.hours * 3600000) : null;
   grid.innerHTML = UNITS.map(u => {
@@ -610,6 +611,7 @@ function onTimeSelectChange(dateStr) {
 
 function selectSlot(timeStr, dateStr) {
   st.selectedSlot = timeStr;
+  renderUnitGrid();
   st.isAvailable  = true;
 
   const pkg      = getSelectedPkgInfo();
