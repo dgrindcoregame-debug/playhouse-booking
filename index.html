@@ -343,5 +343,18 @@
       document.addEventListener('keydown', tryAutoPlay, { once: true });
     })();
   </script>
+  <script>
+    (function(){
+      var uCard = document.getElementById('stepUnitCard');
+      var jCard = document.getElementById('stepJadwalCard');
+      if (uCard && jCard && uCard.parentNode === jCard.parentNode) {
+        uCard.parentNode.insertBefore(jCard, uCard);
+        var jNum = jCard.querySelector('.bk-step-num');
+        var uNum = uCard.querySelector('.bk-step-num');
+        if (jNum) jNum.textContent = '3';
+        if (uNum) uNum.textContent = '4';
+      }
+    })();
+  </script>
 </body>
 </html>
