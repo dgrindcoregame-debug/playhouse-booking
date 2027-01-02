@@ -118,8 +118,7 @@
       <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.65rem;" id="bkScheduleFilter">
         <button type="button" class="bk-sch-tab active" data-unit="ALL" onclick="filterBookedSchedule('ALL', this)" style="padding:4px 10px; border-radius:6px; font-size:0.74rem; border:1px solid rgba(56,189,248,0.4); background:rgba(56,189,248,0.2); color:#38bdf8; cursor:pointer; font-weight:600;">Semua Unit</button>
         <button type="button" class="bk-sch-tab" data-unit="PS4" onclick="filterBookedSchedule('PS4', this)" style="padding:4px 10px; border-radius:6px; font-size:0.74rem; border:1px solid #334155; background:rgba(15,23,42,0.6); color:#94a3b8; cursor:pointer;">PS4 Pro</button>
-        <button type="button" class="bk-sch-tab" data-unit="PS5 Digital" onclick="filterBookedSchedule('PS5 Digital', this)" style="padding:4px 10px; border-radius:6px; font-size:0.74rem; border:1px solid #334155; background:rgba(15,23,42,0.6); color:#94a3b8; cursor:pointer;">PS5 Digital</button>
-        <button type="button" class="bk-sch-tab" data-unit="PS5 Disc" onclick="filterBookedSchedule('PS5 Disc', this)" style="padding:4px 10px; border-radius:6px; font-size:0.74rem; border:1px solid #334155; background:rgba(15,23,42,0.6); color:#94a3b8; cursor:pointer;">PS5 Disc</button>
+        <button type="button" class="bk-sch-tab" data-unit="PS5" onclick="filterBookedSchedule('PS5', this)" style="padding:4px 10px; border-radius:6px; font-size:0.74rem; border:1px solid #334155; background:rgba(15,23,42,0.6); color:#94a3b8; cursor:pointer;">PS5 Slim</button>
       </div>
       <div id="bkScheduleList" style="max-height:220px; overflow-y:auto; display:flex; flex-direction:column; gap:0.45rem;">
         <div style="color:#64748b; font-size:0.8rem; text-align:center; padding:0.75rem;">Memuat jadwal terbooking...</div>
@@ -161,9 +160,9 @@
       </div>
     </div>
 
-    <!-- STEP 3 : PILIH UNIT -->
-    <div class="bk-card">
-      <div class="bk-card-title"><span class="bk-step-num">3</span> Pilih Unit</div>
+    <!-- STEP 4 : PILIH UNIT READY -->
+    <div class="bk-card" id="stepUnitCard">
+      <div class="bk-card-title"><span class="bk-step-num">4</span> Pilih Unit yang Ready di Jam Ini</div>
       <div class="bk-grid-auto" id="unitGrid">
         <!-- rendered by JS -->
       </div>
@@ -173,9 +172,9 @@
       </div>
     </div>
 
-    <!-- STEP 4 : PILIH PAKET & JADWAL -->
-    <div class="bk-card">
-      <div class="bk-card-title" id="step4Title"><span class="bk-step-num">4</span> Pilih Paket &amp; Jadwal</div>
+    <!-- STEP 3 : PILIH PAKET & JADWAL -->
+    <div class="bk-card" id="stepJadwalCard">
+      <div class="bk-card-title" id="step4Title"><span class="bk-step-num">3</span> Pilih Paket &amp; Jadwal</div>
 
       <!-- Paket -->
       <div style="margin-bottom:1rem;">
@@ -342,6 +341,15 @@
       }
       document.addEventListener('pointerdown', tryAutoPlay, { once: true });
       document.addEventListener('keydown', tryAutoPlay, { once: true });
+    })();
+  </script>
+  <script>
+    (function(){
+      var uCard = document.getElementById('stepUnitCard');
+      var jCard = document.getElementById('stepJadwalCard');
+      if (uCard && jCard && uCard.parentNode === jCard.parentNode) {
+        uCard.parentNode.insertBefore(jCard, uCard);
+      }
     })();
   </script>
 </body>
