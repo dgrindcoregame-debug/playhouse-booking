@@ -6,7 +6,7 @@
   <title>PlayHouseStation – Booking Online Rental PS</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #0b1120; color: #f8fafc; font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+    body { background: radial-gradient(circle at 15% 10%, rgba(236,72,153,0.18), transparent 40%), radial-gradient(circle at 85% 20%, rgba(56,189,248,0.18), transparent 45%), linear-gradient(160deg, #090414 0%, #130726 50%, #090d1e 100%); color: #f8fafc; font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
 
     /* ─── Header ─── */
     .bk-topbar { background: linear-gradient(135deg,#0f172a,#1e293b); border-bottom: 1px solid #334155; padding: 1rem 1.25rem; display: flex; align-items: center; gap: 0.75rem; }
@@ -89,10 +89,17 @@
     /* ─── Toast ─── */
     #bkToast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #1e293b; border: 1px solid #334155; color: #f8fafc; padding: 0.75rem 1.25rem; border-radius: 10px; font-size: 0.88rem; z-index: 9999; display: none; box-shadow: 0 4px 20px rgba(0,0,0,.5); }
   </style>
+  <style id="gta6ThemeOverrides">
+    .bk-card { background: rgba(18, 9, 34, 0.86) !important; border-color: rgba(236, 72, 153, 0.32) !important; box-shadow: 0 8px 28px rgba(236, 72, 153, 0.08); }
+    .bk-step-num { background: linear-gradient(135deg, #ec4899, #8b5cf6) !important; color: #fff !important; }
+    .bk-opt { border-color: rgba(139, 92, 246, 0.35) !important; background: rgba(15, 10, 28, 0.75) !important; }
+    .bk-opt.active { border-color: #ec4899 !important; background: linear-gradient(135deg, rgba(236, 72, 153, 0.22), rgba(56, 189, 248, 0.16)) !important; box-shadow: 0 0 16px rgba(236, 72, 153, 0.28) !important; }
+    .bk-btn-primary, button[type="submit"] { background: linear-gradient(90deg, #ec4899, #8b5cf6, #06b6d4) !important; border: none !important; box-shadow: 0 4px 18px rgba(236, 72, 153, 0.35) !important; }
+  </style>
 </head>
 <body>
 
-  <div class="bk-topbar" style="flex-direction: column; text-align: center; padding: 1.25rem 1rem; background: #000000; border-bottom: 1px solid #1e293b;">
+  <div class="bk-topbar" style="flex-direction: column; text-align: center; padding: 1.25rem 1rem; background: linear-gradient(180deg, #16062c 0%, #090414 100%); border-bottom: 1px solid rgba(236,72,153,0.4);">
     <img src="logo-phs.png" alt="PlayHouseStation Logo" style="max-width: 240px; width: 100%; height: auto; margin-bottom: 0.5rem; border-radius: 8px;">
     <div class="bk-topbar-title">
       <p style="font-size: 0.82rem; color: #94a3b8;">Booking Online • DI.Pandjaitan Gang 1A No.04 • Cek Jadwal Real-Time</p>
