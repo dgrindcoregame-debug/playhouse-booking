@@ -275,9 +275,11 @@ function renderUnitGrid() {
     ? new Date(Math.min(...activeTvEnds)).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
     : '';
   const isTempClosedNow = st.bookingType === 'inplace' && st.tempClose && st.tempClose.untilMs > nowMs;
-  const selStart = getSelectedStartMs ? getSelectedStartMs() : null;
-  const selPkg = getSelectedPackage ? getSelectedPackage() : null;
-  const selEnd = (selStart && selPkg) ? (selStart + selPkg.hours * 3600000) : null;
+  const dEl = document.getElementById('bkDate');
+  const tEl = document.getElementById('bkTime');
+  const selStart = (dEl && tEl && dEl.value && tEl.value) ? new Date(`${dEl.value}T${tEl.value}:00`).getTime() : null;
+  const selPkg = typeof getSelectedPackage === 'function' ? getSelectedPackage() : null;
+  const selEnd = (selStart && !isNaN(selStart) && selPkg) ? (selStart + selPkg.hours * 3600000) : null;
   grid.innerHTML = UNITS.map(u => {
     const isManualOff = st.bookingType === 'inplace' && disabledUnits.includes(u.id);
     const isSlotBusy = !!(selStart && selEnd && (st.allInplaceBusy || []).some(b => {
