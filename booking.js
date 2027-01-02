@@ -283,7 +283,14 @@ function renderUnitGrid() {
   const selEnd = (selStart && !isNaN(selStart) && selPkg) ? (selStart + selPkg.hours * 3600000) : (selStart ? selStart + 3600000 : null);
   grid.innerHTML = UNITS.map(u => {
     const isManualOff = st.bookingType === 'inplace' && disabledUnits.includes(u.id);
-    const conflictBooking = (selStart && selEnd) ? (st.allInplaceBusy || []).find(b => {
+    const conflictBooking = (selStart && selEnd) ? [
+      ...(st.allInplaceBusy || []),
+      ...(_bookedScheduleCache || []).filter(item => item.startMs && item.endMs).map(item => ({
+        unit: item.unit,
+        start: item.startMs,
+        end: item.endMs
+      }))
+    ].find(b => {
       const uName = String(b.unit || b.console_type || b.stationName || '').toLowerCase();
       const matchUnit = uName.includes(u.id.toLowerCase()) ||
         (u.id === 'PS5 Slim Digital' && (uName.includes('digital') || uName.includes('2018'))) ||
