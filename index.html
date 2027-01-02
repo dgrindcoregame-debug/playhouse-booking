@@ -160,9 +160,9 @@
       </div>
     </div>
 
-    <!-- STEP 4 : PILIH UNIT READY -->
+    <!-- STEP 3 : PILIH UNIT -->
     <div class="bk-card" id="stepUnitCard">
-      <div class="bk-card-title"><span class="bk-step-num">4</span> Pilih Unit yang Ready di Jam Ini</div>
+      <div class="bk-card-title"><span class="bk-step-num">3</span> Pilih Unit</div>
       <div class="bk-grid-auto" id="unitGrid">
         <!-- rendered by JS -->
       </div>
@@ -172,9 +172,9 @@
       </div>
     </div>
 
-    <!-- STEP 3 : PILIH PAKET & JADWAL -->
+    <!-- STEP 4 : PILIH PAKET & JADWAL -->
     <div class="bk-card" id="stepJadwalCard">
-      <div class="bk-card-title" id="step4Title"><span class="bk-step-num">3</span> Pilih Paket &amp; Jadwal</div>
+      <div class="bk-card-title" id="step4Title"><span class="bk-step-num">4</span> Pilih Paket &amp; Jadwal</div>
 
       <!-- Paket -->
       <div style="margin-bottom:1rem;">
@@ -304,7 +304,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="booking.js?v=20270102a"></script>
+  <script src="booking.js?v=20270102b"></script>
   <audio id="bkBgmAudio" src="bgm.mp4#t=60" loop preload="auto"></audio>
   <button id="bkBgmBtn" type="button" onclick="toggleBkBgm()" style="position:fixed; bottom:18px; right:18px; z-index:9999; background:rgba(15,23,42,0.9); color:#38bdf8; border:1px solid rgba(56,189,248,0.45); border-radius:999px; padding:8px 14px; font-size:0.8rem; font-weight:700; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.4);">
     🔇 Musik: OFF
@@ -341,15 +341,6 @@
       }
       document.addEventListener('pointerdown', tryAutoPlay, { once: true });
       document.addEventListener('keydown', tryAutoPlay, { once: true });
-    })();
-  </script>
-  <script>
-    (function(){
-      var uCard = document.getElementById('stepUnitCard');
-      var jCard = document.getElementById('stepJadwalCard');
-      if (uCard && jCard && uCard.parentNode === jCard.parentNode) {
-        uCard.parentNode.insertBefore(jCard, uCard);
-      }
     })();
   </script>
 </body>

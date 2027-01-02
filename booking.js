@@ -282,17 +282,19 @@ function renderUnitGrid() {
   const selEnd = (selStart && !isNaN(selStart) && selPkg) ? (selStart + selPkg.hours * 3600000) : null;
   grid.innerHTML = UNITS.map(u => {
     const isManualOff = st.bookingType === 'inplace' && disabledUnits.includes(u.id);
-    const isSlotBusy = !!(selStart && selEnd && (st.allInplaceBusy || []).some(b => {
+    const conflictBooking = (selStart && selEnd) ? (st.allInplaceBusy || []).find(b => {
       const uName = String(b.unit || '').toLowerCase();
       const matchUnit = uName.includes(u.id.toLowerCase()) || (u.id === 'PS5 Slim Digital' && uName.includes('digital')) || (u.id === 'PS5 Slim Disc' && uName.includes('disc'));
       return matchUnit && selStart < b.end && selEnd > b.start;
-    }));
+    }) : null;
+    const isSlotBusy = !!conflictBooking;
+    const freeAtStr = conflictBooking ? new Date(conflictBooking.end).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
     const isOff = isManualOff || isSlotBusy || (st.bookingType === 'inplace' && isTvFullNow);
     const isCardBlocked = isManualOff || isSlotBusy;
     const subNote = isManualOff
       ? `<div class="bk-opt-sub"><span style="color:#f87171;">🚫 Nonaktif (Rolling TV)</span></div>`
       : isSlotBusy
-      ? `<div class="bk-opt-sub"><span style="color:#f87171;">⛔ Tersewa di Jam Ini</span></div>`
+      ? `<div class="bk-opt-sub"><span style="color:#f87171;">⛔ Tersewa s/d ${freeAtStr}</span></div>`
       : isTempClosedNow
       ? `<div class="bk-opt-sub"><span style="color:#fb923c;">🚪 Tutup s/d ${st.tempClose.untilLabel}</span></div>`
       : (isOff ? `<div class="bk-opt-sub"><span style="color:#fbbf24;">📺 TV Penuh${nextTvFreeStr ? ` (Tersedia ${nextTvFreeStr})` : ' Saat Ini'}</span></div>` : '');
