@@ -280,12 +280,15 @@ function renderUnitGrid() {
   const tVal = (tEl && tEl.value) ? tEl.value : st.selectedSlot;
   const selStart = (dEl && dEl.value && tVal) ? new Date(`${dEl.value}T${tVal}:00`).getTime() : null;
   const selPkg = typeof getSelectedPackage === 'function' ? getSelectedPackage() : null;
-  const selEnd = (selStart && !isNaN(selStart) && selPkg) ? (selStart + selPkg.hours * 3600000) : null;
+  const selEnd = (selStart && !isNaN(selStart) && selPkg) ? (selStart + selPkg.hours * 3600000) : (selStart ? selStart + 3600000 : null);
   grid.innerHTML = UNITS.map(u => {
     const isManualOff = st.bookingType === 'inplace' && disabledUnits.includes(u.id);
     const conflictBooking = (selStart && selEnd) ? (st.allInplaceBusy || []).find(b => {
-      const uName = String(b.unit || '').toLowerCase();
-      const matchUnit = uName.includes(u.id.toLowerCase()) || (u.id === 'PS5 Slim Digital' && uName.includes('digital')) || (u.id === 'PS5 Slim Disc' && uName.includes('disc'));
+      const uName = String(b.unit || b.console_type || b.stationName || '').toLowerCase();
+      const matchUnit = uName.includes(u.id.toLowerCase()) ||
+        (u.id === 'PS5 Slim Digital' && (uName.includes('digital') || uName.includes('2018'))) ||
+        (u.id === 'PS5 Slim Disc' && (uName.includes('disc') || uName.includes('2118'))) ||
+        (u.id.startsWith('PS4 Pro ') && uName.includes(u.id.replace('PS4 ', '').toLowerCase()));
       return matchUnit && selStart < b.end && selEnd > b.start;
     }) : null;
     const isSlotBusy = !!conflictBooking;
