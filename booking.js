@@ -565,7 +565,7 @@ function renderSlotGrid(dateStr) {
     const isTempClosed = st.bookingType === 'inplace' && st.tempClose && slotStart >= now && slotStart < st.tempClose.untilMs;
     const matchedClosedSched = (st.closedSchedules || []).find(s => slotStart < s.endMs && slotEnd > s.startMs);
     const isSchedClosed = !!matchedClosedSched;
-    const disabled = (isManualDisabledInplace || isUnitDisabledInplace || isPast || isOverClosing || isBlackoutBlocked || isTempClosed || isSchedClosed || isTaken) ? 'disabled' : '';
+    const disabled = (isPast || isOverClosing || isBlackoutBlocked || isTempClosed || isSchedClosed) ? 'disabled' : '';
     const selected = timeStr === st.selectedSlot ? 'selected' : '';
     const label    = isManualDisabledInplace
       ? `${dispTime} — 🚫 Nonaktif (Rolling TV)`
