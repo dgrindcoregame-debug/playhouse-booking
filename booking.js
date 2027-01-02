@@ -911,6 +911,7 @@ function renderBookedScheduleList() {
   const wrap = document.getElementById('bkScheduleList');
   if (!wrap) return;
 
+  setTimeout(renderUnitGrid, 800);
   const filtered = _bookedScheduleCache.filter(item => {
     if (_bookedScheduleUnitFilter === 'ALL') return true;
     if (_bookedScheduleUnitFilter === 'PS4') return item.unit.includes('PS4');
