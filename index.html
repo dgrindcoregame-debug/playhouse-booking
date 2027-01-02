@@ -353,6 +353,15 @@
         var uNum = uCard.querySelector('.bk-step-num');
         if (jNum) jNum.textContent = '3';
         if (uNum) uNum.textContent = '4';
+        var pkgGrid = document.getElementById('packageGrid');
+        if (pkgGrid && pkgGrid.parentNode) {
+          var pkgCard = document.createElement('div');
+          pkgCard.className = 'bk-card';
+          pkgCard.id = 'stepPaketCard';
+          pkgCard.innerHTML = '<div class="bk-card-title"><span class="bk-step-num">5</span> Pilih Paket &amp; Harga</div>';
+          pkgCard.appendChild(pkgGrid.parentNode);
+          uCard.parentNode.insertBefore(pkgCard, uCard.nextSibling);
+        }
       }
     })();
   </script>
