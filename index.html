@@ -308,18 +308,28 @@
       var audio = document.getElementById('bkBgmAudio');
       var btn = document.getElementById('bkBgmBtn');
       var started = false;
+      var START_SEC = 60;
+      if (audio) {
+        audio.addEventListener('loadedmetadata', function() {
+          if (audio.currentTime < START_SEC) audio.currentTime = START_SEC;
+        });
+      }
       function updateBtn() {
         if (!audio || !btn) return;
         btn.textContent = audio.paused ? '🔇 Musik: OFF' : '🔊 Musik: ON';
       }
       window.toggleBkBgm = function() {
         if (!audio) return;
-        if (audio.paused) { audio.volume = 0.35; audio.play().then(updateBtn).catch(function(){}); }
-        else { audio.pause(); updateBtn(); }
+        if (audio.paused) {
+          if (audio.currentTime < START_SEC) audio.currentTime = START_SEC;
+          audio.volume = 0.35;
+          audio.play().then(updateBtn).catch(function(){});
+        } else { audio.pause(); updateBtn(); }
       };
       function tryAutoPlay() {
         if (started || !audio) return;
         started = true;
+        if (audio.currentTime < START_SEC) audio.currentTime = START_SEC;
         audio.volume = 0.35;
         audio.play().then(updateBtn).catch(function(){ started = false; });
       }
